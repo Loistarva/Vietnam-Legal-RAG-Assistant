@@ -15,7 +15,10 @@ def test_snapshot_matches_app():
 
 def test_paths_methods_and_security():
     spec = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
-    assert set(spec["paths"]) == {"/api/v1/ask", "/api/v1/ask/stream", "/api/v1/health"}
+    assert set(spec["paths"]) == {"/api/v1/ask", "/api/v1/ask/stream", "/api/v1/health", "/api/v1/summarize"}
+    summary = spec["paths"]["/api/v1/summarize"]["post"]
+    assert summary["security"] == [{"APIKeyHeader": []}]
+    assert "multipart/form-data" in summary["requestBody"]["content"]
     assert spec["components"]["securitySchemes"]["APIKeyHeader"] == {
         "type": "apiKey", "in": "header", "name": "X-API-Key",
         "description": "API key cấp cho client (biến môi trường LEGAL_RAG_API_KEYS ở server)."}

@@ -13,6 +13,16 @@
           },
           "error_code": {
             "enum": [
+              "UNSUPPORTED_FILE_TYPE",
+              "FILE_TOO_LARGE",
+              "EMPTY_DOCUMENT",
+              "DOCUMENT_PARSE_FAILED",
+              "OCR_REQUIRED",
+              "UNSUPPORTED_DOCUMENT_TYPE",
+              "DECISION_NOT_FOUND",
+              "DOCUMENT_LIMIT_EXCEEDED",
+              "SUMMARY_GENERATION_FAILED",
+              "SUMMARY_QA_FAILED",
               "AUTH_REQUIRED",
               "INVALID_REQUEST",
               "ROUTE_POLICY",
@@ -218,6 +228,16 @@
             "anyOf": [
               {
                 "enum": [
+                  "UNSUPPORTED_FILE_TYPE",
+                  "FILE_TOO_LARGE",
+                  "EMPTY_DOCUMENT",
+                  "DOCUMENT_PARSE_FAILED",
+                  "OCR_REQUIRED",
+                  "UNSUPPORTED_DOCUMENT_TYPE",
+                  "DECISION_NOT_FOUND",
+                  "DOCUMENT_LIMIT_EXCEEDED",
+                  "SUMMARY_GENERATION_FAILED",
+                  "SUMMARY_QA_FAILED",
                   "AUTH_REQUIRED",
                   "INVALID_REQUEST",
                   "ROUTE_POLICY",
@@ -667,6 +687,247 @@
         "title": "MappedCitation",
         "type": "object"
       },
+      "SourceRef": {
+        "additionalProperties": false,
+        "properties": {
+          "document_id": {
+            "minLength": 1,
+            "title": "Document Id",
+            "type": "string"
+          },
+          "end": {
+            "exclusiveMinimum": 0.0,
+            "title": "End",
+            "type": "integer"
+          },
+          "paragraph_id": {
+            "minLength": 1,
+            "title": "Paragraph Id",
+            "type": "string"
+          },
+          "quote": {
+            "minLength": 1,
+            "title": "Quote",
+            "type": "string"
+          },
+          "start": {
+            "minimum": 0.0,
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "paragraph_id",
+          "start",
+          "end",
+          "quote"
+        ],
+        "title": "SourceRef",
+        "type": "object"
+      },
+      "StructuredSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "arguments": {
+            "$ref": "#/components/schemas/SummaryField"
+          },
+          "court_reasoning": {
+            "$ref": "#/components/schemas/SummaryField"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/SummaryField"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/SummaryField"
+          },
+          "legal_issues": {
+            "$ref": "#/components/schemas/SummaryField"
+          }
+        },
+        "required": [
+          "facts",
+          "legal_issues",
+          "arguments",
+          "court_reasoning",
+          "decision"
+        ],
+        "title": "StructuredSummary",
+        "type": "object"
+      },
+      "SummarizationResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "disclaimer": {
+            "default": "Bản tóm tắt do AI tạo, cần đối chiếu bản án gốc; không thay thế tư vấn pháp lý.",
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "const": "SUMMARY_QA_FAILED",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "provenance": {
+            "additionalProperties": true,
+            "title": "Provenance",
+            "type": "object"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": "week12_v1.0",
+            "default": "week12_v1.0",
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SummarySource"
+            },
+            "title": "Sources",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "PASS_WITH_WARNINGS",
+              "QA_FAILED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StructuredSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "task_type": {
+            "const": "legal_judgment_summarization",
+            "default": "legal_judgment_summarization",
+            "title": "Task Type",
+            "type": "string"
+          },
+          "verification_report": {
+            "$ref": "#/components/schemas/VerificationReport"
+          }
+        },
+        "required": [
+          "request_id",
+          "document_id",
+          "status",
+          "summary",
+          "verification_report"
+        ],
+        "title": "SummarizationResponse",
+        "type": "object"
+      },
+      "SummaryField": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SummaryItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "PRESENT",
+              "NOT_STATED",
+              "NOT_APPLICABLE",
+              "UNRESOLVED"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "SummaryField",
+        "type": "object"
+      },
+      "SummaryItem": {
+        "additionalProperties": false,
+        "properties": {
+          "fact_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fact Ids",
+            "type": "array"
+          },
+          "item_id": {
+            "pattern": "^[A-Za-z0-9_:-]{1,80}$",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "source_refs": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRef"
+            },
+            "minItems": 1,
+            "title": "Source Refs",
+            "type": "array"
+          },
+          "text": {
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item_id",
+          "text",
+          "source_refs"
+        ],
+        "title": "SummaryItem",
+        "type": "object"
+      },
+      "SummarySource": {
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "title": "Page",
+            "type": "integer"
+          },
+          "paragraph_id": {
+            "title": "Paragraph Id",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paragraph_id",
+          "page",
+          "text"
+        ],
+        "title": "SummarySource",
+        "type": "object"
+      },
       "ValidationDetail": {
         "additionalProperties": false,
         "properties": {
@@ -699,6 +960,84 @@
           "type"
         ],
         "title": "ValidationDetail",
+        "type": "object"
+      },
+      "VerificationIssue": {
+        "additionalProperties": false,
+        "properties": {
+          "issue_type": {
+            "enum": [
+              "SOURCE_INVALID",
+              "NUMBER_MISMATCH",
+              "FACT_INVALID",
+              "ID_DUPLICATE",
+              "DECISION_MISSING",
+              "CLAIM_UNSUPPORTED",
+              "CRITICAL_OMISSION",
+              "SEMANTIC_ERROR",
+              "VERIFICATION_INCOMPLETE",
+              "STYLE_WARNING"
+            ],
+            "title": "Issue Type",
+            "type": "string"
+          },
+          "repairable": {
+            "default": false,
+            "title": "Repairable",
+            "type": "boolean"
+          },
+          "severity": {
+            "enum": [
+              "CRITICAL",
+              "MAJOR",
+              "MINOR",
+              "INFO"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "target_id": {
+            "pattern": "^[A-Za-z0-9_:-]{1,80}$",
+            "title": "Target Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "issue_type",
+          "severity",
+          "target_id"
+        ],
+        "title": "VerificationIssue",
+        "type": "object"
+      },
+      "VerificationReport": {
+        "additionalProperties": false,
+        "properties": {
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/VerificationIssue"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "verification_complete": {
+            "title": "Verification Complete",
+            "type": "boolean"
+          },
+          "verified_batch_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Verified Batch Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "verification_complete",
+          "issues",
+          "verified_batch_ids"
+        ],
+        "title": "VerificationReport",
         "type": "object"
       }
     },
@@ -883,6 +1222,149 @@
         "summary": "Kiểm tra API còn sống (không gọi Retrieval hay LLM, không cần API key)",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/summarize": {
+      "post": {
+        "operationId": "summarize_api_v1_summarize_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "document_type": {
+                    "default": "judgment",
+                    "enum": [
+                      "judgment"
+                    ],
+                    "type": "string"
+                  },
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "include_sources": {
+                    "default": true,
+                    "type": "boolean"
+                  },
+                  "language": {
+                    "default": "vi",
+                    "enum": [
+                      "vi"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummarizationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Content Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Summarize",
+        "tags": [
+          "summarization"
         ]
       }
     }

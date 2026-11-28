@@ -15,7 +15,7 @@ Code Dev 1 nằm trên nhánh `feature/Legal-Judgment-Summarization`. Đây là 
 | Runner/checker | Dev/official A/B/C, freeze, hashes, immutable completed runs/resume | Chạy trên clean checkout, kiểm model identity và thu artifact |
 | Evaluator | Nhận số đếm atomic claims/decisions từ reviewer, xử lý failed docs/mẫu số | Gold và review độc lập; không lấy model tự chấm làm metric người |
 
-Dev 1 **không cài thêm dependencies và không chạy model thật/API/UI** theo phân công của người dùng. Test API và frontend đã được chuẩn bị để Dev 2 chạy. Snapshot `api/openapi.json` cần Dev 2 export bằng môi trường FastAPI; không chỉnh tay snapshot để giả đã export. Merge gate còn chờ bước này và bộ kiểm runtime.
+Lượt triển khai đầu, Dev 1 không cài thêm dependencies hoặc chạy API/UI theo phân công. Trong lượt sửa CI ngày 29/11/2026, người dùng đã cho phép cài dependencies test API vào `.venv`: FastAPI, httpx và python-multipart. TestClient API và AppTest frontend đã được chạy; Streamlit dùng bản đã có trên máy, không cài thêm. Snapshot `api/openapi.json` đã được export bằng FastAPI và `--check` pass. Live model/API/UI trên môi trường Dev 2 và chất lượng pháp lý vẫn cần kiểm nhận riêng.
 
 ## Kiến trúc và các quyết định triển khai
 
@@ -62,7 +62,7 @@ python -m api.export_openapi --check
 git diff -- api/openapi.json schemas/
 ```
 
-JSON Schema summary đã được sinh ở Dev 1. OpenAPI phải được sinh và review ở Dev 2, commit snapshot vào cùng nhánh trước merge. Không bỏ test lỗi vì thiếu dependency để báo PASS. Không chạy full suite song song với benchmark latency.
+JSON Schema và OpenAPI summary đã được sinh ở Dev 1. Dev 2 kiểm `--check` trên môi trường bàn giao; khi sửa contract phải export/review snapshot trong cùng PR. Không bỏ test lỗi vì thiếu dependency để báo PASS. Không chạy full suite song song với benchmark latency.
 
 Fixture `test/fixtures/summarization/response_pass.json` và `response_qa_failed.json` hoàn toàn synthetic, `provenance.mock=true`; chỉ dùng contract/UI test, không dùng để chứng minh inference thật. Fake provider chỉ nằm trong test và không có cờ API/official bật fake.
 
@@ -196,3 +196,14 @@ Chỉ sau các bước trên mới kết luận Implementation Complete/Quality 
 - `git diff --check`: sạch. Không sửa các YAML/freeze retrieval/reranking Q&A.
 - Chưa chạy API/UI/OpenAPI export/live Qwen/official benchmark; môi trường hiện không có FastAPI, multipart, Streamlit và Dev 1 không cài thêm theo yêu cầu. Các test API/UI mới không được tính vào 475 test đã pass.
 - Chưa commit/push trong lượt triển khai; chưa có bằng chứng chất lượng model hoặc chữ ký reviewer. Thư mục `outputs/` và file kế hoạch 2 Dev có từ trước, không phải output benchmark mới.
+
+### Sửa CI và kiểm tra bổ sung ngày 29 tháng 11 năm 2026
+
+- Đã tái hiện lỗi collection: unit test evidence panel thay `sys.modules["streamlit"]` bằng MagicMock toàn tiến trình, làm `streamlit.testing.v1` không import được. Mock nay chỉ dùng trong phạm vi import khi Streamlit thật chưa cài; không thay package thật.
+- Thêm `test/__init__.py` để import helper `test.summarization` không trùng package `test` của Python distribution trên CI.
+- Thêm python-multipart vào `requirements.txt` vì CI cài file này; dependency riêng ở requirements summary chưa đủ cho job CI chung.
+- Sinh lại `api/openapi.json` bằng FastAPI và cập nhật test path/security cho `/api/v1/summarize`; `python -m api.export_openapi --check` pass.
+- Sau khi người dùng cho phép, cài dependencies test API vào `.venv`: FastAPI 0.165.0, Starlette 1.10.0, python-multipart 0.0.34; httpx 0.28.1 đã có. Streamlit 1.60.0 dùng bản có sẵn ở Python hệ thống, không cài thêm vào `.venv`.
+- API/e2e/orchestration/schema/summarization: **471 passed, 1 skipped**. Frontend với AppTest thật: **21 passed**.
+- Toàn bộ suite theo pytest.ini, bật HF_HUB_OFFLINE và thêm đường dẫn site-packages hệ thống sau `.venv` để dùng Streamlit đã cài: **2123 passed, 2 skipped, 512 subtests passed**, 186.30 giây. Đây là kết quả local, chưa phải lượt CI GitHub mới.
+- Ruff theo bộ rule CI và `git diff --check` pass. Không chạy model thật hoặc sửa test để skip lỗi mới. Bản sửa cần commit/push để CI kiểm lại trên Ubuntu.
