@@ -7,6 +7,8 @@ from typing import Any
 
 import streamlit as st
 
+from retrieval.temporal import classify_effectivity_at
+
 
 _CITATION_MARKER = re.compile(r"\[(\d+)\]")
 _EVIDENCE_SCROLL_THRESHOLD_CHARS = 900
@@ -110,19 +112,23 @@ def render_evidence_panel(payload: dict[str, Any]) -> None:
                             st.write(content)
                     else:
                         st.write(content)
-                validity = item.get("validity_status") or item.get("provision_status")
+                as_of_date = payload.get("as_of_date")
+                if as_of_date:
+                    st.caption(f"Hiệu lực tại {as_of_date}: {_effectivity_at(item, as_of_date)}")
                 effective_from = item.get("effective_from")
                 effective_to = item.get("effective_to")
-                effective_range = " – ".join(
-                    str(value) for value in (effective_from, effective_to) if value
-                )
-                if validity or effective_range:
-                    details = " · ".join(
-                        str(value) for value in (validity, effective_range) if value
-                    )
-                    st.caption(f"Hiệu lực tại {payload.get('as_of_date', 'ngày tra cứu')}: {details}")
+                if effective_from or effective_to:
+                    effective_range = f"{effective_from or '...'} → {effective_to or 'chưa hết hiệu lực'}"
+                    st.caption(f"Hiệu lực: {effective_range}")
+                validity = item.get("validity_status") or item.get("provision_status")
+                if validity:
+                    st.caption(f"Tình trạng hiện nay: {validity}")
                 source_url = item.get("source_url")
                 if source_url:
                     st.link_button("Mở nguồn văn bản", source_url)
                 if selected_index == evidence_index:
                     st.success("Căn cứ được chọn từ ký hiệu citation trong câu trả lời.")
+
+
+def _effectivity_at(item: dict[str, Any], as_of_date: str) -> str:
+    return classify_effectivity_at(item.get("effective_from"), item.get("effective_to"), as_of_date)
