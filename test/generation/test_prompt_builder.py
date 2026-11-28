@@ -117,6 +117,7 @@ def test_prompt_v1_3_renders_as_of_effectivity_labels_and_closed_missing_facts()
     )
     future_law = _make_evidence(2, effective_from="2015-01-01", effective_to=None)
     undated = _make_evidence(3, effective_from=None, effective_to=None, validity_status="Còn hiệu lực")
+    open_start = _make_evidence(4, effective_from=None, effective_to="2020-01-01")
     ctx = ContextPayload(
         query_id="Q_V13_01",
         query="Quy định áp dụng năm 2010 và còn thiếu dữ kiện kết hôn?",
@@ -126,6 +127,8 @@ def test_prompt_v1_3_renders_as_of_effectivity_labels_and_closed_missing_facts()
     )
 
     assert "Còn hiệu lực tại 2010-06-01" in format_effectivity_at_as_of_date(active_hist, "2010-06-01")
+    assert "Còn hiệu lực tại 2015-01-01" in format_effectivity_at_as_of_date(open_start, "2015-01-01")
+    assert "Hết hiệu lực tại 2020-01-01" in format_effectivity_at_as_of_date(open_start, "2020-01-01")
     assert "Chưa có hiệu lực tại 2010-06-01" in format_effectivity_at_as_of_date(future_law, "2010-06-01")
     assert "Hết hiệu lực tại 2015-01-01" in format_effectivity_at_as_of_date(active_hist, "2015-01-01")
     assert "Chưa đủ mốc ngày hiệu lực" in format_effectivity_at_as_of_date(undated, "2010-06-01")

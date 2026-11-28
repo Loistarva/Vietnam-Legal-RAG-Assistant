@@ -1,0 +1,23 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Fixed synthetic credentials used by API authentication tests"
+condition = "AND"
+paths = ['''(?:^|[\\/])test[\\/](?:api[\\/](?:conftest|test_api_key_guard)|e2e[\\/]test_web_to_rag)\.py$''']
+regexes = ['''^(?:test-key-0123456789abcdef|e2e-key-0123456789abcdef|wrong-key-0123456789abc)$''']
+
+[[rules.allowlists]]
+description = "Fixed synthetic API key placeholder used in SSE TTFB unit tests"
+condition = "AND"
+paths = ['''(?:^|[\\/])test[\\/]test_measure_sse_ttfb\.py$''']
+regexes = ['''^private-api-key$''']
+
+[[rules.allowlists]]
+description = "Public git commit SHA recorded as api_sha provenance in SSE TTFB report"
+condition = "AND"
+paths = ['''(?:^|[\\/])reports[\\/]week12[\\/]live[\\/]sse_ttfb_results\.json$''']
+regexes = ['''^7d3c1745f040b65eb1a856d39438ec1d2c3f4b1b$''']
