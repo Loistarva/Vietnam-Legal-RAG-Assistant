@@ -1,10 +1,21 @@
 # Sprint 12 — Bàn giao nhánh review
 
-Nhánh `integration/sprint12-review` lấy `testing` tại `7d3c174` làm nền. Nền này đã có #63, #53, #61 và thay đổi #59 đi kèm. Các sửa đổi riêng về gateway, log, UI, truy vết parent, ngày tra cứu và audit holdout được chuyển sang nhánh review. Kết quả Dev30 từ #53, schema và cấu hình Test 30 giữ theo nền `testing`.
+Cập nhật ngày 28/11/2026 (Asia/Saigon): nhánh `integration/sprint12-review` đã được đồng bộ lên đỉnh `origin/testing` tại `4b56f3c` (gồm PR #68 SRS 2.1.3, PR #66 SRS/BRD `2.2.0` và PR #67 tích hợp Sprint 12 Dev 4 + Dev 5, giữ nguyên 8 tệp artifact Test 30 tại `evaluation/results/precompute/test30_s12_001/` và 6 tệp frozen).
 
-- Pytest toàn repo trên cây code của nhánh review: 1.935 đạt, 2 bỏ qua. Ruff theo cấu hình CI đạt.
-- NFR3.3-AC1: Gitleaks v8.24.2 quét snapshot. Cục bộ, snapshot sạch trả 0 và fixture token giả ngoài repo trả 1. Ba giá trị giả cố định trong test auth được ngoại lệ theo cả đường dẫn và giá trị. Bước CI dùng checksum bản phát hành và che giá trị trong log. Còn thiếu bằng chứng GitHub CI và PR kiểm chứng check đỏ.
-- FR1.8-AC1: audit đã tạo danh sách rà soát. Người kiểm độc lập cần xác nhận cặp `W16RH_011` và bằng chứng freeze trước lượt v6 lịch sử. Xem [báo cáo audit](router_holdout_similarity.md).
-- FR6.1-AC1: preflight và warm-up của batch, cùng lời gọi OCR của parser, đi qua `model_gateway/llm_gateway.py`. Kiểm thử parser, batch và gateway với mock đạt 259 ca cục bộ.
-- SRS 2.1.3 và BRD 2.1.1 nằm trên nhánh `spec/srs-2.1.3-testing`, đang chờ tích hợp riêng. FR3.4, FR5.6 và FR2.11 còn các điểm đặc tả hoặc contract cần chốt. NFR6.2 thuộc đợt 3, sau đợt 2 theo SRS mục 9.
-- Live E2E, BO-04, BO-05 và NFR2.1 cần runtime và SHA `testing`. Test 30 official cần S12-DEC-01 và Top-50 đúng manifest. Chưa chạy lượt official.
+## Kiểm chứng trên bản tích hợp
+
+- Full pytest (`pytest -q`, gồm `test/api/` và `test/e2e/`): **2.059 passed, 2 skipped, 512 subtests passed** (118,31 s).
+- Req-marked pytest (`pytest -q -m req`): **420 passed, 1 skipped, 1.640 deselected** (19,89 s).
+- Lint (`ruff check .`): **All checks passed!**.
+- Schema & OpenAPI (`python -m schemas.models`, `python -m api.export_openapi --check`): **đạt** (không sai lệch snapshot).
+- Checker artifact Test 30 (`scripts/precompute_test30_retrieval.py verify --output-dir evaluation/results/precompute/test30_s12_001`): **`VERIFY PASSED`**.
+
+## Các hạng mục đã đóng & gia cố trên nhánh review
+
+- **FR6.4-AC1 (`model_gateway/llm_gateway.py`):** phân loại chuẩn `requests.HTTPError` (502/503 → `LLM_UNAVAILABLE`, 504 → `LLM_TIMEOUT`, 4xx/500 → `INTERNAL_ERROR`) và `ConnectTimeout` → `LLM_TIMEOUT`.
+- **FR6.1-AC1 (`model_gateway/llm_gateway.py`, `parser/cleaner.py`, `scripts/run_rag_batch.py`):** định tuyến Ollama preflight/warm-up và parser vision OCR qua `model_gateway`; giữ `"regeneration_enabled": False` trong `run_rag_batch.py`; bổ sung cấu hình `host`/`timeout` qua `QwenGatewayConfig` → `ollama.Client`, bọc lỗi sang `GatewayExecutionError` và che `userinfo` (`user:pass@`) trong URL/thông báo lỗi.
+- **FR2.11-AC1 (`orchestration/rag_pipeline.py`, `reranking/pipeline.py`):** ghi nhận `corpus_version`, `retrieval_config_version`, `candidates` (7 trường) và luôn ghi `trace["filters"]` (`as_of_date`, `temporal_filter`, `metadata_filters`) kể cả khi thiếu `envelope["config"]`; giữ nguyên `regeneration`, `attempt` logging (`1`/`2`) và fallback `parent_resolver` từ `testing`.
+- **FR4.3-AC2 (`retrieval/temporal.py`, `generation/prompt_builder.py`, `frontend/components/evidence_panel.py`):** dùng chung hàm `classify_effectivity_at` theo khoảng nửa mở `[effective_from, effective_to)` giữa prompt và UI (bao gồm biên `effective_from=None`), đồng thời khôi phục hiển thị khoảng ngày `Hiệu lực: ... → ...` trên UI.
+- **FR2.1-AC1–AC3, NFR3.4-AC1, NFR7.2-AC1:** gắn `@pytest.mark.req` cho kiểm ngày tương tác (`AskService`) và kiểm log JSONL/che PII; bổ sung giới hạn masking trong `docs/privacy/logging_policy.md`.
+- **NFR3.3-AC1 (`.github/workflows/tests.yml`, `.gitleaks.toml`):** thêm `--retry 3 --retry-delay 2` và pin cứng SHA-256 `gitleaks v8.24.2` (`fa0500f6b7e41d28791ebc680f5dd9899cd42b58629218a5f041efa899151a8e`); bổ sung allowlist hẹp cho `test/test_measure_sse_ttfb.py` (`^private-api-key$`). Lưu ý: máy Windows local không cài sẵn binary `gitleaks` (đã quét tĩnh 57 file mới trên `testing`), nên bước xác nhận chạy thật Gitleaks trên GitHub Actions sẽ kiểm trực tiếp trên CI của PR.
+- **Còn chờ các cổng nghiệm thu ngoài phạm vi PR code:** reviewer độc lập kết luận cặp `W16RH_011` (`FR1.8-AC1`), chạy A/B Test 30 chính thức với Qwen & chấm mù (`NFR1.1`, `BO-02`), và kích hoạt CI GitHub trên nhánh này.

@@ -14,7 +14,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 import requests
@@ -613,16 +613,72 @@ def ollama_durations_ms(raw_res: Any) -> dict[str, float | None]:
     return out
 
 
-def transcribe_ollama_image(*, model: str, prompt: str, image: bytes, keep_alive: str) -> Any:
+_URL_CREDENTIALS_RE = re.compile(r"(https?://)([^/@\s]+)@", re.IGNORECASE)
+
+
+def _sanitize_url(url: str) -> str:
+    """Strip userinfo credentials from an HTTP/HTTPS URL before logging or raising."""
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return _URL_CREDENTIALS_RE.sub(r"\1[REDACTED]@", url)
+    if not parts.username and not parts.password:
+        return url
+    host = parts.hostname or ""
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    netloc = f"{host}:{parts.port}" if parts.port is not None else host
+    return urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
+
+
+def _sanitize_error_message(message: str) -> str:
+    """Redact any embedded userinfo credentials from error strings."""
+    return _URL_CREDENTIALS_RE.sub(r"\1[REDACTED]@", str(message))
+
+
+def transcribe_ollama_image(
+    *,
+    model: str,
+    prompt: str,
+    image: bytes,
+    keep_alive: str,
+    base_url: str | None = None,
+    timeout_seconds: float | None = None,
+    config: QwenGatewayConfig | None = None,
+) -> Any:
     """Send one document image to the configured Ollama vision model."""
     import ollama
 
-    return ollama.chat(
-        model=model,
-        messages=[{"role": "user", "content": prompt, "images": [image]}],
-        options={"temperature": 0},
-        keep_alive=keep_alive,
-    )
+    cfg = config or QwenGatewayConfig()
+    resolved_url = (base_url or cfg.base_url).rstrip("/")
+    resolved_timeout = float(timeout_seconds if timeout_seconds is not None else cfg.timeout_seconds)
+    messages = [{"role": "user", "content": prompt, "images": [image]}]
+    options = {"temperature": 0}
+    try:
+        if hasattr(ollama, "Client"):
+            client = ollama.Client(host=resolved_url, timeout=resolved_timeout)
+            return client.chat(
+                model=model,
+                messages=messages,
+                options=options,
+                keep_alive=keep_alive,
+            )
+        return ollama.chat(
+            model=model,
+            messages=messages,
+            options=options,
+            keep_alive=keep_alive,
+        )
+    except GatewayExecutionError:
+        raise
+    except Exception as exc:
+        code = _classify_transport_error(exc)
+        safe_url = _sanitize_url(resolved_url)
+        safe_detail = _sanitize_error_message(exc)
+        raise GatewayExecutionError(
+            f"Ollama vision OCR thất bại tại {safe_url}: {safe_detail}",
+            error_code=code,
+        ) from exc
 
 
 class OllamaPreflightError(RuntimeError):
@@ -630,19 +686,21 @@ class OllamaPreflightError(RuntimeError):
 
 
 def _read_json_url(url: str) -> dict[str, Any]:
+    safe_url = _sanitize_url(url)
     try:
         with urlopen(url, timeout=3) as response:
             payload = json.loads(response.read().decode("utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        raise OllamaPreflightError(f"Ollama preflight thất bại tại {url}: {exc}") from exc
+        raise OllamaPreflightError(f"Ollama preflight thất bại tại {safe_url}: {_sanitize_error_message(exc)}") from exc
     if not isinstance(payload, dict):
-        raise OllamaPreflightError(f"Ollama trả dữ liệu không hợp lệ tại {url}.")
+        raise OllamaPreflightError(f"Ollama trả dữ liệu không hợp lệ tại {safe_url}.")
     return payload
 
 
 def preflight_ollama_model(gateway: Mapping[str, Any]) -> dict[str, Any]:
     """Check provider metadata and warm up the configured batch model."""
     base_url = str(gateway.get("base_url", "http://localhost:11434")).rstrip("/")
+    safe_base_url = _sanitize_url(base_url)
     model_name = str(gateway.get("model", "qwen2.5:7b"))
     version_payload = _read_json_url(f"{base_url}/api/version")
     tags_payload = _read_json_url(f"{base_url}/api/tags")
@@ -653,7 +711,7 @@ def preflight_ollama_model(gateway: Mapping[str, Any]) -> dict[str, Any]:
     )), None)
     if model_entry is None:
         raise OllamaPreflightError(
-            f"Ollama đang chạy tại {base_url}, nhưng chưa có model {model_name!r}; "
+            f"Ollama đang chạy tại {safe_base_url}, nhưng chưa có model {model_name!r}; "
             "hãy pull model trước khi chạy batch."
         )
 
@@ -679,12 +737,12 @@ def preflight_ollama_model(gateway: Mapping[str, Any]) -> dict[str, Any]:
         with urlopen(request, timeout=float(gateway.get("timeout_seconds", 120))) as response:
             warmup = json.loads(response.read().decode("utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        raise OllamaPreflightError(f"Ollama model warm-up thất bại trước batch: {exc}") from exc
+        raise OllamaPreflightError(f"Ollama model warm-up thất bại trước batch: {_sanitize_error_message(exc)}") from exc
     if not isinstance(warmup, dict) or not isinstance(warmup.get("response"), str):
         raise OllamaPreflightError("Ollama model warm-up trả response không hợp lệ; batch chưa được bắt đầu.")
 
     return {
-        "base_url": base_url,
+        "base_url": safe_base_url,
         "model": model_name,
         "model_digest": model_entry.get("digest"),
         "ollama_version": version_payload.get("version"),

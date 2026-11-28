@@ -9,3 +9,9 @@ description = "Fixed synthetic credentials used by API authentication tests"
 condition = "AND"
 paths = ['''(?:^|[\\/])test[\\/](?:api[\\/](?:conftest|test_api_key_guard)|e2e[\\/]test_web_to_rag)\.py$''']
 regexes = ['''^(?:test-key-0123456789abcdef|e2e-key-0123456789abcdef|wrong-key-0123456789abc)$''']
+
+[[rules.allowlists]]
+description = "Fixed synthetic API key placeholder used in SSE TTFB unit tests"
+condition = "AND"
+paths = ['''(?:^|[\\/])test[\\/]test_measure_sse_ttfb\.py$''']
+regexes = ['''^private-api-key$''']

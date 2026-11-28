@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import re
-from datetime import date
 from typing import Any
 
 import streamlit as st
+
+from retrieval.temporal import classify_effectivity_at
 
 
 _CITATION_MARKER = re.compile(r"\[(\d+)\]")
@@ -114,6 +115,11 @@ def render_evidence_panel(payload: dict[str, Any]) -> None:
                 as_of_date = payload.get("as_of_date")
                 if as_of_date:
                     st.caption(f"Hiệu lực tại {as_of_date}: {_effectivity_at(item, as_of_date)}")
+                effective_from = item.get("effective_from")
+                effective_to = item.get("effective_to")
+                if effective_from or effective_to:
+                    effective_range = f"{effective_from or '...'} → {effective_to or 'chưa hết hiệu lực'}"
+                    st.caption(f"Hiệu lực: {effective_range}")
                 validity = item.get("validity_status") or item.get("provision_status")
                 if validity:
                     st.caption(f"Tình trạng hiện nay: {validity}")
@@ -125,16 +131,4 @@ def render_evidence_panel(payload: dict[str, Any]) -> None:
 
 
 def _effectivity_at(item: dict[str, Any], as_of_date: str) -> str:
-    try:
-        target = date.fromisoformat(as_of_date)
-        start = date.fromisoformat(item["effective_from"]) if item.get("effective_from") else None
-        end = date.fromisoformat(item["effective_to"]) if item.get("effective_to") else None
-    except (TypeError, ValueError):
-        return "Chưa đủ dữ liệu"
-    if end is not None and target >= end:
-        return "Hết hiệu lực"
-    if start is None:
-        return "Chưa đủ dữ liệu"
-    if target < start:
-        return "Chưa có hiệu lực"
-    return "Còn hiệu lực"
+    return classify_effectivity_at(item.get("effective_from"), item.get("effective_to"), as_of_date)

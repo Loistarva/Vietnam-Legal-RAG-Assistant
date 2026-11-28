@@ -664,3 +664,58 @@ def test_gateway_generate_input_and_edge_envelope_hardening():
     assert exc_info.value.error_code == "INTERNAL_ERROR"
 
     assert find_model_digest({"models": [{"name": "qwen2.5:7b", "digest": "abc"}]}, None) is None
+
+
+@pytest.mark.req("FR6.1-AC1")
+def test_transcribe_ollama_image_uses_gateway_client_config_and_wraps_errors(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from model_gateway.llm_gateway import OllamaPreflightError, preflight_ollama_model, transcribe_ollama_image
+
+    captured: list[dict[str, Any]] = []
+
+    class FakeClient:
+        def __init__(self, *, host: str, timeout: float):
+            captured.append({"host": host, "timeout": timeout})
+
+        def chat(self, **kwargs):
+            captured[-1]["chat"] = kwargs
+            return SimpleNamespace(message=SimpleNamespace(content="ok"))
+
+    monkeypatch.setitem(sys.modules, "ollama", SimpleNamespace(Client=FakeClient))
+    resp = transcribe_ollama_image(model="qwen3-vl", prompt="OCR", image=b"img", keep_alive="5m")
+    assert resp.message.content == "ok"
+    assert captured[0]["host"] == "http://localhost:11434"
+    assert captured[0]["timeout"] == 120.0
+    assert captured[0]["chat"]["options"] == {"temperature": 0}
+
+    class FailingClient:
+        def __init__(self, *, host: str, timeout: float):
+            self.host = host
+
+        def chat(self, **_kwargs):
+            raise TimeoutError("timed out contacting http://user:secret-pass@ollama.local:11434")
+
+    monkeypatch.setitem(sys.modules, "ollama", SimpleNamespace(Client=FailingClient))
+    with pytest.raises(GatewayExecutionError) as exc_timeout:
+        transcribe_ollama_image(
+            model="qwen3-vl",
+            prompt="OCR",
+            image=b"img",
+            keep_alive="5m",
+            base_url="http://user:secret-pass@ollama.local:11434",
+            timeout_seconds=15.0,
+        )
+    assert exc_timeout.value.error_code == "LLM_TIMEOUT"
+    assert exc_timeout.value.retryable is True
+    assert "secret-pass" not in str(exc_timeout.value)
+    assert "[REDACTED]@" in str(exc_timeout.value)
+
+    def fail_urlopen(_url, timeout):
+        raise OSError("failed connecting to http://admin:top-secret@ollama.local:11434/api/version")
+
+    monkeypatch.setattr("model_gateway.llm_gateway.urlopen", fail_urlopen)
+    with pytest.raises(OllamaPreflightError) as exc_preflight:
+        preflight_ollama_model({"base_url": "http://admin:top-secret@ollama.local:11434", "model": "qwen2.5:7b"})
+    assert "top-secret" not in str(exc_preflight.value)
+    assert "[REDACTED]@" in str(exc_preflight.value)

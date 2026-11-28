@@ -22,10 +22,10 @@ jobs:
           version=8.24.2
           archive="gitleaks_${version}_linux_x64.tar.gz"
           release="https://github.com/gitleaks/gitleaks/releases/download/v${version}"
+          expected_sha256="fa0500f6b7e41d28791ebc680f5dd9899cd42b58629218a5f041efa899151a8e"
           cd "$RUNNER_TEMP"
-          curl -fsSLO "$release/$archive"
-          curl -fsSLO "$release/gitleaks_${version}_checksums.txt"
-          grep -F "  $archive" "gitleaks_${version}_checksums.txt" | sha256sum --check --strict
+          curl -fsSL --retry 3 --retry-delay 2 -o "$archive" "$release/$archive"
+          printf '%s  %s\n' "$expected_sha256" "$archive" | sha256sum --check --strict
           tar -xzf "$archive" gitleaks
           snapshot="$(mktemp -d)"
           git -C "$GITHUB_WORKSPACE" archive HEAD | tar -x -C "$snapshot"

@@ -98,7 +98,11 @@ class ParentContextResolver:
         return resolved
 
     def resolve_with_stats(self, results: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-        """Return resolved rows and the summary for this call."""
+        """Return resolved rows and the full summary dict (including ``missing_chunk_ids``).
+
+        Note: ``self.last_stats`` intentionally omits ``missing_chunk_ids`` to preserve
+        backward compatibility with existing tests (``test/test_pipeline_context.py``).
+        """
         seen: set[str] = set()
         used_chars = 0
         missing_chunk_ids: list[str] = []
@@ -133,9 +137,10 @@ class ParentContextResolver:
         stats["context_chars"] = used_chars
         if stats["parents_missing"]:
             logger.warning("Parent-Context Resolver: %d kết quả không tìm thấy parent", stats["parents_missing"])
-        summary = {**stats, "missing_chunk_ids": missing_chunk_ids}
+        # Keep last_stats without missing_chunk_ids for backward compatibility;
+        # callers needing missing_chunk_ids should use resolve_with_stats().
         self.last_stats = stats
-        return resolved, summary
+        return resolved, {**stats, "missing_chunk_ids": missing_chunk_ids}
 
 
 __all__ = ["ParentContextConfig", "ParentContextResolver", "load_parent_context_config"]
