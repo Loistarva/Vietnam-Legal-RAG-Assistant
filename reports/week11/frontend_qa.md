@@ -4,7 +4,7 @@
 **Task:** D2.5  
 **Môi trường:** Streamlit Demo (mock) gọi HTTP POST đến `http://127.0.0.1:8001/api/v1/ask`.
 
-## Kết quả kiểm tra
+## Kết quả kiểm tra mock ngày 26/11
 
 | Ca kiểm thử | Mã HTTP | Kết quả và bằng chứng |
 |---|---:|---|
@@ -16,9 +16,9 @@
 | `[mock:network_timeout]` | — | **PASS.** UI báo API phản hồi quá chậm. Người kiểm thử xác nhận lịch sử chat vẫn còn trong cùng phiên Streamlit. [Ảnh client timeout](screenshots/network_timeout.png) |
 | `[mock:gate_fail]` | 200 | **PASS với mock.** Phản hồi có `status=ABSTAIN`, `grounding_status=FAIL` và `answer` rỗng. UI hiển thị thông báo từ chối và Evidence Panel báo không có căn cứ. Việc backend thật loại bỏ bản nháp sẽ được kiểm tra trong live E2E. [Ảnh Gate FAIL](screenshots/gatefail.png) |
 
-UI hiện dùng cùng một thông báo chung cho 401 và 422. Mã HTTP trong bảng được kiểm tra riêng tại endpoint mock.
+Ở bản chụp ngày 26/11, UI dùng chung thông báo cho 401 và 422. Bản sửa hiện tại hiển thị thông báo theo `error_code` và thêm disclaimer ngay trong lượt lỗi phía client.
 
-Các ảnh bằng chứng không hiển thị giá trị API key. Chế độ Demo không gửi API key, nên kiểm tra UI và log với key thử trong chế độ API vẫn chưa thực hiện.
+Các ảnh mock không hiển thị giá trị API key. Kết quả kiểm tra log trong chế độ API nằm ở mục live E2E bên dưới.
 
 ## Kiểm tra điểm trích dẫn trên UI
 
@@ -44,7 +44,7 @@ $env:LEGAL_RAG_MOCK_URL = "http://127.0.0.1:8001/api/v1/ask"
 .\.venv\Scripts\python.exe -m streamlit run frontend/streamlit_app.py
 ```
 
-Chọn **Demo (mock)**. Gửi từng marker trong bảng và đối chiếu mã HTTP ở terminal mock. Với client timeout, gửi `[mock:success]` trước, sau đó gửi `[mock:network_timeout]` trong cùng phiên và kiểm tra câu trả lời trước đó vẫn hiển thị.
+Chọn **Demo (mock)**. Gửi từng marker trong bảng và đối chiếu mã HTTP ở terminal mock. Để thử client timeout, đặt `LEGAL_RAG_REQUEST_TIMEOUT_SECONDS=1` trước khi chạy Streamlit. Gửi `[mock:success]` rồi `[mock:network_timeout]` trong cùng phiên và kiểm tra câu trả lời trước đó vẫn hiển thị.
 
 ## Test tự động và live E2E
 
@@ -52,6 +52,13 @@ Chọn **Demo (mock)**. Gửi từng marker trong bảng và đối chiếu mã 
 .\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider test/frontend
 ```
 
-**Kết quả test frontend:** 19 passed.
+**Kết quả test frontend sau bản sửa:** 37 passed.
 
-**Live E2E:** Chờ endpoint Sprint 11 từ Dev 5. Khi có endpoint, xác nhận ít nhất một ca pháp lý có Grounding Gate PASS và một ca `ABSTAIN` hoặc `NEEDS_CLARIFICATION`. Lưu ảnh và `query_id` cho từng ca.
+**Live E2E ngày 26/11/2026 (Dev 5): 13/13 đạt.** API nhánh `testing` tại `7d3c174` dùng ES, Qdrant và Ollama `qwen2.5:7b` với contract `week10_v1.1`. UI tại `5769645` chạy `scripts/run_live_e2e.py` bằng Streamlit AppTest với **API → Local**.
+
+- **API (10 ca)** — 401 ×2, 422 ×2, ba câu pháp lý `SUCCESS/PASS` (26–47 giây), một câu ngoài lĩnh vực pháp lý `SUCCESS`, một câu ngoài phạm vi `ABSTAIN/ROUTE_POLICY` và HN_035 `ABSTAIN/LOW_CONFIDENCE`.
+- **UI (3 ca)** — Câu pháp lý `SUCCESS/PASS` (26 giây), câu chào `SUCCESS` và câu ngoài phạm vi `ABSTAIN`.
+- **Log** — Có đủ stage theo `query_id`. Không thấy API key trong log.
+- **Kiểm tra bổ sung** — Cloud có URL gọi được API. Mock URL trả đúng các ca success, 503, 401 và timeout 1 giây. `ERROR` và `NEEDS_CLARIFICATION` hiển thị đúng trường.
+
+Kết quả 13/13 đánh giá bản UI `5769645`. Các bản sửa sau review được kiểm thử bằng bộ test frontend ở trên. FR4.3-AC2 về nhãn hiệu lực tại `as_of_date` được theo dõi trong Sprint 12 (Dev 2).

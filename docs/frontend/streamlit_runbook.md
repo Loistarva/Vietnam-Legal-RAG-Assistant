@@ -37,10 +37,10 @@ Chọn **Demo (mock)** và gửi `[mock:success]`. Terminal mock server sẽ ghi
 
 ## Demo với API thật
 
-Lấy endpoint `/api/v1/ask` và key test từ Dev 5. Đặt biến trong terminal dùng để chạy Streamlit. Dùng `LEGAL_RAG_LOCAL_API_URL` cho **API → Local** hoặc `LEGAL_RAG_API_URL` cho **API → Cloud**.
+Lấy endpoint `/api/v1/ask` và key test từ Dev 5. Đặt biến trong terminal dùng để chạy Streamlit. Dùng `LEGAL_RAG_API_URL` cho **API → Local** hoặc `LEGAL_RAG_CLOUD_API_URL` cho **API → Cloud**.
 
 ```powershell
-$env:LEGAL_RAG_LOCAL_API_URL = "http://127.0.0.1:8000/api/v1/ask"
+$env:LEGAL_RAG_API_URL = "http://127.0.0.1:8000/api/v1/ask"
 
 # Nhập key test nếu endpoint yêu cầu.
 $env:LEGAL_RAG_API_KEY = [System.Net.NetworkCredential]::new(
@@ -56,7 +56,7 @@ Giữ key trong biến môi trường của terminal. Khi kết thúc, đóng te
 
 | Ca | Nội dung gửi trong Demo (mock) | Kết quả cần quan sát |
 |---|---|---|
-| Có căn cứ | `[mock:success]` | Có câu trả lời và disclaimer. Bấm citation `[1]` để mở căn cứ tương ứng. |
+| Có căn cứ | `[mock:success]` | Có câu trả lời và disclaimer. Bấm citation `[1]` để mở riêng căn cứ tương ứng. Bấm **Hiện tất cả căn cứ** để quay lại danh sách. |
 | Cần làm rõ | `[mock:clarify]` | Có thông báo yêu cầu làm rõ. |
 | Không đủ căn cứ | `[mock:gate_fail]` | Grounding `FAIL`, UI hiển thị thông báo từ chối và Evidence Panel báo không có căn cứ. |
 
@@ -65,7 +65,7 @@ Giữ key trong biến môi trường của terminal. Khi kết thúc, đóng te
 ## Phiên chat và lỗi thường gặp
 
 - Lịch sử được giữ trong phiên Streamlit hiện tại. Tải lại trang hoặc khởi động lại app có thể tạo phiên mới.
-- Timeout HTTP mặc định là 180 giây và chỉnh được qua `LEGAL_RAG_REQUEST_TIMEOUT_SECONDS`. Trong Mock URL, riêng câu `[mock:network_timeout]` dùng giới hạn 1 giây để kiểm tra thông báo timeout và việc giữ lịch sử.
+- Timeout HTTP mặc định là 180 giây và chỉnh được qua `LEGAL_RAG_REQUEST_TIMEOUT_SECONDS`. Để kiểm tra timeout với Mock URL, đặt `$env:LEGAL_RAG_REQUEST_TIMEOUT_SECONDS = "1"` trước khi chạy Streamlit rồi gửi `[mock:network_timeout]`. Mock server chờ 3 giây trước khi phản hồi.
 - Nếu Demo không có request trong terminal mock, kiểm tra `LEGAL_RAG_MOCK_URL` trong terminal đã khởi động Streamlit. Sau khi đổi biến môi trường, khởi động lại Streamlit và gửi lại câu thử.
 - Nếu các marker HTTP như `[mock:http401]` trả phản hồi thành công mặc định, kiểm tra chế độ Mock URL và khởi động lại mock server để nạp phiên bản hiện tại.
 

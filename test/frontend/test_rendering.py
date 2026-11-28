@@ -100,7 +100,7 @@ def test_evidence_panel_explains_when_response_has_no_citations(monkeypatch):
     _, _, writes, _, _ = _patch_streamlit(monkeypatch)
 
     evidence_panel.render_evidence_panel(
-        {"query_id": "q-empty", "citations": [], "evidence": []}
+        {"query_id": "q-empty", "citations": [], "evidence": [_evidence(1)]}
     )
 
-    assert writes == ["Phản hồi này không có citation hoặc căn cứ evidence để hiển thị."]
+    assert writes == ["Không có căn cứ trích dẫn."]

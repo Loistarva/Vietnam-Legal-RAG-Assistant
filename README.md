@@ -82,11 +82,12 @@ Tham số chỉ được tuning trên Dev set. Test runner xác minh manifest c�
 
 Frontend đọc cấu hình từ biến môi trường trong `frontend/config.py`:
 
-- `LEGAL_RAG_LOCAL_API_URL`: endpoint API Local (mặc định `http://127.0.0.1:8000/api/v1/ask`).
-- `LEGAL_RAG_API_URL`: endpoint API Cloud; cần đặt biến này để dùng lựa chọn Cloud.
+- `LEGAL_RAG_API_URL`: endpoint API Local. Nếu để trống, UI dùng `LEGAL_RAG_LOCAL_API_URL` hoặc mặc định `http://127.0.0.1:8000/api/v1/ask`.
+- `LEGAL_RAG_CLOUD_API_URL`: endpoint API Cloud cần đặt để dùng lựa chọn Cloud.
 - `LEGAL_RAG_MOCK_URL`: endpoint mock tùy chọn. Khi được đặt, chế độ **Demo (mock)** gửi request HTTP POST đến URL này theo contract Ask; nếu bỏ trống, frontend dùng mock nội bộ.
 - `LEGAL_RAG_API_KEY`: API key tùy chọn cho API thật.
 - `LEGAL_RAG_REQUEST_TIMEOUT_SECONDS`: timeout HTTP dùng cho request (mặc định 180 giây), áp dụng cả API thật và mock URL.
+  Để thử `[mock:network_timeout]` với mock URL, đặt timeout 1 giây. Mock server chờ 3 giây trước khi phản hồi.
 
 Mock URL nhận JSON gồm `query` và các trường tùy chọn `as_of_date`, `session_id`, `request_id`, và trả về JSON theo AskResponse (hoặc SSE theo contract API).
 

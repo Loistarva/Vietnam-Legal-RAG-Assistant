@@ -30,10 +30,12 @@ def load_config() -> UIConfig:
     if timeout <= 0:
         raise ValueError("LEGAL_RAG_REQUEST_TIMEOUT_SECONDS phải lớn hơn 0.")
     return UIConfig(
-        local_api_url=os.getenv(
-            "LEGAL_RAG_LOCAL_API_URL", "http://127.0.0.1:8000/api/v1/ask"
-        ).strip(),
-        cloud_api_url=os.getenv("LEGAL_RAG_API_URL", "").strip(),
+        local_api_url=(
+            os.getenv("LEGAL_RAG_API_URL", "").strip()
+            or os.getenv("LEGAL_RAG_LOCAL_API_URL", "").strip()
+            or "http://127.0.0.1:8000/api/v1/ask"
+        ),
+        cloud_api_url=os.getenv("LEGAL_RAG_CLOUD_API_URL", "").strip(),
         mock_url=os.getenv("LEGAL_RAG_MOCK_URL", "").strip(),
         api_key=os.getenv("LEGAL_RAG_API_KEY", ""),
         request_timeout_seconds=timeout,

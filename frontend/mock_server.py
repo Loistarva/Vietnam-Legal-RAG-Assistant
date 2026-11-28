@@ -3,10 +3,14 @@
 import json
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from uuid import uuid4
 
+from pydantic import ValidationError
 from requests import Timeout
 
+from api.errors import ApiError, ValidationDetail
 from frontend.mock_api import ask
+from schemas.models import AskRequest, ErrorCode
 
 
 HTTP_ERRORS = {
@@ -25,34 +29,38 @@ class MockAskHandler(BaseHTTPRequestHandler):
             size = int(self.headers.get("Content-Length", "0"))
             if not 0 < size <= 32_768:
                 raise ValueError("Invalid request body size")
-            request = json.loads(self.rfile.read(size))
-            if not isinstance(request, dict) or not isinstance(request.get("query"), str):
-                raise ValueError("query must be a string")
+            request = AskRequest.model_validate_json(self.rfile.read(size))
+        except ValidationError as exc:
+            details = [
+                ValidationDetail(loc=["body", *error["loc"]], msg=error["msg"], type=error["type"])
+                for error in exc.errors()
+            ]
+            self.send_api_error(422, "INVALID_REQUEST", "Request không hợp lệ", details=details)
+            return
         except ValueError:
-            self.send_error(400, "Expected a JSON object with a string query")
+            self.send_api_error(422, "INVALID_REQUEST", "Request không hợp lệ")
             return
 
-        query = request["query"].strip().casefold()
-        if query in HTTP_ERRORS:
-            status, code, message = HTTP_ERRORS[query]
-            self.send_json(status, {"error_code": code, "message": message})
-            return
+        query = request.query.casefold()
+        for marker, (status, code, message) in HTTP_ERRORS.items():
+            if marker in query:
+                self.send_api_error(status, code, message)
+                return
 
-        if query == "[mock:network_timeout]":
-            time.sleep(3)
-            self.send_json(200, ask("[mock:success]"))
-            return
-
+        fixture_query = request.query
         status = 200
-        if query == "[mock:http503]":
-            request["query"] = "[mock:error]"
+        if "[mock:network_timeout]" in query:
+            time.sleep(3)
+            fixture_query = "[mock:success]"
+        elif "[mock:http503]" in query:
+            fixture_query = "[mock:error]"
             status = 503
 
         try:
             response = ask(
-                request["query"],
-                as_of_date=request.get("as_of_date"),
-                request_id=request.get("request_id"),
+                fixture_query,
+                as_of_date=request.as_of_date,
+                request_id=request.request_id,
             )
         except Timeout:
             self.send_error(504, "Mock upstream timeout")
@@ -67,11 +75,23 @@ class MockAskHandler(BaseHTTPRequestHandler):
             status = 504
         self.send_json(status, response)
 
-    def send_json(self, status: int, response: dict) -> None:
+    def send_api_error(
+        self, status: int, code: ErrorCode, message: str, *, details: list[ValidationDetail] | None = None
+    ) -> None:
+        query_id = f"q_{uuid4().hex}"
+        response = ApiError(error_code=code, message=message, query_id=query_id, details=details or [])
+        headers = {"X-Query-ID": query_id}
+        if status == 401:
+            headers["WWW-Authenticate"] = "ApiKey"
+        self.send_json(status, response.model_dump(mode="json"), headers=headers)
+
+    def send_json(self, status: int, response: dict, *, headers: dict[str, str] | None = None) -> None:
         body = json.dumps(response, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.end_headers()
         try:
             self.wfile.write(body)
