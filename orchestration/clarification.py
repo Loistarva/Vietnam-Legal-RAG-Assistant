@@ -8,6 +8,8 @@ import yaml
 
 from orchestration.rag_pipeline import CLARIFY_MESSAGE
 
+ROOT = Path(__file__).resolve().parents[1]
+
 
 def _require_text(value: object, key: str) -> None:
     if not isinstance(value, str) or not value.strip():
@@ -30,22 +32,68 @@ class ClarificationCatalog:
 
     @classmethod
     def from_mapping(cls, data: Mapping) -> "ClarificationCatalog":
-        if not isinstance(data, Mapping) or "version" not in data:
-            raise ValueError("Thiếu khóa version")
-        facts = data.get("facts")
-        if not isinstance(facts, Mapping):
-            raise ValueError("facts phải là một bảng ánh xạ")
-        questions = {}
-        for code, fact in facts.items():
-            if not isinstance(fact, Mapping) or "question" not in fact:
-                raise ValueError(f"Thiếu khóa facts[{code!r}].question")
-            questions[code] = fact["question"]
-        return cls(data["version"], questions, data.get("generic_message", CLARIFY_MESSAGE))
+        if not isinstance(data, Mapping):
+            raise ValueError("Danh mục làm rõ phải là một bảng ánh xạ (YAML mapping)")
+        if "taxonomy_version" in data:
+            version = data["taxonomy_version"]
+        elif "version" in data:
+            version = data["version"]
+        else:
+            raise ValueError("Thiếu khóa version / taxonomy_version")
+
+        questions: dict[object, object] = {}
+        if "categories" in data:
+            entries = data["categories"]
+            if not isinstance(entries, Mapping):
+                raise ValueError("categories phải là một bảng ánh xạ")
+            for code, entry in entries.items():
+                if isinstance(entry, str):
+                    questions[code] = entry
+                elif isinstance(entry, Mapping) and "clarification_template" in entry:
+                    questions[code] = entry["clarification_template"]
+                elif isinstance(entry, Mapping) and "question" in entry:
+                    questions[code] = entry["question"]
+                else:
+                    raise ValueError(f"Thiếu khóa categories[{code!r}].clarification_template")
+        elif "facts" in data:
+            entries = data["facts"]
+            if not isinstance(entries, Mapping):
+                raise ValueError("facts phải là một bảng ánh xạ")
+            for code, entry in entries.items():
+                if isinstance(entry, str):
+                    questions[code] = entry
+                elif isinstance(entry, Mapping) and "question" in entry:
+                    questions[code] = entry["question"]
+                elif isinstance(entry, Mapping) and "clarification_template" in entry:
+                    questions[code] = entry["clarification_template"]
+                else:
+                    raise ValueError(f"Thiếu khóa facts[{code!r}].question")
+        else:
+            raise ValueError("Thiếu khóa facts / categories")
+
+        if "generic_clarification_message" in data:
+            generic_message = data["generic_clarification_message"]
+        elif "generic_message" in data:
+            generic_message = data["generic_message"]
+        elif "fallback_message" in data:
+            generic_message = data["fallback_message"]
+        else:
+            generic_message = CLARIFY_MESSAGE
+        return cls(version, questions, generic_message)
 
 
 def load_clarification_catalog(path: str | Path) -> ClarificationCatalog:
-    with Path(path).open(encoding="utf-8") as stream:
-        return ClarificationCatalog.from_mapping(yaml.safe_load(stream))
+    target = Path(path)
+    if not target.is_absolute() and not target.exists():
+        candidate = ROOT / target
+        if candidate.exists():
+            target = candidate
+    try:
+        with target.open(encoding="utf-8") as stream:
+            data = yaml.safe_load(stream)
+    except yaml.YAMLError as exc:
+        raise ValueError(f"YAML danh mục làm rõ không hợp lệ ({target}): {exc}") from exc
+    return ClarificationCatalog.from_mapping(data)
 
 
 @dataclass(frozen=True)
