@@ -107,6 +107,15 @@ def _new_id(prefix: str) -> str:
 def main() -> None:
     config = load_config()
     st.set_page_config(page_title="Trợ lý pháp lý Việt Nam", page_icon="⚖️")
+    qa_tab, summary_tab = st.tabs(["Hỏi đáp pháp luật", "Tóm tắt bản án"])
+    from frontend.components.summary_panel import render_summary_tab
+    with summary_tab:
+        render_summary_tab(config)
+    with qa_tab:
+        render_qa(config)
+
+
+def render_qa(config) -> None:
     st.title("⚖️ Trợ lý pháp lý Việt Nam")
     st.write("Đặt câu hỏi để xem câu trả lời và căn cứ pháp lý được hệ thống sử dụng.")
 

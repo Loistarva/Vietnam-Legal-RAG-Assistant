@@ -1,0 +1,14 @@
+config_version: judgment_config_v1
+max_bytes: 10485760
+max_pages: 50
+max_chars: 200000
+context_tokens: 32768
+output_tokens: 2048
+safety_tokens: 256
+batch_bytes: 1600
+max_llm_calls: 64
+max_total_tokens: 300000
+deadline_seconds: 900.0
+max_repair_attempts: 1
+allow_model_fallback: false
+profile_version: family_judgment_v1

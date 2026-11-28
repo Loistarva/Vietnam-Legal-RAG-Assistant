@@ -1,0 +1,19 @@
+profile_version: family_judgment_v1
+critical:
+  - court_decisions
+  - obligated_and_beneficiary_parties
+  - amounts_dates_frequency
+  - negations_conditions_exceptions
+important:
+  - material_case_facts
+  - legal_issues
+  - court_reasoning
+assertion_types:
+  - PLAINTIFF_STATEMENT
+  - DEFENDANT_STATEMENT
+  - COURT_FINDING
+  - COURT_DECISION
+repairable_issue_types:
+  - NUMBER_MISMATCH
+  - CLAIM_UNSUPPORTED
+  - SEMANTIC_ERROR

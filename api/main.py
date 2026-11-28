@@ -22,7 +22,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.errors import install_error_handlers
-from api.routes import ask, ask_stream
+from api.routes import ask, ask_stream, summarize
 from api.security.api_key_guard import API_KEY_HEADER, ApiKeyGuard
 from api.settings import ApiSettings
 from orchestration.ask_service import AskService
@@ -38,7 +38,7 @@ API_DESCRIPTION = (
 
 
 def create_app(*, settings: ApiSettings | None = None, service: AskService | None = None,
-               service_settings: ServiceSettings | None = None) -> FastAPI:
+               service_settings: ServiceSettings | None = None, summary_service=None) -> FastAPI:
     """``service`` is injected in tests; otherwise it is built at startup from the environment."""
     settings = settings or ApiSettings.from_env()
     guard = ApiKeyGuard.from_value(settings.api_keys)
@@ -62,6 +62,8 @@ def create_app(*, settings: ApiSettings | None = None, service: AskService | Non
     app.state.api_settings = settings
     app.state.api_key_guard = guard
     app.state.ask_service = service
+    app.state.summary_service = summary_service
+    app.state.summary_init_lock = threading.Lock()
     app.state.pipeline_slots = threading.BoundedSemaphore(settings.max_concurrency)
     if settings.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=False,
@@ -69,6 +71,7 @@ def create_app(*, settings: ApiSettings | None = None, service: AskService | Non
     install_error_handlers(app)
     app.include_router(ask.router)
     app.include_router(ask_stream.router)
+    app.include_router(summarize.router)
     return app
 
 

@@ -492,6 +492,16 @@
       "anyOf": [
         {
           "enum": [
+            "UNSUPPORTED_FILE_TYPE",
+            "FILE_TOO_LARGE",
+            "EMPTY_DOCUMENT",
+            "DOCUMENT_PARSE_FAILED",
+            "OCR_REQUIRED",
+            "UNSUPPORTED_DOCUMENT_TYPE",
+            "DECISION_NOT_FOUND",
+            "DOCUMENT_LIMIT_EXCEEDED",
+            "SUMMARY_GENERATION_FAILED",
+            "SUMMARY_QA_FAILED",
             "AUTH_REQUIRED",
             "INVALID_REQUEST",
             "ROUTE_POLICY",

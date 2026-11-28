@@ -1,0 +1,123 @@
+"""Authenticated, bounded multipart upload; all business logic lives in the service."""
+import threading
+import time
+import asyncio
+from uuid import uuid4
+
+from fastapi import APIRouter, Depends, Request
+from starlette.concurrency import run_in_threadpool
+from starlette.datastructures import UploadFile
+from starlette.formparsers import MultiPartException, MultiPartParser
+
+from api.dependencies import get_slots
+from api.errors import ApiError, error_response
+from api.security.api_key_guard import require_api_key
+from orchestration.summarization_service import build_summarization_service
+from schemas.models import SummarizationResponse
+from summarization.config import load_config
+from summarization.errors import SummaryError
+
+router = APIRouter(prefix="/api/v1")
+BODY = {"required": True, "content": {"multipart/form-data": {"schema": {"type": "object",
+        "required": ["file"], "properties": {"file": {"type": "string", "format": "binary"},
+        "document_type": {"type": "string", "enum": ["judgment"], "default": "judgment"},
+        "language": {"type": "string", "enum": ["vi"], "default": "vi"},
+        "include_sources": {"type": "boolean", "default": True}}}}}}
+
+
+@router.post("/summarize", response_model=SummarizationResponse,
+             dependencies=[Depends(require_api_key)], tags=["summarization"],
+             responses={code: {"model": ApiError} for code in (401, 413, 415, 422, 500, 502, 503, 504)},
+             openapi_extra={"requestBody": BODY})
+async def summarize(request: Request, slots: threading.BoundedSemaphore = Depends(get_slots)):
+    request_id = "sum_" + uuid4().hex
+    request.state.query_id = request_id
+    cfg = getattr(request.app.state.summary_service, "config", None) or load_config()
+    started = time.monotonic()
+    # Multipart headers/fields have a separate small allowance. Stream cap covers
+    # chunked uploads too, before a parser can spool unbounded bytes to disk.
+    async def bounded_stream():
+        total = 0
+        iterator = request.stream().__aiter__()
+        while True:
+            left = cfg.deadline_seconds - (time.monotonic() - started)
+            if left <= 0:
+                raise MultiPartException("LLM_TIMEOUT")
+            try:
+                chunk = await asyncio.wait_for(anext(iterator), timeout=left)
+            except StopAsyncIteration:
+                return
+            except TimeoutError:
+                raise MultiPartException("LLM_TIMEOUT") from None
+            total += len(chunk)
+            if total > cfg.max_bytes + 65536:
+                raise MultiPartException("FILE_TOO_LARGE")
+            if time.monotonic() - started > cfg.deadline_seconds:
+                raise MultiPartException("LLM_TIMEOUT")
+            yield chunk
+
+    form = None
+    try:
+        if request.headers.get("content-type", "").split(";")[0].lower() != "multipart/form-data":
+            raise SummaryError("UNSUPPORTED_FILE_TYPE")
+        try:
+            parser = MultiPartParser(request.headers, bounded_stream(), max_files=1, max_fields=3)
+            try:
+                form = await parser.parse()
+            except BaseException:
+                # Starlette closes its spooled files on MultiPartException. Also
+                # close them for malformed parser input/disconnect/cancellation.
+                # This compatibility hook is covered by Dev 2's runtime tests.
+                for temporary in getattr(parser, "_files_to_close_on_error", ()):
+                    temporary.close()
+                raise
+        except MultiPartException as exc:
+            code = exc.message if exc.message in {"FILE_TOO_LARGE", "LLM_TIMEOUT"} else "DOCUMENT_PARSE_FAILED"
+            raise SummaryError(code) from None
+        pairs = list(form.multi_items())
+        if len(pairs) != len(set(k for k, _ in pairs)) or set(form) - {"file", "document_type", "language", "include_sources"}:
+            return error_response(422, "INVALID_REQUEST", "Trường multipart không hợp lệ", query_id=request_id)
+        upload = form.get("file")
+        if not isinstance(upload, UploadFile):
+            return error_response(422, "INVALID_REQUEST", "Thiếu tệp bản án", query_id=request_id)
+        if form.get("document_type", "judgment") != "judgment" or form.get("language", "vi") != "vi":
+            raise SummaryError("UNSUPPORTED_DOCUMENT_TYPE")
+        include = form.get("include_sources", "true")
+        if include not in {"true", "false"}:
+            return error_response(422, "INVALID_REQUEST", "include_sources phải là true hoặc false", query_id=request_id)
+        data = await upload.read(cfg.max_bytes + 1)
+        if len(data) > cfg.max_bytes:
+            raise SummaryError("FILE_TOO_LARGE")
+
+        def execute():
+            left = cfg.deadline_seconds - (time.monotonic() - started)
+            if left <= 0 or not slots.acquire(timeout=max(0, left)):
+                raise SummaryError("LLM_TIMEOUT")
+            try:
+                with request.app.state.summary_init_lock:
+                    if request.app.state.summary_service is None:
+                        request.app.state.summary_service = build_summarization_service(cfg)
+                service = request.app.state.summary_service
+                # Include upload/queue/init time in the business deadline without
+                # mutating the singleton service's config under concurrent requests.
+                from orchestration.summarization_service import SummarizationService
+                left = cfg.deadline_seconds - (time.monotonic() - started)
+                if left <= 0:
+                    raise SummaryError("LLM_TIMEOUT")
+                local = SummarizationService(service.gateway, cfg.model_copy(update={"deadline_seconds": left}))
+                from orchestration.events import StageEmitter
+                ask_service = getattr(request.app.state, "ask_service", None)
+                emitter = StageEmitter(request_id, getattr(ask_service, "sink", None))
+                def log_stage(event):
+                    emitter.emit(event["stage"], "stage_completed", "complete", duration_ms=event["duration_ms"],
+                                 request_id=request_id)
+                return local.run(data, upload.content_type or "", include_sources=include == "true", request_id=request_id,
+                                 sink=log_stage)
+            finally:
+                slots.release()
+        return await run_in_threadpool(execute)
+    except SummaryError as exc:
+        return error_response(exc.http_status, exc.code, "Không thể xử lý bản án: " + exc.code, query_id=request_id)
+    finally:
+        if form is not None:
+            await form.close()

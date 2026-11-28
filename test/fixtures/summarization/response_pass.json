@@ -1,0 +1,88 @@
+{
+  "schema_version": "week12_v1.0",
+  "task_type": "legal_judgment_summarization",
+  "request_id": "synthetic_contract_fixture",
+  "document_id": "judgment_4e6abbf8d3b12d2ebbe4cfcc",
+  "status": "PASS",
+  "summary": {
+    "facts": {
+      "status": "NOT_STATED",
+      "items": []
+    },
+    "legal_issues": {
+      "status": "NOT_STATED",
+      "items": []
+    },
+    "arguments": {
+      "status": "NOT_STATED",
+      "items": []
+    },
+    "court_reasoning": {
+      "status": "NOT_STATED",
+      "items": []
+    },
+    "decision": {
+      "status": "PRESENT",
+      "items": [
+        {
+          "item_id": "S0",
+          "text": "Chấp nhận yêu cầu ly hôn của Ông A và Bà B.",
+          "fact_ids": [
+            "B0000_F0000"
+          ],
+          "source_refs": [
+            {
+              "document_id": "judgment_4e6abbf8d3b12d2ebbe4cfcc",
+              "paragraph_id": "P001_008",
+              "start": 0,
+              "end": 43,
+              "quote": "Chấp nhận yêu cầu ly hôn của Ông A và Bà B."
+            }
+          ]
+        },
+        {
+          "item_id": "S1",
+          "text": "Buộc Ông A cấp dưỡng cho Cháu C 3000000 đồng mỗi tháng.",
+          "fact_ids": [
+            "B0000_F0001"
+          ],
+          "source_refs": [
+            {
+              "document_id": "judgment_4e6abbf8d3b12d2ebbe4cfcc",
+              "paragraph_id": "P001_009",
+              "start": 0,
+              "end": 55,
+              "quote": "Buộc Ông A cấp dưỡng cho Cháu C 3000000 đồng mỗi tháng."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "verification_report": {
+    "verification_complete": true,
+    "issues": [],
+    "verified_batch_ids": [
+      "B0000"
+    ]
+  },
+  "sources": [
+    {
+      "paragraph_id": "P001_008",
+      "page": 1,
+      "text": "Chấp nhận yêu cầu ly hôn của Ông A và Bà B."
+    },
+    {
+      "paragraph_id": "P001_009",
+      "page": 1,
+      "text": "Buộc Ông A cấp dưỡng cho Cháu C 3000000 đồng mỗi tháng."
+    }
+  ],
+  "error_code": null,
+  "provenance": {
+    "mock": true,
+    "fixture_version": "judgment_fixture_v1",
+    "not_live_evidence": true
+  },
+  "disclaimer": "Bản tóm tắt do AI tạo, cần đối chiếu bản án gốc; không thay thế tư vấn pháp lý."
+}
