@@ -103,7 +103,7 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | FR3.1 | Một phần | `test/test_confidence.py`, `test/orchestration/test_grounding_gate.py` | Phần ngưỡng (GĐ1) có; LLM Judge (GĐ3) chưa. |
 | FR3.2 | Chưa | — | Chưa có MMR. |
 | FR3.3 | Có | `test/orchestration/test_record_abstention_latency.py` | Mã chi tiết `EMPTY_RETRIEVAL` → `error_code = RETRIEVAL_EMPTY` (SRS 5.3.5). Code đã từ chối như câu chữ 2.1.2. |
-| FR3.4 | Chưa | — | Hiện luôn từ chối, không hỏi lại. D-11 duyệt (phương án A); cần `missing_facts` ở `v1.1`, prompt mới và danh mục trong cấu hình. |
+| FR3.4 | Một phần | [Báo cáo hỏi lại](../reports/week12/clarification_regen.md), `test/orchestration/test_clarification.py` | Đã có nhánh hỏi lại trên testing. Danh mục chính thức ở nhánh Dev 3, chờ tích hợp và đo BO-04 live. |
 | FR3.5 | Chưa | — | |
 | FR3.6 | Có | `test/orchestration/test_grounding_gate.py` | Thông báo làm rõ cố định. |
 | FR3.7 | Có | `test/test_calibrate_confidence_threshold.py`; báo cáo calibration | |
@@ -129,7 +129,7 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | FR5.3 | Chưa | — | |
 | FR5.4 | Một phần | `test/orchestration/test_grounding_gate.py` | Citations Map có; Evidence Panel chưa. |
 | FR5.5 | Có | `test/orchestration/test_grounding_gate.py` | |
-| FR5.6 | Chưa | — | |
+| FR5.6 | Một phần | [Báo cáo sinh lại](../reports/week12/clarification_regen.md), `test/orchestration/test_regeneration.py` | Đã có sinh lại giới hạn và kiểm thử trên testing. Chờ xác nhận live trên SHA nghiệm thu chung. |
 | FR5.7 | Một phần | `test/orchestration/test_record_abstention_latency.py` | Code khớp câu chữ 2.1.2; nguồn `router` chưa dùng vì router chưa nối vào pipeline. |
 | FR5.8 | Một phần | `test/orchestration/test_grounding_gate.py` | Nhánh xã giao và API chưa có. |
 
@@ -230,7 +230,7 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | NFR1.1 | Chưa | — | Chờ chấm mù. |
 | NFR1.2 | Có | `docs/baseline_report.md` | |
 | NFR1.3 | Có | `test/orchestration/test_record_abstention_latency.py` | |
-| NFR2.1 | Chưa | — | Cần SSE. |
+| NFR2.1 | Một phần | [Kết quả SSE](../reports/week12/nfr21_ttfb.md) | Dev30 live trên `7d3c174` đo p95 54 ms tới status đầu tiên. Chờ xác nhận máy tham chiếu D-10 và SHA nghiệm thu. |
 | NFR2.2 | Chưa | — | |
 | NFR2.3 | Một phần | `results_metrics.json`, `model_gateway/run_metadata.py`, `test/model_gateway/test_run_metadata.py` | Manifest validator đã bắt buộc `hardware.{os,cpu,gpu,vram}`; các manifest lịch sử cũ chỉ có `platform`, chờ lượt đo mới trên máy tham chiếu. |
 | NFR3.1 | Chưa | — | |
@@ -244,7 +244,7 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | NFR5.1 | Có | `test/test_dense_retriever.py`, `test/test_bm25_retrieval.py` | |
 | NFR5.2 | Có | `deployment/qdrant/docker-compose.qdrant.yml` | |
 | NFR6.1 | Có | `.github/workflows/tests.yml` | |
-| NFR6.2 | Chưa | — | |
+| NFR6.2 | Một phần | `scripts/check_requirement_markers.py`, `test/test_check_requirement_markers.py` | Kiểm marker theo SRS và liệt kê yêu cầu đã duyệt ở GĐ1/GĐ2 thiếu bằng chứng. Test cục bộ chứng minh marker sai làm lệnh trả mã 1. Chờ CI trên PR. |
 | NFR6.3 | Một phần | `test/orchestration/conftest.py` | Router, logger chưa có mock interface. |
 | NFR7.1 | Chưa | — | |
 | NFR7.2 | Một phần | `test/monitoring/test_structured_logger.py` (`NFR7.2-AC1`), `docs/privacy/logging_policy.md` | AC1 kiểm tra log JSONL không lưu nội dung thô/PII và ghi rõ giới hạn pattern masking. |

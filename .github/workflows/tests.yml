@@ -72,3 +72,6 @@ jobs:
 
       - name: pytest (testpaths in pytest.ini)
         run: python -m pytest
+
+      - name: Check SRS requirement markers (NFR6.2-AC1)
+        run: python scripts/check_requirement_markers.py
