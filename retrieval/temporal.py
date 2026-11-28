@@ -142,3 +142,22 @@ def is_effective_at(record: Mapping[str, Any], as_of_date: Any) -> bool:
     return (effective_from is None or effective_from <= as_of) and (
         effective_to is None or as_of < effective_to
     )
+
+
+def classify_effectivity_at(effective_from: Any, effective_to: Any, as_of_date: Any) -> str:
+    """Classify effectivity at ``as_of_date`` using half-open ``[effective_from, effective_to)``."""
+    try:
+        if as_of_date is None or (isinstance(as_of_date, str) and not as_of_date.strip()):
+            return "Chưa đủ dữ liệu"
+        target_iso = normalize_date(as_of_date, field_name="as_of_date")
+        start_iso = normalize_date(effective_from, field_name="effective_from")
+        end_iso = normalize_date(effective_to, field_name="effective_to")
+    except ValueError:
+        return "Chưa đủ dữ liệu"
+    if target_iso is None or (start_iso is None and end_iso is None):
+        return "Chưa đủ dữ liệu"
+    if start_iso is not None and target_iso < start_iso:
+        return "Chưa có hiệu lực"
+    if end_iso is not None and target_iso >= end_iso:
+        return "Hết hiệu lực"
+    return "Còn hiệu lực"

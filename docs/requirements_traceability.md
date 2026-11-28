@@ -77,24 +77,24 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | FR1.5 | Một phần | như trên | Như trên. |
 | FR1.6 | Một phần | như trên | Như trên. |
 | FR1.7 | Một phần | `test/agent/test_rule_router.py`, `test/evaluation/test_run_rag_batch.py` | Chưa có giới hạn độ dài; API cần kiểm tra trước pipeline, kiểm thử biên 2.000/2.001 ký tự và body `ApiError` 422 (AC1–AC2). |
-| FR1.8 | Một phần | `test/agent/data/router_holdout.jsonl` | Chưa xác nhận tính độc lập. |
+| FR1.8 | Một phần | [Audit v6](../reports/week12/router_holdout_similarity.md), `scripts/audit_router_holdout_similarity.py` | Một cặp (`W16RH_011`) chờ review độc lập. Bằng chứng freeze trước lượt v6 lịch sử chưa đầy đủ. |
 | FR1.9 | Chưa | — | Orchestrator gọi router ở PR #55, chưa merge. |
 
 ## FR2. Lọc trước và truy xuất
 
 | Mã | Trạng thái | Bằng chứng | Ghi chú |
 | --- | --- | --- | --- |
-| FR2.1 | Một phần | `retrieval/temporal.py`, `test/test_pipeline_context.py` | Hàm có; pipeline chưa có chế độ tương tác; nhãn `question/ui/today` chưa ánh xạ sang `query_text/user_input/system_today`. |
+| FR2.1 | Một phần | `test/orchestration/test_ask_service.py` (`FR2.1-AC1`–`AC3`) | AC1–AC3 kiểm ngày và nhãn nguồn (`query_text`/`user_input`/`system_today`) qua AskService; đã đồng bộ trên nền `testing`. |
 | FR2.2 | Chưa | — | Metadata có sẵn trong chunk (`document_number`, `document_type`, `issuing_body`, `issue_date`). |
 | FR2.3 | Chưa | — | |
-| FR2.4 | Một phần | `test/test_e1_temporal_retrieval.py`, `test/test_provision_periods.py` | AC1–AC3 có; AC4 chưa có test so sánh ba nhánh (Elasticsearch, Qdrant, precomputed). |
+| FR2.4 | Một phần | `test/test_e1_temporal_retrieval.py`, `test/test_provision_periods.py`, `test/test_retrieval_filter_conformance.py` (`FR2.4-AC4`) | AC4 có marker và fixture đối chiếu Elasticsearch (giả lập DSL), Qdrant và precomputed; chưa chứng minh ES live. |
 | FR2.5 | Có | `test/test_bm25_retrieval.py` | |
 | FR2.6 | Có | `test/test_dense_retriever.py` | |
 | FR2.7 | Có | `test/test_hybrid_retriever.py` | `retrieval_top_k = 50`, `rrf_k = 60`. |
 | FR2.8 | Một phần | `test/test_reranker.py` | Reranker đang giữ Top-5 (`rerank_top_k = 5`), sơ đồ là Top-10 (D-04). Một tham số dùng cho cả số đầu ra reranker và `max_evidence`; `reranking/config.yaml` bị khóa trong manifest Test. D-13 (Tech Lead duyệt 24/11/2026) giữ cách này; Top-10 làm cùng MMR (FR3.2). |
 | FR2.9 | Chưa | — | |
 | FR2.10 | Có | `test/orchestration/test_evidence_index_mapping.py` | |
-| FR2.11 | Một phần | như trên | `retrieval_trace` chưa ghi bộ lọc đã áp dụng (`as_of_date` chỉ ở cấp bản ghi). |
+| FR2.11 | Một phần | `test/orchestration/test_evidence_index_mapping.py`, `test/test_retrieval_adapter.py` (`FR2.11-AC1`) | AC1 đã ghi `corpus_version`, `retrieval_config_version`, `candidates` (7 trường) và `filters` vào `retrieval_trace` của `RAGPipeline` kèm kiểm tra adapter/fixture. |
 
 ## FR3. Ngưỡng tin cậy và làm rõ
 
@@ -112,9 +112,9 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 
 | Mã | Trạng thái | Bằng chứng | Ghi chú |
 | --- | --- | --- | --- |
-| FR4.1 | Một phần | `test/test_pipeline_context.py` | 1.079 parent, đều cấp Điều, ≤ 1.498 ký tự. AC2: thiếu parent mới chỉ ghi cảnh báo vào log, chưa vào `retrieval_trace`. |
+| FR4.1 | Một phần | `test/test_pipeline_context.py`, `test/orchestration/test_evidence_index_mapping.py` (`FR4.1-AC2`) | AC2 đã kiểm tra fallback chunk con, cảnh báo, đếm và ghi `missing_chunk_ids` trong `retrieval_trace.parent_context` cho cả đường upstream và trong RAG. |
 | FR4.2 | Có | `test/orchestration/test_evidence_index_mapping.py`, `test/schema_test.py` | |
-| FR4.3 | Một phần | `test/schema_test.py`, `test/generation/test_prompt_builder.py` | Prompt `v1.3` ghi hiệu lực tại `as_of_date`. AC2 chưa đạt ở prompt official `v1.2` và UI: `frontend/components/evidence_panel.py` ghi `validity_status` dưới nhãn hiệu lực tại `as_of_date` (S12-D2.2). |
+| FR4.3 | Một phần | `test/generation/test_prompt_builder.py`, `test/frontend/test_evidence_panel.py` (`FR4.3-AC2`) | AC2 dùng chung `classify_effectivity_at` giữa `prompt_builder` và `evidence_panel` (kèm hiển thị khoảng ngày hiệu lực); còn chờ chạy live. |
 | FR4.4 | Có | `test/test_p45_prompt_gateway.py`, `test/test_dev3_sprint9_contracts_prompt_gateway.py`, `test/generation/test_prompt_builder.py`, `test/schemas/test_contracts.py` | Prompt official `v1.2`; `v1.3` thêm `missing_facts` danh mục đóng. |
 | FR4.5 | Có | `test/orchestration/test_evidence_index_mapping.py`, `test/orchestration/test_grounding_gate.py`, `test/generation/test_prompt_builder.py` | |
 | FR4.6 | Có | `test/test_p45_prompt_gateway.py`, `test/generation/test_prompt_builder.py` | Hash ở `retrieval_trace.prompt_sha256`; thêm `verify_prompt_template_integrity` chặn sửa template không tăng version (`AC2`). |
@@ -137,10 +137,10 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 
 | Mã | Trạng thái | Bằng chứng | Ghi chú |
 | --- | --- | --- | --- |
-| FR6.1 | Một phần | `model_gateway/llm_gateway.py` | Một gateway, một provider (Ollama); chưa có giao diện tương thích OpenAI. |
+| FR6.1 | Một phần | `model_gateway/llm_gateway.py`, `parser/test_cleaner.py`, `test/evaluation/test_run_rag_batch.py` (`FR6.1-AC1`) | AC1 định tuyến Ollama preflight/warm-up và vision OCR qua `model_gateway/llm_gateway.py` (kèm bọc `GatewayExecutionError` & timeout); chưa có giao diện OpenAI-compatible. |
 | FR6.2 | Có | `model_gateway/config/local_qwen.yaml`, `test/model_gateway/test_structured_output.py` | Khóa đủ 12 trường bắt buộc (gồm `config_version`) và kiểm tra kiểu khi khởi tạo Gateway (`AC1`). |
 | FR6.3 | Chưa | — | `fallback_locked = true`. |
-| FR6.4 | Một phần | `model_gateway/llm_gateway.py`, `test/model_gateway/test_structured_output.py`, `test/schemas/test_contracts.py` | Gateway đã phân tách `LLM_UNAVAILABLE` (503) / `LLM_TIMEOUT` (504) (`retryable=True`) với lỗi parse/citation đi qua Gate; còn chờ API layer (Dev 5) nối HTTP 503/504 trên `testing`. |
+| FR6.4 | Có | `model_gateway/llm_gateway.py`, `test/model_gateway/test_structured_output.py`, `test/api/test_error_mapping.py` | Gateway phân loại chuẩn `LLM_UNAVAILABLE` (502/503) / `LLM_TIMEOUT` (504/ConnectTimeout) và `INTERNAL_ERROR` (HTTP 4xx/500) (`FR6.4-AC1`); API map 503/504/500 tương ứng. |
 | FR6.5 | Chưa | — | |
 | FR6.6 | Có | `test/test_p45_prompt_gateway.py`, `test/model_gateway/test_structured_output.py`, `test/model_gateway/test_run_metadata.py` | Giữ `None` khi thiếu token/duration (`AC2`). |
 | FR6.7 | Có | Manifest các lượt official | |
@@ -235,8 +235,8 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | NFR2.3 | Một phần | `results_metrics.json`, `model_gateway/run_metadata.py`, `test/model_gateway/test_run_metadata.py` | Manifest validator đã bắt buộc `hardware.{os,cpu,gpu,vram}`; các manifest lịch sử cũ chỉ có `platform`, chờ lượt đo mới trên máy tham chiếu. |
 | NFR3.1 | Chưa | — | |
 | NFR3.2 | Chưa | — | |
-| NFR3.3 | Một phần | — | Chưa có quét secret tự động. |
-| NFR3.4 | Chưa | — | |
+| NFR3.3 | Một phần | `.github/workflows/tests.yml`, `.gitleaks.toml` | AC1: workflow pin cứng SHA-256 `gitleaks v8.24.2`, quét snapshot và tự kiểm mẫu token giả; chờ GitHub Actions xác nhận trên PR. |
+| NFR3.4 | Một phần | `test/monitoring/test_structured_logger.py`, `test/api/test_logging_integration.py`, `docs/privacy/logging_policy.md` | AC1 đã kiểm che PII/API key trong log JSONL và ghi rõ giới hạn masking; còn phần dữ liệu/log ngoài pipeline RAG. |
 | NFR3.5 | Chưa | — | |
 | NFR4.1 | Có | `model_gateway/run_metadata.py`, `test/model_gateway/test_run_metadata.py` | Kiểm tra `working_tree_clean`, `temperature == 0`, cache tắt, fallback khóa khi `official=True`. |
 | NFR4.2 | Có | `model_gateway/run_metadata.py`, `test/model_gateway/test_run_metadata.py` | Đã có `build_model_run_manifest` và `validate_run_manifest` kiểm đủ git/hashes/runtime/hardware (`os`, `cpu`, `gpu`, `vram`)/timestamps UTC. |
@@ -246,7 +246,9 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | NFR6.1 | Có | `.github/workflows/tests.yml` | |
 | NFR6.2 | Chưa | — | |
 | NFR6.3 | Một phần | `test/orchestration/conftest.py` | Router, logger chưa có mock interface. |
-| NFR7.1–NFR7.3 | Chưa | — | |
+| NFR7.1 | Chưa | — | |
+| NFR7.2 | Một phần | `test/monitoring/test_structured_logger.py` (`NFR7.2-AC1`), `docs/privacy/logging_policy.md` | AC1 kiểm tra log JSONL không lưu nội dung thô/PII và ghi rõ giới hạn pattern masking. |
+| NFR7.3 | Chưa | — | |
 | NFR8.1 | Chưa | — | |
 | NFR10.1 | Chưa | — | Đo `Factual Accuracy` ($FA \ge 90\%$ micro-average + macro-average, hợp nhất không trùng `Factual Consistency`) kèm `Acceptance Rate` ($AR = 0\% \Rightarrow \text{FAIL}$), `Critical-fact Omission Rate` ($CFO < 10\%$ trên toàn bộ $N_{\text{total}}$), `Decision Accuracy`/`Coverage` (100%) và `Expert Quality` theo rubric 5 tiêu chí + Hard Gate. |
 | NFR10.2 | Chưa | — | Chờ giới hạn token budget, `max_llm_calls`, timeout và stage `summarization_*` trong `LogEvent`. |
