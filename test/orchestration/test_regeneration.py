@@ -77,7 +77,10 @@ def test_retry_uses_original_payload_and_bounds(monkeypatch, marker, reason, not
         "first_answer_before_gate": MOCK_ANSWER,
     }
     starts = [e for e in sink.events if e.event_type == "generation_started"]
-    assert len(starts) == 2
+    finishes = [e for e in sink.events if e.event_type == "generation_finished"]
+    assert len(starts) == len(finishes) == 2
+    assert starts[0].masked_metadata["attempt"] == finishes[0].masked_metadata["attempt"] == 1
+    assert finishes[1].masked_metadata["attempt"] == 2
     assert starts[1].masked_metadata == {**starts[0].masked_metadata, "attempt": 2, "regeneration_reason": reason,
                                         "repair_notes_version": "repair_notes_v1"}
     assert sink.events[-1].masked_metadata["llm_calls"] == result.record.llm_calls == 2

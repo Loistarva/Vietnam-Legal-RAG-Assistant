@@ -515,7 +515,13 @@ class RAGPipeline:
 
         kept = decision.kept
         if self.parent_resolver is not None and any("parent_text" not in row for row in kept):
-            kept, trace["parent_context"] = self.parent_resolver.resolve_with_stats(kept)
+            if hasattr(self.parent_resolver, "resolve_with_stats"):
+                kept, parent_summary = self.parent_resolver.resolve_with_stats(kept)
+            else:
+                kept = self.parent_resolver.resolve(kept)
+                parent_summary = getattr(self.parent_resolver, "last_stats", None)
+            if isinstance(parent_summary, Mapping):
+                trace["parent_context"] = dict(parent_summary)
         payload, context_trace = self.context_aggregator(
             kept, query_id=query_id, query=query, as_of_date=as_of_date, as_of_date_source=as_of_date_source,
             max_context_chars=self.max_context_chars, max_items=self.rerank_top_k)
@@ -529,7 +535,7 @@ class RAGPipeline:
         # Run B keeps every integer the model returned in evidence_indices: Dev 2's Citation
         # Validity metric counts out-of-context attempts from that list (evaluation/metrics.py).
         bounds = {"max_evidence_index": len(payload.evidence_items)} if self.run_mode == "C_production_rag" else {}
-        llm = self._generate(prompt, query_id, events, bounds)
+        llm = self._generate(prompt, query_id, events, bounds, attempt=1)
         grounding = self.gate(payload, llm)
         previous = None
         reason = grounding.reason
@@ -540,6 +546,8 @@ class RAGPipeline:
             trace["regeneration"] = {
                 "attempted": True, "first_reason": reason, "repair_notes_version": policy.version,
                 "first_prompt_sha256": trace["prompt_sha256"], "prompt_sha256": get_prompt_hash(prompt),
+                # Raw unverified draft text strictly for internal audit in RAGOutputRecord.retrieval_trace;
+                # never serialize this field into AskResponse or production logs.
                 "first_answer_before_gate": previous.answer,
             }
             llm = self._generate(prompt, query_id, events, bounds, attempt=2, regeneration_reason=reason,
@@ -552,22 +560,22 @@ class RAGPipeline:
                             llm_calls=2 if previous is not None else 1)
 
     def _generate(self, prompt: str, query_id: str, events: StageEmitter, bounds: dict[str, int],
-                  **metadata: Any) -> LLMResponse:
+                  *, attempt: int = 1, **metadata: Any) -> LLMResponse:
         events.emit("llm", "generation_started", "started", run_mode=self.run_mode,
-                    prompt_version=PROMPT_B_VERSION, **metadata)
+                    prompt_version=PROMPT_B_VERSION, attempt=attempt, **metadata)
         try:
             llm = self.generator.generate(prompt, query_id, self.run_mode, PROMPT_B_VERSION, structured_output=True,
                                           **bounds)
         except Exception as exc:
             code = getattr(exc, "error_code", None)
             code = code if code in RETRYABLE_ERROR_CODES else "INTERNAL_ERROR"
-            events.emit("llm", "generation_failed", "error", error_code=code)
+            events.emit("llm", "generation_failed", "error", error_code=code, attempt=attempt)
             raise
         events.emit("llm", "generation_finished", llm.parse_status, duration_ms=llm.latency_ms,
                     error_code=llm.error_code, model=llm.model, model_digest=llm.model_digest,
                     prompt_version=llm.prompt_version, done_reason=llm.done_reason, truncated=llm.truncated,
                     parse_status=llm.parse_status, token_input=llm.token_usage.input,
-                    token_output=llm.token_usage.output, ttft_model_ms=llm.ttft_model_ms)
+                    token_output=llm.token_usage.output, ttft_model_ms=llm.ttft_model_ms, attempt=attempt)
         return llm
 
     def _finish(self, query_id: str, query: str, as_of_date: str, as_of_date_source: str, started: float,
