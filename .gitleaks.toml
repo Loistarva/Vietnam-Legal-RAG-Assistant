@@ -15,3 +15,9 @@ description = "Fixed synthetic API key placeholder used in SSE TTFB unit tests"
 condition = "AND"
 paths = ['''(?:^|[\\/])test[\\/]test_measure_sse_ttfb\.py$''']
 regexes = ['''^private-api-key$''']
+
+[[rules.allowlists]]
+description = "Public git commit SHA recorded as api_sha provenance in SSE TTFB report"
+condition = "AND"
+paths = ['''(?:^|[\\/])reports[\\/]week12[\\/]live[\\/]sse_ttfb_results\.json$''']
+regexes = ['''^7d3c1745f040b65eb1a856d39438ec1d2c3f4b1b$''']

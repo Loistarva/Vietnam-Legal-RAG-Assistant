@@ -29,7 +29,7 @@ jobs:
           tar -xzf "$archive" gitleaks
           snapshot="$(mktemp -d)"
           git -C "$GITHUB_WORKSPACE" archive HEAD | tar -x -C "$snapshot"
-          "$RUNNER_TEMP/gitleaks" dir --redact=100 --no-banner "$snapshot"
+          "$RUNNER_TEMP/gitleaks" dir --redact=100 --no-banner --verbose "$snapshot"
           fixture="$(mktemp -d)"
           printf 'gh%s_%s\n' p "$(openssl rand -hex 18)" > "$fixture/synthetic.txt"
           if "$RUNNER_TEMP/gitleaks" dir --config "$snapshot/.gitleaks.toml" --redact=100 --no-banner "$fixture"; then
