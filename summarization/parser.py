@@ -18,11 +18,12 @@ def parse_document(data: bytes, media_type: str, config: SummaryConfig) -> Parse
     if not data:
         raise SummaryError("EMPTY_DOCUMENT")
     pages: list[str] = []
+    media_type = media_type.split(";", 1)[0].strip().lower()
     if media_type == "text/plain":
         try:
             text = data.decode("utf-8-sig")
         except UnicodeDecodeError:
-            raise SummaryError("DOCUMENT_PARSE_FAILED") from None
+            raise SummaryError("UNSUPPORTED_FILE_TYPE") from None
         if any(unicodedata.category(c) == "Cc" and c not in "\t\r\n" for c in text):
             raise SummaryError("UNSUPPORTED_FILE_TYPE")
         pages = [text]
@@ -41,9 +42,13 @@ def parse_document(data: bytes, media_type: str, config: SummaryConfig) -> Parse
                 chars = 0
                 for page in pdf:
                     text = page.get_text("text", sort=True)
-                    # Be conservative for mixed pages: an image-bearing page cannot be
-                    # certified complete by text extraction alone. OCR is out of scope.
-                    if page.get_images() or (not text.strip() and page.get_drawings()):
+                    image_area = sum(max(0, info["bbox"][2] - info["bbox"][0]) * max(0, info["bbox"][3] - info["bbox"][1])
+                                     for info in page.get_image_info())
+                    # Small logos/seals are decorative. Large raster regions may
+                    # contain omitted judgment text even on an otherwise text page.
+                    if (image_area / max(page.rect.get_area(), 1) > config.max_image_area_fraction
+                            or (page.get_images() and not text.strip())
+                            or (not text.strip() and page.get_drawings())):
                         raise SummaryError("OCR_REQUIRED")
                     chars += len(text)
                     if chars > config.max_chars:

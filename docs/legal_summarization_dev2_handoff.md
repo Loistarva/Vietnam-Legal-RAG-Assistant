@@ -4,6 +4,34 @@
 
 Code Dev 1 nằm trên nhánh `feature/Legal-Judgment-Summarization`. Đây là implementation mới theo kế hoạch 2 Dev, không phải artifact nghiệm thu chất lượng pháp lý. FR10/NFR10 trong SRS vẫn có trạng thái Proposed; tài liệu này không ký duyệt thay Tech Lead.
 
+## Xử lý review PR #72 ngày 29/11/2026
+
+Nguồn: [review yêu cầu sửa](https://github.com/Loistarva/Vietnam-Legal-RAG-Assistant/pull/72#pullrequestreview-6099560621). Các sửa đổi dưới đây cần commit/push và reviewer kiểm lại; chưa có bằng chứng live mới.
+
+| Phát hiện | Sửa và bằng chứng kiểm tra |
+| --- | --- |
+| SourceRef qua nhiều câu / nhiều batch bị từ chối | Kiểm hợp các khoảng liên tiếp theo document + paragraph, từ chối khoảng hở; khi verify claim liên batch, đưa đầy đủ nguồn của claim vào cùng prompt. Chỉ ghi hỗ trợ khi verdict complete và tất cả nguồn hợp lệ. Coverage vẫn kiểm từng inventory độc lập. Test có model giả trả khoảng nguồn mới, không chỉ echo span planner. |
+| FAST bị giới hạn bởi batch_bytes | FAST dựa vào context còn lại sau instructions/profile/schema/output/margin và dự phòng summary + inventory; `batch_bytes` chỉ chia LONG. ModelCaller kiểm lại từng prompt thật, không cắt văn bản. Các câu liền nhau trong cùng paragraph/batch được gộp span để tránh metadata tăng context. Có test biên B/B+1 và bản tổng hợp hơn 20.000 ký tự. |
+| Fallback xóa protected DECISION | Chỉ bổ sung vùng HEADER/UNKNOWN; vùng đã nhận diện bằng rule được giữ nguyên. Guard phạm vi chạy trước fallback. |
+| Repair che lỗi hạ tầng | Lỗi 503/504/resource-limit truyền nguyên mã ra ngoài cả khi repair và reverify. Chỉ patch sai cấu trúc/phạm vi trở thành không phát hành; JSON/schema lỗi ở reverify vẫn là 502. |
+| Summary chiếm slot Q&A | Semaphore riêng `summary_slots`, env `LEGAL_RAG_SUMMARY_MAX_CONCURRENCY` mặc định 1. Test giữ summary đang chạy và kiểm Q&A vẫn hoàn tất. Cần Dev 2 đo chia sẻ tài nguyên model/GPU thật. |
+| Intake/Error Contract chưa nhất quán | TXT sai UTF-8 trả 415; hỗ trợ MIME có charset; multipart sai trả 422; upload quá hạn trả 408 UPLOAD_TIMEOUT. Error xử lý summary có retryable rõ ràng. SRS 5.3.4b/5.6 chỉ ghi đề xuất, chưa thay chữ ký phê duyệt. |
+| Live trả UNRESOLVED nhưng có items | JSON Schema và prompt đã thể hiện ràng buộc trạng thái/items; không âm thầm chuẩn hóa nội dung sai hoặc phát hành draft. Test dùng chính dạng payload sai đã ghi trong review. Cần chạy lại Qwen thật để xác nhận grammar/model. |
+
+Các điểm bổ sung đã sửa: UI hiển thị mã lỗi an toàn và lý do QA_FAILED; PDF có logo nhỏ được nhận, vùng ảnh lớn vẫn yêu cầu OCR; CLI trả hướng dẫn lỗi có kiểm soát thay vì chỉ tên exception; profile YAML là nguồn policy repair; cấu hình model sai dừng khi khởi tạo service; kiểm tra số/ngày có chuẩn hóa định dạng, citation điều/khoản và vai trò đương sự tường minh; stage lỗi có duration_ms/error_code, không ghi văn bản.
+
+Kiểm tra local sau sửa review: **2152 passed, 2 skipped, 512 subtests passed** trên toàn suite theo `pytest.ini`, HF_HUB_OFFLINE=1 (135,91 giây). Nhóm summarization/API chạy bổ sung sau rà policy repair: **88 passed**; regression review riêng: **24 passed**. Ruff theo bộ rule CI, OpenAPI `--check` và `git diff --check` pass. Streamlit dùng bản có sẵn ở Python hệ thống qua sys.path, không cài thêm dependencies. Đây là bằng chứng local; chưa commit/push, chưa phải CI mới hoặc chất lượng Qwen thật.
+
+### Cấu hình và việc Dev 2 cần chạy lại
+
+- Cấu hình Summarization mới: `batch_bytes: 8000` cho LONG, `max_image_area_fraction: 0.10` (tổng diện tích ảnh/trang, có thể từ chối bảo thủ nếu ảnh chồng nhau). Logo nhỏ kèm text được phép; ảnh lớn, trang ảnh không có text hoặc drawings không có text trả OCR_REQUIRED. Đây là heuristic có version/config/hash, chưa chứng minh thứ tự đọc PDF hay loại OCR đầy đủ trên dữ liệu thật.
+- Byte UTF-8 là upper bound phục vụ chặn sớm, **không phải token đo bằng tokenizer**. Planning dự phòng 2 output cho verify; prompt thực tế vẫn qua kiểm context/token/call/deadline. Ledger hoặc claim có nguồn quá lớn vẫn có thể nhận resource-limit rõ ràng. Phải đo context/tokenizer trên model thật trước official, không tăng context giả để vượt checker.
+- Chạy lại một bản ngắn và một bản 10–15 trang bằng Qwen thật: ghi digest, Ollama/context, prompt/schema/config hash, latency mỗi stage, calls/tokens, path, Gate và report; giữ dữ liệu ẩn danh. Kiểm output sau thay đổi schema không còn trạng thái/items mâu thuẫn. Chạy các nhánh provider unavailable/timeout và concurrency với Q&A trên runtime thật. Chưa thực hiện các lượt này trong sửa review Dev 1.
+- Sau smoke mới chuẩn bị benchmark/gold và freeze A/B/C mới theo runbook. Không dùng lại hash/freeze cũ khi prompt/schema/config đã đổi; không sửa artifact cũ để khớp.
+- **Tech Lead:** duyệt phạm vi Sprint 13 cho FR10/NFR10 (SRS hiện còn ghi Sprint 12/Proposed) và Error Contract 408/multipart. **Dev 3/owner contract:** kiểm schema, ErrorCode/EventStage và OpenAPI. **Reviewer:** kiểm nhận lại PR; Dev 1 không tự ký các mục này.
+- `test/frontend/test_evidence_panel.py` dùng import thật đúng bản `testing@c56a4fb9`, loại nhánh import gây conflict. Chưa merge toàn bộ `testing` vào nhánh này; người merge vẫn cần kiểm cập nhật mới phát sinh.
+- Review đề nghị chuyển file kế hoạch Word từ `outputs/` sang `docs/`; thao tác bị Windows từ chối vì tệp đang được ứng dụng khác mở. Giữ nguyên một bản gốc, không tạo bản sao. Đây là việc tổ chức tài liệu còn lại, không phải kết quả model.
+
 | Phần | Đầu ra Dev 1 | Kiểm nhận Dev 2 |
 |---|---|---|
 | Contract | Canonical models trong `schemas/models.py`, 5 JSON Schema summary trong `schemas/generated/` | Consumer/API deserialize đúng; không đổi default Q&A |
@@ -24,7 +52,7 @@ Lượt triển khai đầu, Dev 1 không cài thêm dependencies hoặc chạy 
 3. `document_sha256` băm bytes upload gốc. `normalized_text_sha256` băm UTF-8 NFC/LF. Dataset row `sha256` là hash bytes của tệp **đã ẩn danh**. Không thay ba giá trị cho nhau.
 4. Hash model/config/manifest/output trong runner dùng `model_gateway.run_metadata.sha256_file`: normalize CRLF→LF cho UTF-8, raw bytes cho binary. Hash canonical JSON dùng key sort, compact separators, UTF-8 và cấm NaN. `dataset_ids_hash` băm danh sách ID có thứ tự bằng `summarization.manifest.canonical_hash`.
 5. Mọi provider HTTP vẫn ở `model_gateway/`. `QwenGateway.generate_json()` không yêu cầu `answer/evidence_indices`; `generate()` Q&A được giữ. Budget callback tính từng physical retry và timeout còn lại.
-6. FAST_PATH dùng một batch nguồn; implementation hiện dùng **extract rồi generate riêng**, chưa gộp hai việc thành một model call. LONG_PATH extract theo batch, giữ facts mâu thuẫn bằng ID riêng, generate từ ledger và protected decision. Inventory chạy riêng, không thấy summary/ledger; verify thấy summary + inventory + batch nguồn.
+6. FAST_PATH dùng một batch nguồn; implementation hiện dùng **extract rồi generate riêng**, chưa gộp hai việc thành một model call. LONG_PATH extract theo batch, giữ facts mâu thuẫn bằng ID riêng, generate từ ledger và protected decision. Inventory chạy riêng, không thấy summary/ledger; verify thấy summary + inventory + batch nguồn, bổ sung đầy đủ nguồn của claim liên batch trước khi kết luận hỗ trợ.
 7. `batch_bytes` là giới hạn bảo thủ để chia nguồn, không phải tokenizer đo thật. Bộ đếm hiện dùng UTF-8 byte upper bound và reserve schema/instructions/output; từng call được kiểm trước khi gọi. Cấu hình mặc định `context_tokens=32768` là **giá trị phát triển chưa benchmark**, không chứng minh máy/model server hỗ trợ context đó. Dev 2 phải xác minh byte-bound/tokenizer và context server trước official.
 8. Nếu ledger, protected decision, fallback classification hoặc verify prompt thực tế vượt context, service trả resource-limit; không cắt nguồn. Long Path có giới hạn, không hứa mọi PDF 50 trang đều xử lý được. Không có recursive ledger reduction hay claim-level verifier batching ở bản này.
 9. Gate chỉ release khi verification complete và không CRITICAL/MAJOR. Semantic errors không được model hạ xuống MINOR; chỉ STYLE_WARNING là cảnh báo không chặn. Repair chỉ thay item IDs đã cho phép, không thêm quyết định thiếu hoặc mở rộng scope; omission nghiêm trọng hiện bị chặn, không tự chữa toàn summary.
@@ -32,7 +60,7 @@ Lượt triển khai đầu, Dev 1 không cài thêm dependencies hoặc chạy 
 
 ## Giới hạn parser cần kiểm nhận
 
-- PDF có ảnh bị từ chối bảo thủ bằng OCR_REQUIRED để tránh bỏ sót nguồn; vì vậy PDF chỉ có logo cũng có thể bị từ chối. Không giả định mọi ảnh là scan toàn trang nhưng vẫn ưu tiên không phát hành thiếu nguồn.
+- PDF có logo/ảnh nhỏ và có text được nhận trong ngưỡng `max_image_area_fraction`; vùng ảnh lớn hoặc trang ảnh không có text trả OCR_REQUIRED. Heuristic diện tích vẫn có thể từ chối bảo thủ hoặc bỏ sót chữ nhỏ trong ảnh; Dev 2 cần kiểm mixed PDF và không dùng tài liệu mất nguồn làm benchmark đạt.
 - `get_text(sort=True)` chưa bảo đảm thứ tự đúng cho mọi layout nhiều cột. Dev 2 phải rà coverage/read order trên Dev; tài liệu phức tạp không đạt thì ghi incident và điều chỉnh parser trước freeze. Không dùng output sai thứ tự làm gold.
 - Domain guard dựa từ khóa bản án/HNGĐ, không phải bộ phân loại pháp lý đã đánh giá. Kiểm false positives/negatives trên Dev.
 - Không có OCR, DOCX upload, external retrieval hoặc embedding/index bản án.

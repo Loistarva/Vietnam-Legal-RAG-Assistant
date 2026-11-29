@@ -20,10 +20,15 @@ quyết định và mọi tình tiết CRITICAL/IMPORTANT cần được bao ph�
 generate: sinh năm trường facts, legal_issues, arguments, court_reasoning, decision.
 Dùng PRESENT với items có source_refs và fact_ids; thiếu dữ kiện dùng NOT_STATED hoặc
 NOT_APPLICABLE; không bịa để lấp trường. decision chưa rõ phải là UNRESOLVED.
+PRESENT bắt buộc items có ít nhất một phần tử. NOT_STATED, NOT_APPLICABLE và
+UNRESOLVED bắt buộc items=[]; không dùng UNRESOLVED khi đã có nội dung trong items.
 combined: xuất cả ledger và summary tuân theo extract và generate.
-verify: đối chiếu toàn bộ summary với batch nguồn và inventory độc lập. supported_item_ids
-chỉ chứa claim được batch chứng minh đầy đủ; không đưa claim chưa thấy trong batch vào
-issues chỉ vì không xuất hiện ở batch này. covered_fact_ids chỉ khi summary bảo toàn
+verify: đối chiếu toàn bộ summary với batch nguồn và inventory độc lập.
+supported_item_ids chỉ được chọn trong support_candidate_ids (nếu được cung cấp).
+sources có thể bổ sung toàn bộ nguồn của claim qua nhiều batch: phải kiểm tất cả
+nguồn đó trước khi kết luận hỗ trợ. Phần inventory vẫn chỉ xét batch hiện tại.
+Không đưa claim chưa thấy vào issues chỉ vì không xuất hiện ở batch này.
+covered_fact_ids chỉ khi summary bảo toàn
 đúng nghĩa fact, chủ thể, số/ngày, phủ định và điều kiện. Mâu thuẫn thật dùng SEMANTIC_ERROR
 mức MAJOR/CRITICAL. Không tự coi summary là nguồn. complete=false nếu chưa kiểm hết batch.
 sections: phân loại mọi paragraph_id vào HEADER, CASE_CONTENT, COURT_REASONING, DECISION,

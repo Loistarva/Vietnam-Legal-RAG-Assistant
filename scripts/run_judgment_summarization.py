@@ -32,6 +32,47 @@ def utc():
     return datetime.now(UTC).isoformat()
 
 
+class CheckFailure(ValueError):
+    """Validation details stay internal; CLI prints only controlled actionable hints."""
+    def __init__(self, errors):
+        self.errors = list(errors)
+        super().__init__("; ".join(self.errors))
+
+
+def safe_check_hints(exc):
+    if isinstance(exc, FileExistsError):
+        return ["OUTPUT_EXISTS: chọn thư mục output mới; dùng --resume cho lượt chưa hoàn tất."]
+    if isinstance(exc, OSError):
+        return ["FILE_ACCESS: kiểm tra tệp đầu vào tồn tại, quyền đọc và quyền ghi output."]
+    if isinstance(exc, json.JSONDecodeError):
+        return ["INVALID_JSON: kiểm tra cú pháp JSON của dataset, freeze và artifact."]
+    if isinstance(exc, ValueError) and not isinstance(exc, CheckFailure):
+        # Pydantic ValueError may contain source payloads. Never print it directly.
+        messages = [str(exc)] if type(exc) is ValueError else []
+    else:
+        messages = exc.errors if isinstance(exc, CheckFailure) else []
+    hints = []
+    rules = [
+        ("hash", "HASH_MISMATCH: đối chiếu SHA-256 của source, dataset, config và artifact với manifest/freeze."),
+        ("freeze", "FREEZE_INVALID: kiểm tra --freeze, approved_by, gold_sha256 và cấu hình đã khóa."),
+        ("num_ctx", "CONTEXT_UNVERIFIED: đối chiếu server_num_ctx với runtime.num_ctx và token_counter_verified."),
+        ("token", "TOKEN_POLICY: kiểm tra ngân sách token và xác nhận cách đếm token trước official."),
+        ("temperature", "TEMPERATURE_POLICY: official yêu cầu runtime.temperature=0.0."),
+        ("split", "SPLIT_INVALID: dùng đúng split Dev/Test; official yêu cầu 10 Dev và 20 Test."),
+        ("ids", "IDS_INVALID: kiểm tra ID duy nhất và đủ bộ ID trong dataset, kết quả và phiếu chấm."),
+        ("incomplete", "RUN_INCOMPLETE: hoàn tất các ID còn thiếu bằng --resume trước verify/evaluate."),
+        ("immutable", "RUN_IMMUTABLE: lượt hoàn tất không được ghi đè; chọn thư mục output mới."),
+        ("configuration", "CONFIG_MISMATCH: resume phải dùng đúng model/config/prompt/schema của lượt gốc."),
+        ("identity", "MODEL_IDENTITY: đối chiếu model digest và phiên bản Ollama với manifest."),
+        ("path", "DATASET_PATH: đường dẫn source phải nằm trong thư mục dataset và tệp phải tồn tại."),
+        ("review", "REVIEW_INVALID: kiểm tra phiếu chấm độc lập, ID, mẫu số và điểm trong thang quy định."),
+        ("gold", "GOLD_INVALID: dùng đúng bộ gold đã khóa, đủ ID và mẫu số của source."),
+    ]
+    for message in messages:
+        hints.extend(hint for marker, hint in rules if marker in message.lower())
+    return list(dict.fromkeys(hints)) or ["INPUT_INVALID: kiểm tra schema dataset/config/manifest và các tham số theo --help."]
+
+
 def read_json(path):
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
@@ -93,7 +134,7 @@ def preflight(args):
                 errors.append("Model server context/token upper-bound assumption not verified")
             manifest["freeze_sha256"] = sha256_file(args.freeze)
     if errors:
-        raise ValueError("; ".join(errors))
+        raise CheckFailure(errors)
     return manifest, documents, cfg, effective
 
 
@@ -127,7 +168,7 @@ def verify_run(path: Path, *, require_complete=True):
         if sha256_file(path / name) != expected:
             errors.append("Output hash mismatch: " + name)
     if errors:
-        raise ValueError("; ".join(errors))
+        raise CheckFailure(errors)
     results = [json.loads(line) for line in (path / "results.jsonl").read_text(encoding="utf-8").splitlines()]
     failed = [json.loads(line) for line in (path / "errors.jsonl").read_text(encoding="utf-8").splitlines()]
     ids = [r["id"] for r in results]
@@ -165,7 +206,7 @@ def verify_run(path: Path, *, require_complete=True):
     if set(failed_by_id) != {r["id"] for r in results if r.get("error_code")}:
         errors.append("Error IDs mismatch")
     if errors:
-        raise ValueError("; ".join(errors))
+        raise CheckFailure(errors)
     return manifest, results
 
 
@@ -297,7 +338,9 @@ def main(argv=None):
             print(json.dumps(metrics, indent=2, ensure_ascii=False))
     except (ValueError, OSError, KeyError, TypeError) as exc:
         # Error categories only: paths/manifest payload may contain sensitive data.
-        print("CHECK FAILED: " + type(exc).__name__, file=sys.stderr)
+        print("CHECK FAILED", file=sys.stderr)
+        for hint in safe_check_hints(exc):
+            print("- " + hint, file=sys.stderr)
         return 1
     return 0
 

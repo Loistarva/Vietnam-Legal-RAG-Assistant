@@ -23,6 +23,7 @@
               "DOCUMENT_LIMIT_EXCEEDED",
               "SUMMARY_GENERATION_FAILED",
               "SUMMARY_QA_FAILED",
+              "UPLOAD_TIMEOUT",
               "AUTH_REQUIRED",
               "INVALID_REQUEST",
               "ROUTE_POLICY",
@@ -238,6 +239,7 @@
                   "DOCUMENT_LIMIT_EXCEEDED",
                   "SUMMARY_GENERATION_FAILED",
                   "SUMMARY_QA_FAILED",
+                  "UPLOAD_TIMEOUT",
                   "AUTH_REQUIRED",
                   "INVALID_REQUEST",
                   "ROUTE_POLICY",
@@ -840,8 +842,113 @@
         "title": "SummarizationResponse",
         "type": "object"
       },
+      "SummaryApiError": {
+        "additionalProperties": false,
+        "properties": {
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationDetail"
+            },
+            "title": "Details",
+            "type": "array"
+          },
+          "error_code": {
+            "enum": [
+              "UNSUPPORTED_FILE_TYPE",
+              "FILE_TOO_LARGE",
+              "EMPTY_DOCUMENT",
+              "DOCUMENT_PARSE_FAILED",
+              "OCR_REQUIRED",
+              "UNSUPPORTED_DOCUMENT_TYPE",
+              "DECISION_NOT_FOUND",
+              "DOCUMENT_LIMIT_EXCEEDED",
+              "SUMMARY_GENERATION_FAILED",
+              "SUMMARY_QA_FAILED",
+              "UPLOAD_TIMEOUT",
+              "AUTH_REQUIRED",
+              "INVALID_REQUEST",
+              "ROUTE_POLICY",
+              "RETRIEVAL_EMPTY",
+              "LOW_CONFIDENCE",
+              "LLM_TIMEOUT",
+              "LLM_UNAVAILABLE",
+              "JSON_INVALID",
+              "CITATION_INVALID",
+              "GROUNDING_FAIL",
+              "INTERNAL_ERROR"
+            ],
+            "title": "Error Code",
+            "type": "string"
+          },
+          "message": {
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          },
+          "query_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Query Id"
+          },
+          "retryable": {
+            "title": "Retryable",
+            "type": "boolean"
+          },
+          "schema_version": {
+            "default": "week10_v1.1",
+            "enum": [
+              "week10_v1.0",
+              "week10_v1.1"
+            ],
+            "title": "Schema Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "error_code",
+          "message",
+          "retryable"
+        ],
+        "title": "SummaryApiError",
+        "type": "object"
+      },
       "SummaryField": {
         "additionalProperties": false,
+        "anyOf": [
+          {
+            "properties": {
+              "items": {
+                "minItems": 1
+              },
+              "status": {
+                "const": "PRESENT"
+              }
+            },
+            "required": [
+              "items"
+            ]
+          },
+          {
+            "properties": {
+              "items": {
+                "maxItems": 0
+              },
+              "status": {
+                "enum": [
+                  "NOT_STATED",
+                  "NOT_APPLICABLE",
+                  "UNRESOLVED"
+                ]
+              }
+            }
+          }
+        ],
         "properties": {
           "items": {
             "items": {
@@ -1286,11 +1393,21 @@
             },
             "description": "Unauthorized"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SummaryApiError"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
           "413": {
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/SummaryApiError"
                 }
               }
             },
@@ -1300,7 +1417,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/SummaryApiError"
                 }
               }
             },
@@ -1310,7 +1427,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/SummaryApiError"
                 }
               }
             },
@@ -1330,7 +1447,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/SummaryApiError"
                 }
               }
             },
@@ -1340,7 +1457,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/SummaryApiError"
                 }
               }
             },
@@ -1350,7 +1467,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ApiError"
+                  "$ref": "#/components/schemas/SummaryApiError"
                 }
               }
             },

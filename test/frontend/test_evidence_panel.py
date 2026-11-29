@@ -1,18 +1,10 @@
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
-# Use the real package when installed. Only stub the optional import in a scoped
-# context on lightweight environments; never replace Streamlit process-wide.
-try:
-    from frontend.components import evidence_panel
-except ModuleNotFoundError as exc:
-    if exc.name != "streamlit":
-        raise
-    with patch.dict("sys.modules", {"streamlit": MagicMock()}):
-        from frontend.components import evidence_panel
-from generation.prompt_builder import format_effectivity_at_as_of_date  # noqa: E402
-from schemas.models import EvidenceItem  # noqa: E402
+from frontend.components import evidence_panel
+from generation.prompt_builder import format_effectivity_at_as_of_date
+from schemas.models import EvidenceItem
 
 
 @pytest.mark.req("FR4.3-AC2")

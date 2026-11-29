@@ -5,7 +5,7 @@ from typing import Protocol
 
 from pydantic import BaseModel, ValidationError
 
-from summarization.config import ROOT, SummaryConfig
+from summarization.config import ROOT, SummaryConfig, load_profile
 from summarization.context_planner import token_upper_bound
 from summarization.errors import SummaryError
 from summarization.parser import sha256
@@ -49,6 +49,18 @@ class ModelCaller:
         self.gateway, self.cfg, self.budget = gateway, cfg, budget
         self.instructions = PROMPT_PATH.read_text(encoding="utf-8")
         self.profile = PROFILE_PATH.read_text(encoding="utf-8")
+        self.domain_profile = load_profile(PROFILE_PATH)
+        if gateway.config.num_predict != cfg.output_tokens or gateway.config.num_ctx < cfg.context_tokens:
+            raise ValueError("SUMMARIZATION_MODEL_CONFIG_MISMATCH")
+
+    def planning_overhead(self) -> int:
+        from schemas.models import FactLedger, InventoryResult, SemanticVerdict, StructuredSummary, SummaryPatch
+        # Use the real instruction/profile/schema costs. Reserve two bounded model
+        # outputs for verification (summary + independent inventory). Every concrete
+        # prompt is checked again; this estimate is not measured tokenizer usage.
+        overhead = max(token_upper_bound(json.dumps(m.model_json_schema(), ensure_ascii=False))
+                       for m in (FactLedger, InventoryResult, SemanticVerdict, StructuredSummary, SummaryPatch))
+        return token_upper_bound(self.instructions + self.profile) + overhead + 512 + 2 * self.cfg.output_tokens
 
     def call(self, task: str, payload: dict, model: type[BaseModel]):
         schema = model.model_json_schema()
@@ -58,8 +70,6 @@ class ModelCaller:
         cost = token_upper_bound(prompt) + token_upper_bound(json.dumps(schema, ensure_ascii=False))
         limit = min(self.cfg.context_tokens, self.gateway.config.num_ctx)
         if cost + self.cfg.output_tokens + self.cfg.safety_tokens > limit:
-            raise SummaryError("DOCUMENT_LIMIT_EXCEEDED")
-        if self.gateway.config.num_predict != self.cfg.output_tokens:
             raise SummaryError("DOCUMENT_LIMIT_EXCEEDED")
         started = time.monotonic()
         self.budget.logical_calls += 1

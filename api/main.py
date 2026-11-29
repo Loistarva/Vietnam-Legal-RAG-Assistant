@@ -65,6 +65,7 @@ def create_app(*, settings: ApiSettings | None = None, service: AskService | Non
     app.state.summary_service = summary_service
     app.state.summary_init_lock = threading.Lock()
     app.state.pipeline_slots = threading.BoundedSemaphore(settings.max_concurrency)
+    app.state.summary_slots = threading.BoundedSemaphore(settings.summary_max_concurrency)
     if settings.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=False,
                            allow_methods=["GET", "POST"], allow_headers=["Content-Type", API_KEY_HEADER])

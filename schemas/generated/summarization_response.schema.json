@@ -72,6 +72,35 @@
     },
     "SummaryField": {
       "additionalProperties": false,
+      "anyOf": [
+        {
+          "properties": {
+            "status": {
+              "const": "PRESENT"
+            },
+            "items": {
+              "minItems": 1
+            }
+          },
+          "required": [
+            "items"
+          ]
+        },
+        {
+          "properties": {
+            "status": {
+              "enum": [
+                "NOT_STATED",
+                "NOT_APPLICABLE",
+                "UNRESOLVED"
+              ]
+            },
+            "items": {
+              "maxItems": 0
+            }
+          }
+        }
+      ],
       "properties": {
         "status": {
           "enum": [

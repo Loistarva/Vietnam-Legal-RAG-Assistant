@@ -5,6 +5,7 @@ Special-token overhead is reserved separately. Dev 2 must verify the model/token
 assumption before official runs. All prompts, including verification, are checked.
 """
 import re
+import json
 
 from schemas.models import ContextBatch, ContextPlan, ParsedDocument, SourceRef
 from summarization.config import SummaryConfig
@@ -18,7 +19,12 @@ def token_upper_bound(text: str) -> int:
 def plan_context(doc: ParsedDocument, cfg: SummaryConfig, *, fixed_prompt_bytes: int = 0) -> ContextPlan:
     if fixed_prompt_bytes + cfg.output_tokens + cfg.safety_tokens >= cfg.context_tokens:
         raise SummaryError("DOCUMENT_LIMIT_EXCEEDED")
-    limit = min(cfg.batch_bytes, cfg.context_tokens - cfg.output_tokens - cfg.safety_tokens - fixed_prompt_bytes)
+    available = cfg.context_tokens - cfg.output_tokens - cfg.safety_tokens - fixed_prompt_bytes
+    full_sources = [SourceRef(document_id=doc.document_id, paragraph_id=p.paragraph_id,
+                              start=0, end=len(p.text), quote=p.text) for p in doc.paragraphs]
+    # FAST is determined by available context, never the LONG chunk size.
+    fast = token_upper_bound(json.dumps([r.model_dump() for r in full_sources], ensure_ascii=False)) <= available
+    limit = min(cfg.batch_bytes, available)
     batches: list[ContextBatch] = []
     sources: list[SourceRef] = []
     size = 0
@@ -46,8 +52,12 @@ def plan_context(doc: ParsedDocument, cfg: SummaryConfig, *, fixed_prompt_bytes:
                 if sources and size + cost > limit:
                     batches.append(ContextBatch(batch_id=f"B{len(batches):04}", sources=sources))
                     sources, size = [], 0
-                sources.append(SourceRef(document_id=doc.document_id, paragraph_id=p.paragraph_id,
-                                         start=start, end=start + len(part), quote=part))
+                if sources and sources[-1].paragraph_id == p.paragraph_id and sources[-1].end == start:
+                    sources[-1].end += len(part)
+                    sources[-1].quote += part
+                else:
+                    sources.append(SourceRef(document_id=doc.document_id, paragraph_id=p.paragraph_id,
+                                             start=start, end=start + len(part), quote=part))
                 start += len(part)
                 size += cost
                 rest = rest[end:]
@@ -55,12 +65,12 @@ def plan_context(doc: ParsedDocument, cfg: SummaryConfig, *, fixed_prompt_bytes:
             raise SummaryError("DOCUMENT_PARSE_FAILED")
     if sources:
         batches.append(ContextBatch(batch_id=f"B{len(batches):04}", sources=sources))
-    if sum(token_upper_bound(p.text) for p in doc.paragraphs) <= limit:
-        batches = [ContextBatch(batch_id="B0000", sources=[r for b in batches for r in b.sources])]
+    if fast:
+        batches = [ContextBatch(batch_id="B0000", sources=full_sources)]
     n = len(batches)
     # Extract N + inventory N + generation 1 + verify N, reserve repair + reverify N.
     calls = 3 * n + 1 + (1 + n if cfg.max_repair_attempts else 0)
     if calls > cfg.max_llm_calls:
         raise SummaryError("DOCUMENT_LIMIT_EXCEEDED")
-    return ContextPlan(path="FAST_PATH" if n == 1 else "LONG_PATH", batches=batches,
+    return ContextPlan(path="FAST_PATH" if fast else "LONG_PATH", batches=batches,
                        source_coverage_status="COMPLETE", estimated_calls=calls)

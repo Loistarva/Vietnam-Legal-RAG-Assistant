@@ -1,6 +1,7 @@
 """HTTP-only summary tab. No provider, parser, or business QA in frontend."""
 import hashlib
 import os
+import re
 from urllib.parse import urlsplit, urlunsplit
 
 import requests
@@ -8,6 +9,35 @@ import streamlit as st
 
 LABELS = {"facts": "Tình tiết", "legal_issues": "Vấn đề pháp lý", "arguments": "Lập luận các bên",
           "court_reasoning": "Nhận định của Tòa", "decision": "Quyết định"}
+ERROR_MESSAGES = {
+    "AUTH_REQUIRED": "Kiểm tra API key.", "INVALID_REQUEST": "Kiểm tra các trường yêu cầu.",
+    "UPLOAD_TIMEOUT": "Hết thời gian tải tệp; kiểm tra kết nối rồi gửi lại thủ công.",
+    "FILE_TOO_LARGE": "Tệp vượt dung lượng cho phép.",
+    "UNSUPPORTED_FILE_TYPE": "Chỉ nhận PDF có văn bản hoặc TXT UTF-8 hợp lệ.",
+    "EMPTY_DOCUMENT": "Tệp không có văn bản.", "DOCUMENT_PARSE_FAILED": "Không đọc được tệp; kiểm tra PDF hỏng hoặc mã hóa.",
+    "OCR_REQUIRED": "Tệp chứa vùng ảnh cần OCR.", "UNSUPPORTED_DOCUMENT_TYPE": "Chỉ hỗ trợ bản án Hôn nhân và gia đình.",
+    "DECISION_NOT_FOUND": "Không xác định được phần quyết định.",
+    "DOCUMENT_LIMIT_EXCEEDED": "Tài liệu vượt ngân sách xử lý hiện tại.",
+    "SUMMARY_GENERATION_FAILED": "Mô hình chưa trả được kết quả đúng cấu trúc.",
+    "LLM_UNAVAILABLE": "Dịch vụ mô hình chưa sẵn sàng.", "LLM_TIMEOUT": "Hết thời gian xử lý mô hình.",
+    "INTERNAL_ERROR": "Backend gặp lỗi; kiểm tra bằng mã yêu cầu.",
+}
+ISSUE_MESSAGES = {
+    "SOURCE_INVALID": "Nguồn dẫn không hợp lệ", "NUMBER_MISMATCH": "Số hoặc ngày chưa khớp nguồn",
+    "FACT_INVALID": "Liên kết tình tiết không hợp lệ", "ID_DUPLICATE": "Mã nội dung bị trùng",
+    "DECISION_MISSING": "Thiếu quyết định", "CLAIM_UNSUPPORTED": "Nội dung chưa đủ bằng chứng",
+    "CRITICAL_OMISSION": "Thiếu tình tiết trọng yếu", "SEMANTIC_ERROR": "Nội dung chưa giữ đúng nghĩa nguồn",
+    "VERIFICATION_INCOMPLETE": "Chưa hoàn tất kiểm chứng", "STYLE_WARNING": "Cảnh báo trình bày",
+}
+
+
+def render_api_error(payload, status_code):
+    # Never display an arbitrary provider/HTML error body or server exception text.
+    code = payload.get("error_code") if isinstance(payload, dict) else None
+    if code in ERROR_MESSAGES:
+        st.error(f"{code}: {ERROR_MESSAGES[code]} (HTTP {status_code})")
+    else:
+        st.error(f"API không xử lý được yêu cầu (HTTP {status_code}).")
 
 
 def render_summary(payload):
@@ -16,6 +46,13 @@ def render_summary(payload):
     status = payload.get("status")
     if status == "QA_FAILED":
         st.warning("Bản tóm tắt chưa đạt kiểm chứng nên không được phát hành.")
+        verification = payload.get("verification_report") or {}
+        for issue in verification.get("issues", []):
+            kind = issue.get("issue_type")
+            if kind in ISSUE_MESSAGES:
+                target = issue.get("target_id", "")
+                safe_target = target if re.fullmatch(r"(?:B\d+_[FI]\d+|S\d+|document|decision|ledger|repair)", target) else "nội dung"
+                st.text(f"{kind}: {ISSUE_MESSAGES[kind]} ({safe_target})")
         return
     if status not in {"PASS", "PASS_WITH_WARNINGS"} or not isinstance(payload.get("summary"), dict):
         st.error("Phản hồi tóm tắt không hợp lệ.")
@@ -64,7 +101,11 @@ def render_summary_tab(config):
                                          data={"include_sources": "true"}, headers={"X-API-Key": config.api_key},
                                          timeout=float(os.getenv("LEGAL_RAG_SUMMARY_TIMEOUT_SECONDS", "960")))
                 if response.status_code != 200:
-                    st.error(f"API không xử lý được yêu cầu (HTTP {response.status_code}). Kiểm tra mã lỗi trong trace của backend.")
+                    try:
+                        error = response.json()
+                    except ValueError:
+                        error = {}
+                    render_api_error(error, response.status_code)
                 else:
                     payload = response.json()
                     if not isinstance(payload, dict):

@@ -37,3 +37,18 @@ def test_invalid_status_is_not_rendered_as_a_summary():
     assert not app.exception
     assert app.error
     assert not app.subheader
+
+
+def test_failure_reasons_render_without_draft_or_arbitrary_messages():
+    app = render({"status": "QA_FAILED", "verification_report": {"issues": [
+        {"issue_type": "CRITICAL_OMISSION", "target_id": "B0000_I0001", "message": "PRIVATE_DRAFT"}]}})
+    assert not app.exception
+    assert "CRITICAL_OMISSION" in app.text[0].value
+    assert "PRIVATE_DRAFT" not in str(app)
+
+
+def test_api_error_renders_safe_code_and_explanation():
+    app = AppTest.from_string("from frontend.components.summary_panel import render_api_error\n"
+                             "render_api_error({'error_code': 'LLM_UNAVAILABLE', 'message': 'PRIVATE_PROVIDER'}, 503)").run()
+    assert not app.exception and "LLM_UNAVAILABLE" in app.error[0].value
+    assert "PRIVATE_PROVIDER" not in str(app)

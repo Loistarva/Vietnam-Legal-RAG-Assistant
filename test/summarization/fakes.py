@@ -45,8 +45,12 @@ class FakeJsonGateway:
                 result["decision"]["items"][-1]["source_refs"][0]["document_id"] = "another-document"
         elif task == "verify":
             items = [i for f in data["summary"].values() for i in f["items"]]
-            supported = [i["item_id"] for i in items if all(any(r["paragraph_id"] == s["paragraph_id"]
-                         and s["start"] <= r["start"] and r["end"] <= s["end"] for s in data["sources"]) for r in i["source_refs"])]
+            def covered(ref):
+                positions = {pos for source in data["sources"] if source["document_id"] == ref["document_id"]
+                             and source["paragraph_id"] == ref["paragraph_id"]
+                             for pos in range(source["start"], source["end"])}
+                return set(range(ref["start"], ref["end"])) <= positions
+            supported = [i["item_id"] for i in items if all(covered(r) for r in i["source_refs"])]
             result = {"complete": self.defect != "incomplete", "supported_item_ids": supported,
                       "covered_fact_ids": [f["fact_id"] for f in data["inventory"]["facts"]], "issues": []}
             if self.defect == "omission":

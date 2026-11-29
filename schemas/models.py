@@ -51,7 +51,7 @@ EventStage = Literal[
 ErrorCode = Literal[
     "UNSUPPORTED_FILE_TYPE", "FILE_TOO_LARGE", "EMPTY_DOCUMENT", "DOCUMENT_PARSE_FAILED",
     "OCR_REQUIRED", "UNSUPPORTED_DOCUMENT_TYPE", "DECISION_NOT_FOUND", "DOCUMENT_LIMIT_EXCEEDED",
-    "SUMMARY_GENERATION_FAILED", "SUMMARY_QA_FAILED",
+    "SUMMARY_GENERATION_FAILED", "SUMMARY_QA_FAILED", "UPLOAD_TIMEOUT",
     "AUTH_REQUIRED",
     "INVALID_REQUEST",
     "ROUTE_POLICY",
@@ -1055,6 +1055,12 @@ class SummaryItem(SummaryBase):
 
 
 class SummaryField(SummaryBase):
+    # Ollama receives the same cross-field invariant as the Python validator.
+    model_config = ConfigDict(json_schema_extra={"anyOf": [
+        {"properties": {"status": {"const": "PRESENT"}, "items": {"minItems": 1}}, "required": ["items"]},
+        {"properties": {"status": {"enum": ["NOT_STATED", "NOT_APPLICABLE", "UNRESOLVED"]},
+                        "items": {"maxItems": 0}}},
+    ]})
     status: Literal["PRESENT", "NOT_STATED", "NOT_APPLICABLE", "UNRESOLVED"]
     items: list[SummaryItem] = Field(default_factory=list)
 

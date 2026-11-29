@@ -6,7 +6,7 @@ from schemas.models import (
     FactLedger, InventoryResult, ParsedDocument, SemanticVerdict, StructuredSummary, SummaryPatch,
     SummarizationResponse, SummarySource,
 )
-from summarization.checklist_qa import REPAIRABLE, check_ledger, deterministic_qa, issue, report, valid_ref
+from summarization.checklist_qa import check_ledger, deterministic_qa, issue, report, valid_ref
 from summarization.config import SummaryConfig
 from summarization.context_planner import plan_context
 from summarization.errors import SummaryError
@@ -20,10 +20,33 @@ class SummarizationService:
     def __init__(self, gateway, config: SummaryConfig | None = None):
         self.gateway = gateway
         self.config = config or SummaryConfig()
+        if gateway.config.num_predict != self.config.output_tokens or gateway.config.num_ctx < self.config.context_tokens:
+            raise ValueError("SUMMARIZATION_MODEL_CONFIG_MISMATCH")
 
     def run(self, data: bytes, media_type: str, *, include_sources: bool = True,
             request_id: str | None = None, experiment: str = "C", evaluation_only: bool = False,
             sink=None) -> SummarizationResponse:
+        request_id = request_id or f"sum_{uuid4().hex}"
+        current_stage, stage_started = "summarization_parse", time.monotonic()
+
+        def begin(stage):
+            nonlocal current_stage, stage_started
+            current_stage, stage_started = stage, time.monotonic()
+            return stage_started
+
+        try:
+            return self._run(data, media_type, include_sources=include_sources, request_id=request_id,
+                             experiment=experiment, evaluation_only=evaluation_only, sink=sink, begin=begin)
+        except SummaryError as exc:
+            if sink is not None:
+                try:
+                    sink({"stage": current_stage, "request_id": request_id, "status": "error",
+                          "error_code": exc.code, "duration_ms": round((time.monotonic() - stage_started) * 1000, 2)})
+                except Exception:
+                    pass
+            raise
+
+    def _run(self, data, media_type, *, include_sources, request_id, experiment, evaluation_only, sink, begin):
         if experiment not in {"A", "B", "C"} or (experiment != "C" and not evaluation_only):
             raise ValueError("A/B are evaluation-only")
         request_id = request_id or f"sum_{uuid4().hex}"
@@ -41,11 +64,11 @@ class SummarizationService:
                 except Exception:
                     pass  # Observability must not alter release behavior.
 
-        started = time.monotonic()
+        started = begin("summarization_parse")
         doc = parse_document(data, media_type, self.config)
         budget.remaining()
         event("summarization_parse", started)
-        started = time.monotonic()
+        started = begin("summarization_section")
 
         def fallback(document: ParsedDocument):
             return caller.call("sections", {"paragraphs": [{"paragraph_id": p.paragraph_id, "text": p.text}
@@ -54,13 +77,13 @@ class SummarizationService:
         doc = identify_sections(doc, fallback)
         section_map = {p.paragraph_id: p.section for p in doc.paragraphs}
         event("summarization_section", started)
-        started = time.monotonic()
-        plan = plan_context(doc, self.config)
+        started = begin("summarization_plan")
+        plan = plan_context(doc, self.config, fixed_prompt_bytes=caller.planning_overhead())
         event("summarization_plan", started)
         completed_inventories = True
         inventories = []
         ledger_facts = []
-        started = time.monotonic()
+        started = begin("summarization_generate")
         if experiment == "A":
             summary = caller.call("generate", {"sources": [s.model_dump() for b in plan.batches for s in b.sources]}, StructuredSummary)
             ledger = FactLedger(facts=[])
@@ -86,7 +109,7 @@ class SummarizationService:
             return EvaluationDraft(document_id=doc.document_id, summary=summary,
                                    provenance=self._provenance(doc, caller, budget, plan, events, 0))
 
-        started = time.monotonic()
+        started = begin("summarization_verify")
         # Inventory never sees the generated ledger or summary.
         for batch in plan.batches:
             inv = caller.call("inventory", {"sources": [s.model_dump() for s in batch.sources],
@@ -103,19 +126,32 @@ class SummarizationService:
             completed_inventories = False
 
         def verify(candidate):
+            begin("summarization_verify")
             issues = deterministic_qa(candidate, ledger, doc)
             completed = []
             supported = set()
             item_ids = {i.item_id for i in candidate.all_items()}
             for batch, inv in zip(plan.batches, inventories):
+                # Supply complete evidence for every claim touching this batch.
+                # Partial evidence can never certify a multi-batch claim. Coverage
+                # still evaluates this batch's independent inventory against the
+                # complete summary, and runtime checks the expanded prompt budget.
+                relevant = [item for item in candidate.all_items() if any(
+                    r.document_id == s.document_id and r.paragraph_id == s.paragraph_id
+                    and r.start < s.end and s.start < r.end
+                    for r in item.source_refs for s in batch.sources)]
+                evidence = list(batch.sources)
+                for item in relevant:
+                    evidence.extend(r for r in item.source_refs if valid_ref(r, doc) and r not in evidence)
                 result = caller.call("verify", {"summary": candidate.model_dump(), "inventory": inv.model_dump(),
-                                     "sources": [s.model_dump() for s in batch.sources]}, SemanticVerdict)
+                                     "support_candidate_ids": [i.item_id for i in relevant],
+                                     "sources": [s.model_dump() for s in evidence]}, SemanticVerdict)
                 inv_ids = {f.fact_id for f in inv.facts}
                 if not set(result.supported_item_ids) <= item_ids or not set(result.covered_fact_ids) <= inv_ids:
                     raise SummaryError("SUMMARY_GENERATION_FAILED")
                 # Only claims with valid refs inside this batch may be supported here.
                 for item in candidate.all_items():
-                    if item.item_id in result.supported_item_ids and all(valid_ref(r, doc, batch.sources) for r in item.source_refs):
+                    if result.complete and item in relevant and item.item_id in result.supported_item_ids and all(valid_ref(r, doc, evidence) for r in item.source_refs):
                         supported.add(item.item_id)
                 for fact in inv.facts:
                     if (fact.importance in {"CRITICAL", "IMPORTANT"} or fact.assertion_type == "COURT_DECISION") and fact.fact_id not in result.covered_fact_ids:
@@ -128,11 +164,16 @@ class SummarizationService:
                         problem.severity = "CRITICAL"
                     elif problem.issue_type in {"SOURCE_INVALID", "NUMBER_MISMATCH", "FACT_INVALID", "ID_DUPLICATE", "CLAIM_UNSUPPORTED", "SEMANTIC_ERROR"}:
                         problem.severity = "MAJOR"
-                    problem.repairable = problem.issue_type in REPAIRABLE and problem.target_id in item_ids
+                    problem.repairable = problem.issue_type in caller.domain_profile.repairable_issue_types and problem.target_id in item_ids
                     issues.append(problem)
                 if result.complete and inv.complete and completed_inventories:
                     completed.append(batch.batch_id)
             issues.extend(issue("CLAIM_UNSUPPORTED", item_id) for item_id in sorted(item_ids - supported))
+            # Apply the single profile policy to all issue origins, including
+            # deterministic checks and missing-support aggregation.
+            for problem in issues:
+                problem.repairable = (problem.issue_type in caller.domain_profile.repairable_issue_types
+                                      and problem.target_id in item_ids)
             return report(issues, completed, [b.batch_id for b in plan.batches])
 
         verification = verify(summary)
@@ -141,17 +182,22 @@ class SummarizationService:
         attempts = 0
         if gate.status == "REPAIR_REQUIRED":
             attempts = 1
-            started = time.monotonic()
+            started = begin("summarization_repair")
             try:
                 patch = caller.call("repair", {"summary": summary.model_dump(), "repair_targets": gate.repair_targets,
                                     "issues": [i.model_dump() for i in verification.issues], "ledger": ledger.model_dump()}, SummaryPatch)
                 summary = apply_patch(summary, patch, gate.repair_targets)
-                verification = verify(summary)
-                gate = decide(summary, verification, attempts=1, max_attempts=self.config.max_repair_attempts)
-            except SummaryError:
+            except SummaryError as exc:
+                if exc.code != "SUMMARY_GENERATION_FAILED":
+                    raise
                 # A failed repair never exposes the first draft.
                 verification = report([issue("VERIFICATION_INCOMPLETE", "repair", "CRITICAL")], [], [b.batch_id for b in plan.batches])
                 gate = decide(summary, verification, attempts=1, max_attempts=1)
+            else:
+                # Reverification schema/transport failures are technical failures,
+                # distinct from a valid verification report rejecting the draft.
+                verification = verify(summary)
+                gate = decide(summary, verification, attempts=1, max_attempts=self.config.max_repair_attempts)
             event("summarization_repair", started)
         budget.remaining()
         released = gate.status in {"PASS", "PASS_WITH_WARNINGS"}

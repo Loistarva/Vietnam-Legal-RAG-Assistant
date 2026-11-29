@@ -698,6 +698,8 @@ Chuẩn API tách bạch hoàn toàn **kết quả nghiệp vụ (Business Outco
 | Tình huống lỗi | `error_code` | HTTP | Ghi chú |
 | --- | --- | --- | --- |
 | Thiếu hoặc sai API key (`X-API-Key`) | `AUTH_REQUIRED` | 401 | Guard lớp API trước khi vào pipeline |
+| Upload multipart quá deadline tiếp nhận tệp | `UPLOAD_TIMEOUT` | 408 | Proposed theo review PR #72; `retryable=true`, người dùng gửi lại thủ công; chưa phải lỗi gọi LLM |
+| Multipart thiếu file, trùng/trường lạ hoặc giá trị `include_sources` không hợp lệ | `INVALID_REQUEST` | 422 | Proposed theo review PR #72; `retryable=false` |
 | Vượt dung lượng tệp tối đa cấu hình | `FILE_TOO_LARGE` | 413 | Kiểm tra trước khi đọc toàn bộ tệp |
 | Định dạng tệp không hỗ trợ (PDF sai magic bytes `%PDF-`, TXT không phải UTF-8 hợp lệ hoặc chứa byte nhị phân, hoặc loại tệp khác) | `UNSUPPORTED_FILE_TYPE` | 415 | Từ chối ngay tại tầng tiếp nhận tệp |
 | Tệp rỗng sau khi trích xuất văn bản | `EMPTY_DOCUMENT` | 422 | Đầu vào không có nội dung để xử lý |
@@ -710,6 +712,8 @@ Chuẩn API tách bạch hoàn toàn **kết quả nghiệp vụ (Business Outco
 | Model Gateway lỗi sinh JSON/nội dung sau số lần retry | `SUMMARY_GENERATION_FAILED` | 502 | Lỗi tầng sinh mô hình |
 | Không kết nối được model / mọi model khả dụng thất bại | `LLM_UNAVAILABLE` | 503 | `retryable = true` |
 | Model xử lý quá `timeout_seconds` | `LLM_TIMEOUT` | 504 | `retryable = true` |
+
+**Làm rõ triển khai đề xuất qua review PR #72 (chưa phải quyết định phê duyệt):** TXT sai UTF-8 dùng `UNSUPPORTED_FILE_TYPE` HTTP 415 theo bảng trên; `DOCUMENT_PARSE_FAILED` dành cho lỗi parser/PDF. MIME được bỏ tham số trước khi so loại tệp (ví dụ `text/plain; charset=utf-8`). Các lỗi xử lý của `/summarize` dùng `SummaryApiError` kế thừa `ApiError`, bổ sung `retryable: bool`; lỗi guard 401 và lỗi nội bộ 500 dùng envelope chung. Không tự động gửi lại request dù `retryable=true`. Cần Tech Lead chốt thay đổi Error Contract và Dev 3 kiểm nhận schema/OpenAPI trước merge; chưa ghi nhận chữ ký duyệt trong tài liệu này.
 
 #### 5.3.5. Mã chi tiết và `error_code`
 
@@ -783,6 +787,7 @@ Thay đổi contract đi theo thứ tự: ghi vào bảng này và Tech Lead duy
 | Endpoint liệt kê phiên, lấy các lượt của một phiên, xóa phiên, cùng model kết quả (tóm tắt phiên, lượt đã lưu) và mã lỗi khi phiên không có, đã xóa hoặc hết hạn (thêm giá trị `ErrorCode` nếu cần); tên và schema chốt trong feature spec của FR7.5 | FR7.4, FR7.5, IR1.8 | Khi FR7.5 vào sprint | Proposed (2.1.3), chờ D-14 |
 | Nhóm 1 Summarization: `ParsedDocument`, `SectionedDocument`, `ContextPlan` trong `schemas/models.py` (Consumer: `summarization/parser.py`, `section_identifier.py`, `context_planner.py`) | FR10.1–FR10.3 | `week12_v1.0` | Dự kiến (Owner: Dev 3) |
 | Nhóm 2 Summarization: `FactLedger`, `StructuredSummary`, `VerificationReport` trong `schemas/models.py` (Consumer: `summarization/structured_summarizer.py`, `checklist_qa.py`, `release_gate.py`) | FR10.4–FR10.7 | `week12_v1.0` | Dự kiến (Owner: Dev 3) |
+| Review PR #72: JSON Schema `SummaryField` ràng buộc `PRESENT` có ít nhất 1 item, các trạng thái khác có 0 item; `ErrorCode.UPLOAD_TIMEOUT` HTTP 408; `SummaryApiError.retryable` kế thừa envelope chung; giữ contract Q&A hiện hành | FR10.1, FR10.5, FR10.8 | `week12_v1.0` (Summarization) | Proposed, chờ Tech Lead và Dev 3 kiểm nhận; chưa phê duyệt |
 | Nhóm 3 Summarization: `SummarizationResponse`, mở rộng `ErrorCode` (`UNSUPPORTED_FILE_TYPE`, `FILE_TOO_LARGE`, `EMPTY_DOCUMENT`, `DOCUMENT_PARSE_FAILED`, `OCR_REQUIRED`, `UNSUPPORTED_DOCUMENT_TYPE`, `DECISION_NOT_FOUND`, `DOCUMENT_LIMIT_EXCEEDED`, `SUMMARY_GENERATION_FAILED`, `SUMMARY_QA_FAILED`) và `EventStage` (`summarization_*`) trong `schemas/models.py` (Consumer: `api/`, `orchestration/summarization_service.py`, `monitoring/`) | FR10.8, NFR10.2 | `week12_v1.0` | Dự kiến (Owner: Dev 3) |
 
 ---

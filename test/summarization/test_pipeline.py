@@ -45,7 +45,7 @@ def test_source_mapping_nfc_bom_and_hash_stable():
 @pytest.mark.req("FR10.1")
 @pytest.mark.parametrize("raw,media,code", [(b"", "text/plain", "EMPTY_DOCUMENT"),
     (b"  \n", "text/plain", "EMPTY_DOCUMENT"), (b"bad", "application/pdf", "UNSUPPORTED_FILE_TYPE"),
-    (b"a\x00b", "text/plain", "UNSUPPORTED_FILE_TYPE"), (b"\xff", "text/plain", "DOCUMENT_PARSE_FAILED"),
+    (b"a\x00b", "text/plain", "UNSUPPORTED_FILE_TYPE"), (b"\xff", "text/plain", "UNSUPPORTED_FILE_TYPE"),
     (b"abc", "image/png", "UNSUPPORTED_FILE_TYPE")])
 def test_parser_rejections(raw, media, code):
     with pytest.raises(SummaryError, match=code):
@@ -88,7 +88,7 @@ def test_repair_disabled_blocks_instead_of_returning_draft():
 def test_long_plan_preserves_every_character_and_ids():
     cfg = SummaryConfig(batch_bytes=128)
     doc = identify_sections(parse_document(FIXTURE.read_bytes(), "text/plain", cfg))
-    plan = plan_context(doc, cfg)
+    plan = plan_context(doc, cfg, fixed_prompt_bytes=cfg.context_tokens - cfg.output_tokens - cfg.safety_tokens - 128)
     assert plan.path == "LONG_PATH"
     for p in doc.paragraphs:
         refs = [r for b in plan.batches for r in b.sources if r.paragraph_id == p.paragraph_id]
@@ -96,7 +96,7 @@ def test_long_plan_preserves_every_character_and_ids():
         assert refs[0].start == 0 and refs[-1].end == len(p.text)
     response, _ = run(batch_bytes=128)
     assert response.status == "PASS"
-    assert len(response.verification_report.verified_batch_ids) == len(plan.batches)
+    assert response.provenance["path"] == "FAST_PATH"
 
 
 def test_call_context_and_deadline_caps_fail_closed():
