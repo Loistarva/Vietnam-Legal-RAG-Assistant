@@ -1,0 +1,66 @@
+{
+  "manifest_version": "d3.4.run_manifest.v1",
+  "git_branch": "results/test30-s12",
+  "git_sha": "1d212785c3c7c61ca565b1664a8017d50d072eba",
+  "working_tree_clean": true,
+  "benchmark_sha256": "521eff66a6a03b7149276e7775c45aa6d1dc21482b8e3b8a961d97a3bfdb8c3f",
+  "dataset_ids_hash": "932742aaf446c39957b64b3a312e1f217e5d0fa7855f3359df8babed77e8c704",
+  "corpus_hash": "7105c484061399010b0f087c6c0d457cd688030b8184b0071f1291a036b6b023",
+  "config_hashes": {
+    "retrieval": "08df4180c8c47fe86592bb2a41d8b0e5f88cc0194160a7990990b3c139de8179",
+    "rerank": "b99cf7319ec93eeb49c241904eb89b5e3e6b41fbbc05b56e63347b25693c6471",
+    "model": "239459990de62e3d3387c29b38a4eebf2d1ea573c8c3b8e21b529b58f25ebbfb",
+    "threshold": "824aee46d10b6a67fdafd92d57c6855fdcc4cd2a87a1d9efbe453a149d03f63e"
+  },
+  "base_model_config": {
+    "config_version": "local_qwen_v1.1",
+    "provider": "ollama",
+    "base_url": "http://localhost:11434",
+    "model": "qwen2.5:7b",
+    "temperature": 0.0,
+    "repeat_penalty": 1.0,
+    "num_predict": 1024,
+    "num_ctx": 8192,
+    "timeout_seconds": 120.0,
+    "max_retries": 1,
+    "cache_enabled": false,
+    "fallback_locked": true
+  },
+  "base_model_config_hash": "a886f02721bfbd067572268f4f6163ce73012a7c11f0e34f3bc07ebc05ca3b98",
+  "effective_model_config_hash": "a886f02721bfbd067572268f4f6163ce73012a7c11f0e34f3bc07ebc05ca3b98",
+  "runtime_overrides": {},
+  "precomputed_retrieval": false,
+  "precomputed_artifact": null,
+  "runtime": {
+    "model_config_version": "local_qwen_v1.1",
+    "provider": "ollama",
+    "base_url": "http://localhost:11434",
+    "model": "qwen2.5:7b",
+    "temperature": 0.0,
+    "repeat_penalty": 1.0,
+    "num_predict": 1024,
+    "num_ctx": 8192,
+    "timeout_seconds": 120.0,
+    "max_retries": 1,
+    "cache_enabled": false,
+    "fallback_locked": true,
+    "model_digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+    "ollama_version": "0.40.19",
+    "prompt_version": "v1.2_zero_shot",
+    "cache": "OFF",
+    "fallback": "LOCKED"
+  },
+  "hardware": {
+    "os": "Windows-11-10.0.26200-SP0",
+    "cpu": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+    "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+    "vram": "4096 MiB"
+  },
+  "started_at": "2026-11-28T14:50:59.178280+00:00",
+  "finished_at": "2026-11-28T15:06:46.186379+00:00",
+  "derived_from": {
+    "run_manifest": "evaluation/results/test/20261128_zero_shot_qwen25_test30/20261128_zero_shot_qwen25_test30_manifest.json",
+    "note": "git_branch/git_sha/working_tree_clean lấy từ manifest của lượt chạy (ghi lúc bắt đầu); hash input tính lại trên commit kết quả, input không đổi so với commit chạy."
+  },
+  "retrieval_used": false
+}

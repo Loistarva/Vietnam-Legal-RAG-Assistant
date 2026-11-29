@@ -33,15 +33,17 @@ Lỗi checker ban đầu liên quan khóa `retrieval` được serializer thêm 
 4. Phân biệt pool retrieval 50, pool rerank 50, evidence runtime 5 và Top-10 của đánh giá cũ. Không sửa YAML/freeze để đồng nhất chúng.
 5. Dùng [fixture giả lập](../../test/fixtures/sprint12/retrieval_handoff_samples.json) kiểm consumer: filter/ngày/provenance, empty, điểm từng nhánh và stage latency null/0. Tổng latency bắt buộc là số theo contract hiện tại; adapter từ chối khi không có số đo tổng.
 
-Phiếu kiểm nhận (Dev 5 điền, hiện chưa có sign-off):
+Phiếu kiểm nhận (Dev 5 điền, 28/11/2026, trên `testing` `4b56f3c`, nhánh `results/test30-s12`):
 
 | Mục | Kết quả / người kiểm / thời điểm / bằng chứng |
 | --- | --- |
-| Nhận đủ gói và hash khớp | Chờ Dev 5 |
-| Checker đúng phiên bản, `VERIFY PASSED` | Chờ Dev 5 |
-| Nạp đủ 30 ID/ngày bằng consumer | Chờ Dev 5 |
-| Chọn Top-5, parent fallback và trace cuối pipeline | Chờ Dev 5 |
-| Đọc và chấp nhận provenance phục hồi checker | Chờ Dev 5 |
+| Nhận đủ gói và hash khớp | Đạt. Dev 5, 28/11. 8 tệp trong `test30_s12_001/` checkout đúng EOL theo `.gitattributes`; `reranked.json` sha256 `cae316d2…f198`, khớp `reranked_sha256` trong receipt và `precomputed_artifact` của manifest Run B |
+| Checker đúng phiên bản, `VERIFY PASSED` | Đạt. Dev 5, 28/11. `scripts/precompute_test30_retrieval.py verify` trên `4b56f3c` (có checker `626d3705`) in `VERIFY PASSED` |
+| Nạp đủ 30 ID/ngày bằng consumer | Đạt. Dev 5, 28/11. `build_pipeline(precomputed=…)` → `PrecomputedRerankedSource`, 30/30 ID khớp câu hỏi và `as_of_date` của `data/benchmark/queries_test.json`; Run B official 30/30 bản ghi, 0 lỗi |
+| Chọn Top-5, parent fallback và trace cuối pipeline | Đạt. Dev 5, 28/11. Run B: `rerank_top_k` 5, 30/30 bản ghi có 5 candidate trong `retrieval_trace`; 29 câu có `parent_context` (105 parent gắn, 35 dùng chung, 0 thiếu, 0 vượt ngân sách), HN_036 dừng ở ngưỡng confidence nên không có bước context. Nhánh parent thiếu không xuất hiện trên Test 30 nên chỉ có bằng chứng từ unit test của Dev 4 |
+| Đọc và chấp nhận provenance phục hồi checker | Đạt. Dev 5, 28/11. `rerank_checker_failure_receipt.json`: `model_rerun: false`, lỗi là checker từ chối khóa `retrieval` do `to_contract_result` thêm; hash output trong receipt trùng file hiện tại |
+
+Kết quả A/B Test 30 và nhật ký chạy: [test30_run_log.md](test30_run_log.md).
 
 Không tự chỉnh artifact nếu lỗi; gửi lỗi cụ thể và commit consumer để Dev 4 đối chiếu.
 
