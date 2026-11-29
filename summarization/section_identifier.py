@@ -49,8 +49,10 @@ def identify_sections(document: ParsedDocument, fallback=None) -> ParsedDocument
             if any(v not in valid for v in mapping.values()):
                 raise SummaryError("SUMMARY_GENERATION_FAILED")
             for p in doc.paragraphs:
-                # Rule-identified regions, particularly DECISION, are immutable.
-                if p.section not in {"HEADER", "UNKNOWN"}:
+                # Heading propagation is provisional when headings are missing.
+                # Preserve rule-protected decisions, but let fallback recover
+                # reasoning/decision regions provisionally labelled CASE_CONTENT.
+                if p.section == "DECISION":
                     continue
                 p.section = mapping[p.paragraph_id]
                 p.protected = p.section == "DECISION"

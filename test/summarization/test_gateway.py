@@ -50,6 +50,24 @@ def test_generic_json_rejects_malformed_or_truncated_output(result):
         gateway.generate_json("synthetic", {}, before_attempt=lambda: 1.0)
 
 
+@pytest.mark.req("FR6.1")
+@pytest.mark.parametrize("override", [{"model": "unexpected:latest"}, {"model": ""}, {"model": 42},
+    {"error": "PRIVATE_PROVIDER_TEXT"}, {"response": None}])
+def test_json_gateway_rejects_bad_provider_envelope_without_leaking_details(override):
+    result = {"model": "qwen2.5:7b", "response": "{}", "done": True, "done_reason": "stop", **override}
+    gateway = QwenGateway({"max_retries": 0}, transport=lambda *args: result)
+    with pytest.raises(GatewayExecutionError) as error:
+        gateway.generate_json("synthetic", {}, before_attempt=lambda: 1.0)
+    assert error.value.error_code == "SUMMARY_GENERATION_FAILED"
+    assert "PRIVATE_PROVIDER_TEXT" not in str(error.value) and "unexpected" not in str(error.value)
+
+
+def test_json_gateway_accepts_normalized_equivalent_model_name():
+    gateway = QwenGateway({"max_retries": 0}, transport=lambda *args: {
+        "model": "QWEN2.5:7B", "response": "{}", "done": True, "done_reason": "stop"})
+    assert gateway.generate_json("synthetic", {}, before_attempt=lambda: 1.0)["model"] == "qwen2.5:7b"
+
+
 def test_retry_charges_attempts_and_budget_error_not_retried():
     attempts = []
     def charge():
@@ -83,6 +101,10 @@ def test_retry_then_succeed_and_model_caller_records_full_provenance():
             "done_reason": "stop",
             "prompt_eval_count": 120,
             "eval_count": 24,
+            "load_duration": 10_000_000,
+            "prompt_eval_duration": 25_000_000,
+            "eval_duration": 40_000_000,
+            "total_duration": 75_000_000,
         }
 
     cfg = load_config().model_copy(update={"context_tokens": 8192, "output_tokens": 1024})
@@ -106,3 +128,20 @@ def test_retry_then_succeed_and_model_caller_records_full_provenance():
     assert call_meta["output_tokens"] == 24
     assert isinstance(call_meta["gateway_duration_ms"], float)
     assert len(call_meta["schema_sha256"]) == 64
+    assert call_meta["ollama_version"] == "0.5.1"
+    assert {key: call_meta[key] for key in ("load_duration_ms", "prompt_eval_duration_ms", "eval_duration_ms",
+            "total_duration_ms", "ttft_model_ms")} == {
+                "load_duration_ms": 10.0, "prompt_eval_duration_ms": 25.0, "eval_duration_ms": 40.0,
+                "total_duration_ms": 75.0, "ttft_model_ms": 35.0}
+
+
+def test_pipeline_serializes_unknown_provider_durations_as_null():
+    from orchestration.summarization_service import SummarizationService
+    from test.summarization.fakes import FakeJsonGateway
+    from test.summarization.test_pipeline import FIXTURE
+
+    response = SummarizationService(FakeJsonGateway()).run(FIXTURE.read_bytes(), "text/plain").model_dump(mode="json")
+    assert response["provenance"]["calls"]
+    for call in response["provenance"]["calls"]:
+        for key in ("load_duration_ms", "prompt_eval_duration_ms", "eval_duration_ms", "total_duration_ms", "ttft_model_ms"):
+            assert key in call and call[key] is None

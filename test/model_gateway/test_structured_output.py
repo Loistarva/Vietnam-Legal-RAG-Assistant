@@ -392,6 +392,7 @@ def test_gateway_enforces_missing_facts_closed_taxonomy_for_v1_3_only():
     assert resp_ok.parse_status == "ok"
     assert resp_ok.error_code is None
     assert resp_ok.missing_facts == [valid_code]
+    assert resp_ok.dropped_missing_facts_count == 0
 
     bad_payload = json.dumps(
         {
@@ -410,10 +411,33 @@ def test_gateway_enforces_missing_facts_closed_taxonomy_for_v1_3_only():
         structured_output=True,
         max_evidence_index=1,
     )
-    assert resp_bad.parse_status == "invalid_json"
-    assert resp_bad.error_code == "JSON_INVALID"
-    assert resp_bad.answer == ""
+    assert resp_bad.parse_status == "ok"
+    assert resp_bad.error_code is None
+    assert resp_bad.needs_clarification is True
     assert resp_bad.missing_facts == []
+    assert resp_bad.dropped_missing_facts_count == 1
+
+    mixed_payload = json.dumps(
+        {
+            "answer": "Cần thêm thông tin.",
+            "evidence_indices": [1],
+            "abstained": False,
+            "needs_clarification": True,
+            "missing_facts": [valid_code, valid_code, "MA_LA_1", "MA_LA_1"],
+        }
+    )
+    resp_mixed = _make_gateway(mixed_payload).generate(
+        prompt="Prompt v1.3",
+        query_id="q_v13_mixed",
+        run_mode="C_production_rag",
+        prompt_version=PROMPT_B_V1_3_VERSION,
+        structured_output=True,
+        max_evidence_index=1,
+    )
+    assert resp_mixed.parse_status == "ok"
+    assert resp_mixed.missing_facts == [valid_code]
+    assert resp_mixed.dropped_missing_facts_count == 1
+    assert "MA_LA_1" not in json.dumps(resp_mixed.model_dump(exclude={"raw_response"}), ensure_ascii=False)
 
     # Tương thích ngược với v1.2 (v1.2_controlled_rag & v1.2_zero_shot)
     resp_v12_rag = _make_gateway(bad_payload).generate(
@@ -426,6 +450,7 @@ def test_gateway_enforces_missing_facts_closed_taxonomy_for_v1_3_only():
     )
     assert resp_v12_rag.parse_status == "ok"
     assert resp_v12_rag.error_code is None
+    assert resp_v12_rag.missing_facts == []
 
     resp_v12_zs = _make_gateway("Nam đủ 20 tuổi.").generate(
         prompt="Prompt v1.2 zero-shot",
@@ -437,7 +462,7 @@ def test_gateway_enforces_missing_facts_closed_taxonomy_for_v1_3_only():
     assert resp_v12_zs.parse_status == "raw_text"
     assert resp_v12_zs.error_code is None
 
-    # Edge cases trên v1.3: short version "v1.3", abstained=True, needs_clarification=True, và sai kiểu missing_facts
+    # Edge cases trên v1.3: short version "v1.3", abstained=True, needs_clarification=True lọc mềm mã lạ, sai kiểu vẫn JSON_INVALID
     for pv in ("v1.3", PROMPT_B_V1_3_VERSION):
         for extra_flags in (
             {"abstained": True, "abstention_reason": "INSUFFICIENT", "needs_clarification": False},
@@ -459,10 +484,11 @@ def test_gateway_enforces_missing_facts_closed_taxonomy_for_v1_3_only():
                 structured_output=True,
                 max_evidence_index=1,
             )
-            assert r_edge.parse_status == "invalid_json"
-            assert r_edge.error_code == "JSON_INVALID"
+            assert r_edge.parse_status == "ok"
+            assert r_edge.error_code is None
+            assert r_edge.missing_facts == []
 
-    for malformed_mf in ("STRING_THAY_VI_LIST", [123], None):
+    for malformed_mf in ("STRING_THAY_VI_LIST", [123], None, {"k": "v"}):
         malformed_payload = json.dumps(
             {
                 "answer": "Nội dung",
@@ -481,6 +507,74 @@ def test_gateway_enforces_missing_facts_closed_taxonomy_for_v1_3_only():
         )
         assert r_mal.parse_status == "invalid_json"
         assert r_mal.error_code == "JSON_INVALID"
+
+
+@pytest.mark.req("FR3.4-AC4")
+def test_gateway_filters_unknown_missing_facts_without_json_invalid():
+    partial_payload = json.dumps(
+        {
+            "answer": "",
+            "evidence_indices": [],
+            "abstained": False,
+            "needs_clarification": True,
+            "missing_facts": ["ngay_su_kien", "UNKNOWN_CODE"],
+        }
+    )
+    resp_partial = _make_gateway(partial_payload).generate(
+        prompt="Prompt B",
+        query_id="q_filter_partial",
+        run_mode="C_production_rag",
+        prompt_version=PROMPT_B_VERSION,
+        structured_output=True,
+        max_evidence_index=2,
+    )
+    assert resp_partial.parse_status == "ok"
+    assert resp_partial.error_code is None
+    assert resp_partial.needs_clarification is True
+    assert resp_partial.missing_facts == ["ngay_su_kien"]
+
+    unknown_only_payload = json.dumps(
+        {
+            "answer": "",
+            "evidence_indices": [],
+            "abstained": False,
+            "needs_clarification": True,
+            "missing_facts": ["UNKNOWN_1", "UNKNOWN_2"],
+        }
+    )
+    resp_unknown = _make_gateway(unknown_only_payload).generate(
+        prompt="Prompt B",
+        query_id="q_filter_unknown_only",
+        run_mode="C_production_rag",
+        prompt_version=PROMPT_B_VERSION,
+        structured_output=True,
+        max_evidence_index=2,
+    )
+    assert resp_unknown.parse_status == "ok"
+    assert resp_unknown.error_code is None
+    assert resp_unknown.needs_clarification is True
+    assert resp_unknown.missing_facts == []
+
+    for bad_type in (123, {"code": "ngay_su_kien"}, [123]):
+        bad_payload = json.dumps(
+            {
+                "answer": "",
+                "evidence_indices": [],
+                "abstained": False,
+                "needs_clarification": True,
+                "missing_facts": bad_type,
+            }
+        )
+        resp_mal = _make_gateway(bad_payload).generate(
+            prompt="Prompt B",
+            query_id="q_filter_bad_type",
+            run_mode="C_production_rag",
+            prompt_version=PROMPT_B_VERSION,
+            structured_output=True,
+            max_evidence_index=2,
+        )
+        assert resp_mal.parse_status == "invalid_json"
+        assert resp_mal.error_code == "JSON_INVALID"
 
 
 @pytest.mark.req("FR4.4")

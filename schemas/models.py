@@ -609,6 +609,7 @@ class LLMResponse(StrictBaseModel):
     abstention_reason: str | None = None
     needs_clarification: bool = False
     missing_facts: list[str] = Field(default_factory=list)
+    dropped_missing_facts_count: int = Field(default=0, ge=0)
 
     # Runtime metadata bắt buộc
     model: str = "qwen2.5:7b"
@@ -1054,13 +1055,30 @@ class SummaryItem(SummaryBase):
     source_refs: list[SourceRef] = Field(min_length=1)
 
 
+def _summary_field_json_schema(schema: dict[str, Any]) -> None:
+    # Ollama's grammar chooses anyOf before sibling properties. Each alternative
+    # must therefore define the complete object, including the array/item types.
+    # Reuse Pydantic's reference so custom ref_template and $defs remapping work.
+    item_schema = schema["properties"]["items"]["items"]
+    title = schema.get("title", "SummaryField")
+    schema.clear()
+    schema.update(title=title, anyOf=[
+        {
+            "type": "object", "additionalProperties": False, "required": ["status", "items"],
+            "properties": {
+                "status": {"type": "string", "enum": statuses},
+                "items": {"type": "array", "items": dict(item_schema), bound: size},
+            },
+        }
+        for statuses, bound, size in (
+            (["PRESENT"], "minItems", 1),
+            (["NOT_STATED", "NOT_APPLICABLE", "UNRESOLVED"], "maxItems", 0),
+        )
+    ])
+
+
 class SummaryField(SummaryBase):
-    # Ollama receives the same cross-field invariant as the Python validator.
-    model_config = ConfigDict(json_schema_extra={"anyOf": [
-        {"properties": {"status": {"const": "PRESENT"}, "items": {"minItems": 1}}, "required": ["items"]},
-        {"properties": {"status": {"enum": ["NOT_STATED", "NOT_APPLICABLE", "UNRESOLVED"]},
-                        "items": {"maxItems": 0}}},
-    ]})
+    model_config = ConfigDict(json_schema_extra=_summary_field_json_schema)
     status: Literal["PRESENT", "NOT_STATED", "NOT_APPLICABLE", "UNRESOLVED"]
     items: list[SummaryItem] = Field(default_factory=list)
 

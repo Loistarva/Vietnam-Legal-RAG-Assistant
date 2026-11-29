@@ -1,5 +1,19 @@
 # Báo cáo kiểm nhận kỹ thuật Dev 3 — Legal Judgment Summarization (PR #72)
 
+## Cập nhật xử lý review ngày 29/11/2026
+
+Phần bên dưới ghi nhận kiểm nhận lịch sử tại `f013bc55`; không phải chữ ký mới của Dev 3 cho bản sửa. Đã tích hợp `testing@0e1bb3d6` sau PR #71, giải add/add ở `docs/contract_change_log.md` bằng cách giữ cả contract Q&A/taxonomy/fixture và Summarization. Giữ `dropped_missing_facts_count`, lọc taxonomy trong `generate()` và đủ schema mới; không còn coi PR #71 là chưa merge.
+
+- Fallback chỉ bảo vệ vùng rule đã gán DECISION, cho phép khôi phục reasoning/decision khi thiếu heading chuẩn; có regression cho mất heading nhận định, TUYÊN XỬ và chống hạ nhãn DECISION.
+- Thay schema SummaryField bằng hai nhánh anyOf tự đủ, không có properties ở cấp ngoài. Test JSON Schema trước đây không chứng minh grammar Ollama; đã sửa diễn giải trong change log và thêm test cấu trúc/type của từng nhánh.
+- Gateway kiểm provider envelope/model trước nhận kết quả, từ chối error/model khác mà không lộ nội dung provider. ModelCaller lưu Ollama version và năm trường duration vào provenance.calls, giữ null khi không có số đo.
+- Cache profile theo path/mtime/size, trả bản sao riêng cho caller. Handoff yêu cầu Dev 2 đo chi phí đổi num_ctx giữa Q&A và summary, hoặc dùng server riêng.
+- Live sau sửa **chưa thực hiện được**: probe local ngày 29/11 trả Ollama `0.40.19`, `/api/tags` có `models=[]`; không có `qwen2.5:7b` để chạy fixture. Không pull model/cài thêm dependencies hoặc thay cấu hình freeze. Dev 2 cần chạy short fixture sau sửa trên máy có model và lưu model digest, version, cấu hình, status/done_reason, latency/provenance. Không dùng kết quả unit test để đánh dấu live PASS.
+
+Kiểm chứng bản sửa: suite `test/summarization`, `test/schemas`, `test/api`, `test/model_gateway`: **439 passed, 1 skipped**. Full pytest: **2220 passed, 2 skipped, 512 subtests passed** (180,08 giây), HF_HUB_OFFLINE=1, dùng Streamlit đã có ở Python hệ thống; không cài thêm dependencies. `ruff check .`, OpenAPI `--check`, `git diff --check` và đủ 5 hash prompt Q&A: PASS. Schema/OpenAPI đã tái sinh. Không còn file unmerged; không thay benchmark, freeze hoặc artifact kết quả official. Trạng thái: code/regression đã sửa, còn chờ live sau sửa và reviewer kiểm nhận lại, chưa tự approve PR.
+
+## Kiểm nhận lịch sử tại f013bc55
+
 - **Nhánh kiểm nhận:** `feature/Legal-Judgment-Summarization` (đồng bộ `origin/testing` tại commit `e7c4ac7` qua merge commit `a1b2e41`).
 - **Vai trò thực hiện:** Dev 3 (Canonical Contract, Model Gateway & Provenance).
 - **Trạng thái nhánh Dev 3 Sprint 12:** `origin/feature/sprint12-dev3-config-and-fixtures` (`d731119`) hiện **chưa** merge vào `origin/testing` (`e7c4ac7`). Không gộp nhầm nhánh chưa merge vào PR #72; phạm vi chồng lấn tiềm tàng (`schemas/models.py`, `schemas/generated/llm_response.schema.json`, `model_gateway/llm_gateway.py`) chỉ là bổ sung cộng thêm (`LLMResponse.dropped_missing_facts_count` và `filter_missing_facts` trong `generate()`) nên hoàn toàn tương thích hai chiều khi merge sau.

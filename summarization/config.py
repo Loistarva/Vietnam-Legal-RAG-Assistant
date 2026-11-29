@@ -1,6 +1,7 @@
 """Strict task config; defaults are development limits, not benchmark approval."""
 from pathlib import Path
 import os
+from functools import lru_cache
 from typing import Literal
 
 import yaml
@@ -42,5 +43,13 @@ class DomainProfile(BaseModel):
     repairable_issue_types: list[Literal["NUMBER_MISMATCH", "CLAIM_UNSUPPORTED", "SEMANTIC_ERROR"]]
 
 
+@lru_cache(maxsize=8)
+def _cached_profile(path: Path, mtime_ns: int, size: int) -> DomainProfile:
+    return DomainProfile.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+
+
 def load_profile(path: str | Path | None = None) -> DomainProfile:
-    return DomainProfile.model_validate(yaml.safe_load(Path(path or ROOT / "configs/profiles/family_judgment_v1.yaml").read_text(encoding="utf-8")))
+    target = Path(path or ROOT / "configs/profiles/family_judgment_v1.yaml").resolve()
+    stat = target.stat()
+    # Re-read after edits, and never let a caller mutate the cached policy.
+    return _cached_profile(target, stat.st_mtime_ns, stat.st_size).model_copy(deep=True)

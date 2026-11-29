@@ -21,7 +21,7 @@ import requests
 import yaml
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from generation.prompt_builder import MISSING_FACTS_TAXONOMY, PROMPT_B_V1_3_VERSION, validate_missing_facts
+from generation.prompt_builder import MISSING_FACTS_TAXONOMY, filter_missing_facts
 from schemas.models import ErrorCode, LLMResponse, StructuredRAGOutput, TokenUsage
 
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent / "config" / "local_qwen.yaml"
@@ -386,13 +386,16 @@ class QwenGateway:
         result = self._execute_http_post(self.config.base_url.rstrip("/") + "/api/generate", payload,
                                          self.config.timeout_seconds, before_attempt=_tracked_before_attempt)
         duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        try:
+            raw = _validate_provider_envelope(result, expected_model=self.config.model)
+        except GatewayExecutionError:
+            # The task API must not expose raw provider errors or model strings.
+            raise GatewayExecutionError("Invalid structured provider envelope",
+                                        error_code="SUMMARY_GENERATION_FAILED", retryable=False) from None
         if result.get("done") is not True or result.get("done_reason") != "stop":
             raise GatewayExecutionError("Structured generation incomplete", error_code="SUMMARY_GENERATION_FAILED")
         if result.get("context_truncated") or result.get("truncated"):
             raise GatewayExecutionError("Input truncated", error_code="SUMMARY_GENERATION_FAILED")
-        raw = result.get("response")
-        if not isinstance(raw, str):
-            raise GatewayExecutionError("Missing structured result", error_code="SUMMARY_GENERATION_FAILED")
         try:
             parsed = json.loads(_strip_markdown_fences(raw))
         except (ValueError, TypeError):
@@ -537,6 +540,7 @@ class QwenGateway:
         abstention_reason: str | None = None
         needs_clarification = False
         missing_facts: list[str] = []
+        dropped_missing_facts_count = 0
 
         try:
             candidate_json_text = _strip_markdown_fences(raw_text)
@@ -548,17 +552,14 @@ class QwenGateway:
 
             validated_struct = StructuredRAGOutput.model_validate({**parsed_json, "evidence_indices": []})
 
-            # Đối chiếu danh mục đóng missing_facts với prompt v1.3 hoặc taxonomy cấu hình kèm theo (FR4.4)
-            normalized_pv = prompt_version.strip().lower()
-            is_v1_3 = (
-                prompt_version.strip() == PROMPT_B_V1_3_VERSION
-                or normalized_pv == "v1.3"
-                or normalized_pv.startswith(("v1.3_", "v1.3-", "v1.3.", "v1.3 "))
+            # Lọc mềm missing_facts theo danh mục đóng (FR3.4-AC4): giữ mã hợp lệ,
+            # loại mã lạ mà không đánh lỗi JSON_INVALID để AskService fallback về thông báo chung.
+            allowed_taxonomy = allowed_missing_facts if allowed_missing_facts is not None else MISSING_FACTS_TAXONOMY
+            filtered_missing_facts, dropped_missing_facts = filter_missing_facts(
+                validated_struct.missing_facts,
+                allowed=allowed_taxonomy,
             )
-            if allowed_missing_facts is not None:
-                validate_missing_facts(validated_struct.missing_facts, allowed=allowed_missing_facts)
-            elif is_v1_3:
-                validate_missing_facts(validated_struct.missing_facts, allowed=MISSING_FACTS_TAXONOMY)
+            dropped_missing_facts_count = len(dict.fromkeys(dropped_missing_facts))
 
             # Khi không truyền max_evidence_index (legacy callers), số nguyên ngoài [1, 5] vẫn giữ ở
             # evidence_indices để Grounding Gate xử lý. Khi truyền max_evidence_index, chỉ số ngoài
@@ -584,7 +585,7 @@ class QwenGateway:
             reason = validated_struct.abstention_reason
             abstention_reason = reason if reason else None
             needs_clarification = validated_struct.needs_clarification
-            missing_facts = list(validated_struct.missing_facts)
+            missing_facts = filtered_missing_facts
             parse_status = "ok"
             if rejected_evidence_values:
                 error_code = "CITATION_INVALID"
@@ -601,6 +602,7 @@ class QwenGateway:
             abstention_reason = None
             needs_clarification = False
             missing_facts = []
+            dropped_missing_facts_count = 0
 
         truncated = (done_reason == "length") or (parse_status == "truncated_json")
 
@@ -614,6 +616,7 @@ class QwenGateway:
             abstention_reason=abstention_reason,
             needs_clarification=needs_clarification,
             missing_facts=missing_facts,
+            dropped_missing_facts_count=dropped_missing_facts_count,
             model=self.config.model,
             prompt_version=prompt_version,
             num_ctx=self.config.num_ctx,

@@ -71,60 +71,57 @@
       "type": "object"
     },
     "SummaryField": {
-      "additionalProperties": false,
       "anyOf": [
         {
+          "additionalProperties": false,
           "properties": {
             "status": {
-              "const": "PRESENT"
+              "enum": [
+                "PRESENT"
+              ],
+              "type": "string"
             },
             "items": {
-              "minItems": 1
+              "items": {
+                "$ref": "#/$defs/SummaryItem"
+              },
+              "minItems": 1,
+              "type": "array"
             }
           },
           "required": [
+            "status",
             "items"
-          ]
+          ],
+          "type": "object"
         },
         {
+          "additionalProperties": false,
           "properties": {
             "status": {
               "enum": [
                 "NOT_STATED",
                 "NOT_APPLICABLE",
                 "UNRESOLVED"
-              ]
+              ],
+              "type": "string"
             },
             "items": {
-              "maxItems": 0
+              "items": {
+                "$ref": "#/$defs/SummaryItem"
+              },
+              "maxItems": 0,
+              "type": "array"
             }
-          }
-        }
-      ],
-      "properties": {
-        "status": {
-          "enum": [
-            "PRESENT",
-            "NOT_STATED",
-            "NOT_APPLICABLE",
-            "UNRESOLVED"
-          ],
-          "title": "Status",
-          "type": "string"
-        },
-        "items": {
-          "items": {
-            "$ref": "#/$defs/SummaryItem"
           },
-          "title": "Items",
-          "type": "array"
+          "required": [
+            "status",
+            "items"
+          ],
+          "type": "object"
         }
-      },
-      "required": [
-        "status"
       ],
-      "title": "SummaryField",
-      "type": "object"
+      "title": "SummaryField"
     },
     "SummaryItem": {
       "additionalProperties": false,

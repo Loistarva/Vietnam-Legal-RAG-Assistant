@@ -4,6 +4,16 @@
 
 Code Dev 1 nằm trên nhánh `feature/Legal-Judgment-Summarization`. Đây là implementation mới theo kế hoạch 2 Dev, không phải artifact nghiệm thu chất lượng pháp lý. FR10/NFR10 trong SRS vẫn có trạng thái Proposed; tài liệu này không ký duyệt thay Tech Lead.
 
+## Kiểm live sau sửa schema và chi phí đổi context
+
+Bản sửa tiếp theo `f013bc55` dùng SummaryField anyOf gồm hai object tự đủ; JSON Schema/Pydantic pass không thay lượt live trên Ollama. Probe local ngày 29/11/2026: Ollama 0.40.19 đang chạy nhưng `/api/tags` trả models rỗng, `/api/show` cho qwen2.5:7b trả HTTP 404. Chưa chạy Qwen sau sửa, chưa xác nhận grammar/runtime đạt; không tự pull model theo phân công Dev 2 phụ trách môi trường/model.
+
+Dev 2 cần chạy `test/fixtures/summarization/short_judgment.txt` sau khi có qwen2.5:7b trên server đúng cấu hình. Lưu SHA code/schema, model digest/version, cấu hình hiệu lực, kết quả Pydantic/status (không chỉ JSON hợp lệ), done_reason, truncated và provenance.calls/latency. Giữ cả kết quả lỗi nếu model chưa đạt; không đánh dấu chất lượng pháp lý PASS chỉ vì schema hợp lệ. Sau fixture ngắn, vẫn cần đo bản án dài và benchmark/Gold theo phần sau.
+
+Q&A mặc định num_ctx=8192; summary mặc định context_tokens=32768. Slot riêng ở API không cách ly tài nguyên Ollama: đổi num_ctx khi chạy xen có thể nạp lại model, tăng latency/timeout. Trước official, đo chuỗi Q&A → summary → Q&A trên máy Dev 2, gồm load_duration_ms, prompt/eval duration, thời gian tổng và hành vi khi chạy đồng thời. Không suy số đo máy reviewer thành số đo máy chạy thật.
+
+Ưu tiên cấu hình summary dùng Ollama riêng qua `base_url` trong file gateway được trỏ bởi `LEGAL_RAG_SUMMARIZATION_MODEL_CONFIG`; Dev 2 chuẩn bị server riêng. Nếu dùng chung num_ctx, phải thống nhất/kiểm budget và khóa cấu hình hiệu lực bằng manifest cho lượt mới, không sửa freeze hoặc kết quả cũ. Nếu tiếp tục dùng cùng server với hai context khác nhau, công bố giới hạn tài nguyên và số đo trong handoff trước nghiệm thu. Chưa tự đổi cấu hình Q&A để giải quyết điểm này.
+
 ## Xử lý review PR #72 ngày 29/11/2026
 
 Nguồn: [review yêu cầu sửa](https://github.com/Loistarva/Vietnam-Legal-RAG-Assistant/pull/72#pullrequestreview-6099560621). Các sửa đổi dưới đây cần commit/push và reviewer kiểm lại; chưa có bằng chứng live mới.
@@ -12,11 +22,11 @@ Nguồn: [review yêu cầu sửa](https://github.com/Loistarva/Vietnam-Legal-RA
 | --- | --- |
 | SourceRef qua nhiều câu / nhiều batch bị từ chối | Kiểm hợp các khoảng liên tiếp theo document + paragraph, từ chối khoảng hở; khi verify claim liên batch, đưa đầy đủ nguồn của claim vào cùng prompt. Chỉ ghi hỗ trợ khi verdict complete và tất cả nguồn hợp lệ. Coverage vẫn kiểm từng inventory độc lập. Test có model giả trả khoảng nguồn mới, không chỉ echo span planner. |
 | FAST bị giới hạn bởi batch_bytes | FAST dựa vào context còn lại sau instructions/profile/schema/output/margin và dự phòng summary + inventory; `batch_bytes` chỉ chia LONG. ModelCaller kiểm lại từng prompt thật, không cắt văn bản. Các câu liền nhau trong cùng paragraph/batch được gộp span để tránh metadata tăng context. Có test biên B/B+1 và bản tổng hợp hơn 20.000 ký tự. |
-| Fallback xóa protected DECISION | Chỉ bổ sung vùng HEADER/UNKNOWN; vùng đã nhận diện bằng rule được giữ nguyên. Guard phạm vi chạy trước fallback. |
+| Fallback xóa protected DECISION / bỏ sót vùng thiếu heading | Chỉ giữ bất biến vùng DECISION do rule bảo vệ. Cho phép fallback sửa CASE_CONTENT/COURT_REASONING/HEADER/UNKNOWN khi thiếu heading; test mất heading nhận định và TUYÊN XỬ xác nhận phục hồi đúng. Guard phạm vi chạy trước fallback. |
 | Repair che lỗi hạ tầng | Lỗi 503/504/resource-limit truyền nguyên mã ra ngoài cả khi repair và reverify. Chỉ patch sai cấu trúc/phạm vi trở thành không phát hành; JSON/schema lỗi ở reverify vẫn là 502. |
 | Summary chiếm slot Q&A | Semaphore riêng `summary_slots`, env `LEGAL_RAG_SUMMARY_MAX_CONCURRENCY` mặc định 1. Test giữ summary đang chạy và kiểm Q&A vẫn hoàn tất. Cần Dev 2 đo chia sẻ tài nguyên model/GPU thật. |
 | Intake/Error Contract chưa nhất quán | TXT sai UTF-8 trả 415; hỗ trợ MIME có charset; multipart sai trả 422; upload quá hạn trả 408 UPLOAD_TIMEOUT. Error xử lý summary có retryable rõ ràng. SRS 5.3.4b/5.6 chỉ ghi đề xuất, chưa thay chữ ký phê duyệt. |
-| Live trả UNRESOLVED nhưng có items | JSON Schema và prompt đã thể hiện ràng buộc trạng thái/items; không âm thầm chuẩn hóa nội dung sai hoặc phát hành draft. Test dùng chính dạng payload sai đã ghi trong review. Cần chạy lại Qwen thật để xác nhận grammar/model. |
+| Live trả UNRESOLVED nhưng có items | Schema anyOf mới gồm hai object tự đủ, đầy đủ kiểu items/source_refs, không có properties ở cấp ngoài. Có test cấu trúc từng nhánh và payload sai; không âm thầm chuẩn hóa hay phát hành draft. Chưa có live sau sửa do local thiếu model; Dev 2 cần chạy lại Qwen thật để xác nhận grammar/model. |
 
 Các điểm bổ sung đã sửa: UI hiển thị mã lỗi an toàn và lý do QA_FAILED; PDF có logo nhỏ được nhận, vùng ảnh lớn vẫn yêu cầu OCR; CLI trả hướng dẫn lỗi có kiểm soát thay vì chỉ tên exception; profile YAML là nguồn policy repair; cấu hình model sai dừng khi khởi tạo service; kiểm tra số/ngày có chuẩn hóa định dạng, citation điều/khoản và vai trò đương sự tường minh; stage lỗi có duration_ms/error_code, không ghi văn bản.
 

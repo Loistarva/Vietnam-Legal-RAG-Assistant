@@ -919,60 +919,57 @@
         "type": "object"
       },
       "SummaryField": {
-        "additionalProperties": false,
         "anyOf": [
           {
+            "additionalProperties": false,
             "properties": {
               "items": {
-                "minItems": 1
+                "items": {
+                  "$ref": "#/components/schemas/SummaryItem"
+                },
+                "minItems": 1,
+                "type": "array"
               },
               "status": {
-                "const": "PRESENT"
+                "enum": [
+                  "PRESENT"
+                ],
+                "type": "string"
               }
             },
             "required": [
+              "status",
               "items"
-            ]
+            ],
+            "type": "object"
           },
           {
+            "additionalProperties": false,
             "properties": {
               "items": {
-                "maxItems": 0
+                "items": {
+                  "$ref": "#/components/schemas/SummaryItem"
+                },
+                "maxItems": 0,
+                "type": "array"
               },
               "status": {
                 "enum": [
                   "NOT_STATED",
                   "NOT_APPLICABLE",
                   "UNRESOLVED"
-                ]
+                ],
+                "type": "string"
               }
-            }
-          }
-        ],
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SummaryItem"
             },
-            "title": "Items",
-            "type": "array"
-          },
-          "status": {
-            "enum": [
-              "PRESENT",
-              "NOT_STATED",
-              "NOT_APPLICABLE",
-              "UNRESOLVED"
+            "required": [
+              "status",
+              "items"
             ],
-            "title": "Status",
-            "type": "string"
+            "type": "object"
           }
-        },
-        "required": [
-          "status"
         ],
-        "title": "SummaryField",
-        "type": "object"
+        "title": "SummaryField"
       },
       "SummaryItem": {
         "additionalProperties": false,

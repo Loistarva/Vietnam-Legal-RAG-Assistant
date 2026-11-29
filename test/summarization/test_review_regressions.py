@@ -41,6 +41,38 @@ def test_fallback_cannot_erase_rule_decision():
     assert all(p.protected and p.section == "DECISION" for p in result.paragraphs[-3:])
 
 
+@pytest.mark.req("FR10.2")
+@pytest.mark.parametrize("variant", ["missing_reasoning_heading", "nonstandard_decision_heading"])
+def test_fallback_recovers_regions_provisionally_labelled_case_content(variant):
+    raw = FIXTURE.read_text(encoding="utf-8")
+    if variant == "missing_reasoning_heading":
+        raw = raw.replace("NHẬN ĐỊNH CỦA TÒA ÁN\n", "")
+    else:
+        raw = raw.replace("QUYẾT ĐỊNH", "TUYÊN XỬ:")
+    calls = []
+
+    def fallback(document):
+        calls.append(1)
+        labels = []
+        for p in document.paragraphs:
+            section = "HEADER"
+            if p.text.startswith(("NỘI DUNG", "Nguyên đơn")):
+                section = "CASE_CONTENT"
+            elif p.text.startswith(("NHẬN ĐỊNH", "Hội đồng")):
+                section = "COURT_REASONING"
+            elif p.text.startswith(("QUYẾT ĐỊNH", "TUYÊN XỬ", "Chấp nhận", "Buộc")):
+                section = "DECISION"
+            labels.append({"paragraph_id": p.paragraph_id, "section": section})
+        return SectionLabels(labels=labels)
+
+    source = parse_document(raw.encode(), "text/plain", SummaryConfig())
+    doc = identify_sections(source, fallback)
+    assert len(calls) == 1
+    assert next(p for p in doc.paragraphs if p.text.startswith("Hội đồng")).section == "COURT_REASONING"
+    assert all(p.section == "DECISION" and p.protected for p in doc.paragraphs if p.text.startswith(("Chấp nhận", "Buộc")))
+    assert [(p.paragraph_id, p.text) for p in doc.paragraphs] == [(p.paragraph_id, p.text) for p in source.paragraphs]
+
+
 def test_nonjudgment_rejected_before_fallback_model():
     gateway = FakeJsonGateway()
     with pytest.raises(SummaryError, match="UNSUPPORTED_DOCUMENT_TYPE"):
@@ -106,6 +138,31 @@ def test_summary_schema_excludes_live_invalid_status_items_combination():
         jsonschema.validate({"status": "PRESENT", "items": []}, SummaryField.model_json_schema())
 
 
+@pytest.mark.req("FR10.5")
+@pytest.mark.parametrize("model", [SummaryField, StructuredSummary])
+def test_summary_field_grammar_alternatives_are_self_contained(model):
+    schema = model.model_json_schema()
+    field = schema if model is SummaryField else schema["$defs"]["SummaryField"]
+    assert "properties" not in field and "required" not in field
+    assert len(field["anyOf"]) == 2
+    for branch in field["anyOf"]:
+        assert branch["type"] == "object" and branch["additionalProperties"] is False
+        assert set(branch["required"]) == {"status", "items"}
+        properties = branch["properties"]
+        assert properties["status"]["type"] == "string"
+        assert properties["items"]["type"] == "array"
+        assert properties["items"]["items"]["$ref"] == "#/$defs/SummaryItem"
+        if properties["status"]["enum"] == ["PRESENT"]:
+            assert properties["items"]["minItems"] == 1
+        else:
+            assert set(properties["status"]["enum"]) == {"NOT_STATED", "NOT_APPLICABLE", "UNRESOLVED"}
+            assert properties["items"]["maxItems"] == 0
+    with pytest.raises(jsonschema.ValidationError):
+        # This shape escaped the old Ollama grammar: source_refs is an object.
+        jsonschema.validate({"status": "PRESENT", "items": [{"item_id": "I1", "text": "Synthetic",
+                            "fact_ids": [], "source_refs": {}}]}, SummaryField.model_json_schema())
+
+
 def test_config_mismatch_fails_before_model_invocation():
     gateway = FakeJsonGateway()
     gateway.config.num_predict = 256
@@ -125,6 +182,27 @@ def test_profile_repair_policy_is_loaded_and_validated(tmp_path):
     path.write_text(yaml.safe_dump(profile), encoding="utf-8")
     with pytest.raises(ValueError):
         load_profile(path)
+
+
+def test_profile_cache_avoids_yaml_reads_and_does_not_share_mutable_policy(tmp_path, monkeypatch):
+    import yaml
+    from pathlib import Path
+
+    path = tmp_path / "profile.yaml"
+    path.write_text(yaml.safe_dump(load_profile().model_dump()), encoding="utf-8")
+    original = Path.read_text
+    reads = []
+
+    def read(target, *args, **kwargs):
+        if target == path:
+            reads.append(1)
+        return original(target, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read)
+    one = load_profile(path)
+    one.repairable_issue_types.clear()
+    assert load_profile(path).repairable_issue_types
+    assert len(reads) == 1
 
 
 def test_profile_policy_controls_deterministic_repairs(tmp_path, monkeypatch):
