@@ -1,0 +1,121 @@
+from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
+import requests
+from streamlit.testing.v1 import AppTest
+
+from frontend import api_client
+from frontend.streamlit_app import FALLBACK_DISCLAIMER
+
+
+APP_PATH = Path(__file__).resolve().parents[2] / "frontend" / "streamlit_app.py"
+
+
+def _request_error(code, status):
+    response = requests.Response()
+    response.status_code = status
+    return api_client.APIRequestError(code, response)
+
+
+def test_cloud_without_url_blocks_chat_submission(monkeypatch):
+    monkeypatch.setenv("LEGAL_RAG_API_URL", "http://127.0.0.1:8012/api/v1/ask")
+    monkeypatch.delenv("LEGAL_RAG_CLOUD_API_URL", raising=False)
+    api_ask = Mock()
+    monkeypatch.setattr(api_client, "ask", api_ask)
+    app = AppTest.from_file(str(APP_PATH)).run()
+    app.radio[0].set_value("API").run()
+    app.radio[1].set_value("Cloud").run()
+
+    assert app.chat_input[0].proto.disabled
+    assert [warning.value for warning in app.warning] == [
+        "Chưa cấu hình LEGAL_RAG_CLOUD_API_URL cho API Cloud."
+    ]
+    assert not app.exception
+    assert not app.error
+    assert app.session_state["messages"] == []
+    api_ask.assert_not_called()
+
+    app.radio[1].set_value("Local").run()
+    assert not app.chat_input[0].proto.disabled
+
+
+@pytest.mark.parametrize(
+    ("source", "failure"),
+    [
+        ("Local", _request_error("AUTH_REQUIRED", 401)),
+        ("Local", _request_error("INVALID_REQUEST", 422)),
+        ("Cloud", requests.ConnectionError("unreachable")),
+        ("Cloud", ValueError("invalid JSON")),
+        ("Mock URL", requests.Timeout()),
+    ],
+)
+def test_client_error_shows_disclaimer_on_submission(monkeypatch, source, failure):
+    urls = {
+        "Local": "http://localhost:8012/api/v1/ask",
+        "Cloud": "https://cloud.example/api/v1/ask",
+        "Mock URL": "http://localhost:8001/api/v1/ask",
+    }
+    monkeypatch.setenv("LEGAL_RAG_API_URL", urls["Local"])
+    monkeypatch.setenv("LEGAL_RAG_CLOUD_API_URL", urls["Cloud"])
+    monkeypatch.setenv("LEGAL_RAG_MOCK_URL", urls["Mock URL"])
+    monkeypatch.setenv("LEGAL_RAG_REQUEST_TIMEOUT_SECONDS", "7")
+    api_ask = Mock(side_effect=failure)
+    monkeypatch.setattr(api_client, "ask", api_ask)
+    app = AppTest.from_file(str(APP_PATH)).run()
+    question = "[mock:network_timeout]" if source == "Mock URL" else "Xin chào"
+    if source != "Mock URL":
+        app.radio[0].set_value("API").run()
+        app.radio[1].set_value(source).run()
+    app.chat_input[0].set_value(question).run()
+
+    api_ask.assert_called_once()
+    assert api_ask.call_args.kwargs["api_url"] == urls[source]
+    assert api_ask.call_args.kwargs["timeout_seconds"] == 7
+    assert len(app.error) == 1
+    if isinstance(failure, api_client.APIRequestError):
+        expected = "API key" if failure.error_code == "AUTH_REQUIRED" else "2.000 ký tự"
+        assert expected in app.error[0].value
+        assert expected in app.session_state["messages"][-1]["content"]
+    assert [caption.value for caption in app.caption].count(f"⚖️ {FALLBACK_DISCLAIMER}") == 1
+    assert app.session_state["messages"][-1]["disclaimer"] == FALLBACK_DISCLAIMER
+    app.run()
+    assert [caption.value for caption in app.caption].count(f"⚖️ {FALLBACK_DISCLAIMER}") == 1
+
+
+@pytest.mark.parametrize(
+    ("query", "status", "element", "field"),
+    [
+        ("[mock:error]", "ERROR", "error", "error"),
+        ("[mock:clarify]", "NEEDS_CLARIFICATION", "info", "clarification"),
+    ],
+)
+def test_internal_mock_renders_response_without_evidence_panel(monkeypatch, query, status, element, field):
+    monkeypatch.delenv("LEGAL_RAG_MOCK_URL", raising=False)
+    app = AppTest.from_file(str(APP_PATH)).run()
+    app.chat_input[0].set_value(query).run()
+
+    payload = app.session_state["messages"][-1]["payload"]
+    assert payload["status"] == status
+    message = payload[field] if field == "clarification" else payload[field]["message"]
+    assert message in [item.value for item in getattr(app, element)]
+    assert not app.expander
+    assert f"⚖️ {payload['disclaimer']}" in [caption.value for caption in app.caption]
+
+
+def test_clicking_second_citation_opens_only_its_evidence(monkeypatch):
+    monkeypatch.delenv("LEGAL_RAG_MOCK_URL", raising=False)
+    app = AppTest.from_file(str(APP_PATH)).run()
+    app.chat_input[0].set_value("[mock:many_evidence]").run()
+    def headings():
+        return [item.value for item in app.expander[0].markdown if item.value.startswith("**[")]
+
+    assert len(headings()) == 3
+
+    next(button for button in app.button if button.label.startswith("[2]")).click().run()
+    panel = app.expander[0]
+    assert len(headings()) == 1
+    assert headings()[0].startswith("**[2]")
+
+    panel.button[0].click().run()
+    assert len(headings()) == 3
