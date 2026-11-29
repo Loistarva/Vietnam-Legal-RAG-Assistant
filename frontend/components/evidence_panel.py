@@ -59,7 +59,7 @@ def render_answer_with_citations(answer: str, payload: dict[str, Any]) -> None:
             st.markdown(f"[{evidence_index}]")
 
 
-def _select_evidence(query_id: str, evidence_index: int) -> None:
+def _select_evidence(query_id: str, evidence_index: int | None) -> None:
     st.session_state[f"selected_evidence_{query_id}"] = evidence_index
 
 
@@ -76,10 +76,24 @@ def render_evidence_panel(payload: dict[str, Any]) -> None:
     query_id = str(payload.get("query_id") or "response")
     selected_index = st.session_state.get(f"selected_evidence_{query_id}")
 
-    with st.expander("Căn cứ pháp lý (Evidence Panel)", expanded=True):
+    selected = selected_index in cited_indices and selected_index in evidence_by_index
+    panel_label = "Căn cứ pháp lý (Evidence Panel)"
+    if selected:
+        panel_label += f" · [{selected_index}]"
+
+    with st.expander(panel_label, expanded=True):
         if not cited_indices:
             st.write("Không có căn cứ trích dẫn.")
             return
+
+        if selected:
+            st.button(
+                "Hiện tất cả căn cứ",
+                key=f"all_evidence_{query_id}",
+                on_click=_select_evidence,
+                args=(query_id, None),
+            )
+            cited_indices = [selected_index]
 
         for evidence_index in cited_indices:
             item = evidence_by_index.get(evidence_index)
