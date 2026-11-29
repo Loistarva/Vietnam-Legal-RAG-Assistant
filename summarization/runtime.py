@@ -94,7 +94,22 @@ class ModelCaller:
             raise SummaryError("SUMMARY_GENERATION_FAILED")
         if raw.get("output_tokens") is not None and raw["output_tokens"] > self.cfg.output_tokens:
             raise SummaryError("SUMMARY_GENERATION_FAILED")
-        self.budget.calls.append({"task": task, "duration_ms": round((time.monotonic() - started) * 1000, 2),
-                                  "prompt_sha256": sha256(prompt.encode()), "input_token_upper_bound": cost,
-                                  "input_tokens": raw.get("input_tokens"), "output_tokens": raw.get("output_tokens")})
+        self.budget.calls.append({
+            "logical_call_id": f"call_{self.budget.logical_calls:03d}",
+            "task": task,
+            "duration_ms": round((time.monotonic() - started) * 1000, 2),
+            "gateway_duration_ms": raw.get("duration_ms"),
+            "prompt_sha256": sha256(prompt.encode()),
+            "schema_sha256": sha256(json.dumps(schema, sort_keys=True, ensure_ascii=False).encode()),
+            "input_token_upper_bound": cost,
+            "input_tokens": raw.get("input_tokens"),
+            "output_tokens": raw.get("output_tokens"),
+            "model": raw.get("model") or getattr(self.gateway.config, "model", None),
+            "model_digest": raw.get("model_digest") or getattr(self.gateway, "model_digest", None),
+            "done_reason": raw.get("done_reason"),
+            "truncated": bool(raw.get("truncated", False)),
+            "retry_attempts": raw.get("retry_attempts", 0),
+            "num_ctx": raw.get("num_ctx") or getattr(self.gateway.config, "num_ctx", None),
+            "num_predict": raw.get("num_predict") or getattr(self.gateway.config, "num_predict", None),
+        })
         return result

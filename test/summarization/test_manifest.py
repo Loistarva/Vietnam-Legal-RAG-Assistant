@@ -34,12 +34,45 @@ def test_task_dispatch_does_not_require_fake_retrieval_fields():
     assert validate_run_manifest(value, official=True) == []
 
 
-@pytest.mark.parametrize("field,value", [("temperature", .1), ("max_retries", 2), ("max_repair_attempts", 2),
+@pytest.mark.parametrize("field,value", [("temperature", .1), ("temperature", False), ("temperature", float("nan")),
+    ("max_retries", 2), ("max_retries", True), ("max_repair_attempts", 2), ("max_repair_attempts", True),
     ("allow_model_fallback", True), ("cache_enabled", True), ("fallback_locked", False), ("num_ctx", 1234)])
 def test_official_policy_rejects_runtime_drift(field, value):
     data = manifest()
     data["runtime"][field] = value
     assert validate_run_manifest(data, official=True)
+
+
+@pytest.mark.parametrize("bad_base_overrides", [
+    {"max_retries": 2},
+    {"temperature": 0.3},
+    {"cache_enabled": True},
+    {"fallback_locked": False},
+])
+def test_official_policy_rejects_unapproved_base_model_config_even_with_overrides(bad_base_overrides):
+    data = manifest()
+    base_cfg = copy.deepcopy(data["base_model_config"])
+    for key, bad_val in bad_base_overrides.items():
+        base_cfg[key] = bad_val
+        rt_key = CONFIG_TO_RUNTIME_FIELD_MAP[key]
+        orig_rt_val = data["runtime"][rt_key]
+        cfg_val = bool(bad_val) if key in ("cache_enabled", "fallback_locked") else bad_val
+        rt_val = bool(orig_rt_val) if key in ("cache_enabled", "fallback_locked") else orig_rt_val
+        data["runtime_overrides"] = {rt_key: {"config": cfg_val, "runtime": rt_val}}
+    data["base_model_config"] = base_cfg
+    data["base_model_config_hash"] = _canonical_json_sha256(base_cfg)
+    assert validate_run_manifest(data, official=True)
+
+
+def test_official_manifest_validates_optional_output_checksums():
+    data = manifest()
+    data["output_checksums"] = {"results.jsonl": "a" * 64}
+    assert validate_run_manifest(data, official=True) == []
+
+    for bad_checksums in ({}, {"results.jsonl": "not-sha256"}, {"": "a" * 64}):
+        invalid = copy.deepcopy(data)
+        invalid["output_checksums"] = bad_checksums
+        assert validate_run_manifest(invalid, official=True)
 
 
 @pytest.mark.parametrize("field,value", [("mock", True), ("dataset_sha256", "wrong"),

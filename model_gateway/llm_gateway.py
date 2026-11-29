@@ -375,8 +375,17 @@ class QwenGateway:
                    "format": schema, "options": {"temperature": self.config.temperature,
                    "repeat_penalty": self.config.repeat_penalty, "num_ctx": self.config.num_ctx,
                    "num_predict": self.config.num_predict}}
+        physical_attempts = 0
+
+        def _tracked_before_attempt() -> float:
+            nonlocal physical_attempts
+            physical_attempts += 1
+            return before_attempt()
+
+        t0 = time.perf_counter()
         result = self._execute_http_post(self.config.base_url.rstrip("/") + "/api/generate", payload,
-                                         self.config.timeout_seconds, before_attempt=before_attempt)
+                                         self.config.timeout_seconds, before_attempt=_tracked_before_attempt)
+        duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         if result.get("done") is not True or result.get("done_reason") != "stop":
             raise GatewayExecutionError("Structured generation incomplete", error_code="SUMMARY_GENERATION_FAILED")
         if result.get("context_truncated") or result.get("truncated"):
@@ -390,8 +399,23 @@ class QwenGateway:
             raise GatewayExecutionError("Invalid structured result", error_code="SUMMARY_GENERATION_FAILED") from None
         if not isinstance(parsed, dict):
             raise GatewayExecutionError("Invalid structured result", error_code="SUMMARY_GENERATION_FAILED")
-        return {"data": parsed, "input_tokens": _optional_non_negative_int(result.get("prompt_eval_count")),
-                "output_tokens": _optional_non_negative_int(result.get("eval_count"))}
+        durations = ollama_durations_ms(result)
+        return {
+            "data": parsed,
+            "input_tokens": _optional_non_negative_int(result.get("prompt_eval_count")),
+            "output_tokens": _optional_non_negative_int(result.get("eval_count")),
+            "model": self.config.model,
+            "model_digest": self.model_digest,
+            "ollama_version": self.ollama_version,
+            "num_ctx": self.config.num_ctx,
+            "num_predict": self.config.num_predict,
+            "done_reason": result.get("done_reason"),
+            "truncated": False,
+            "attempts": physical_attempts,
+            "retry_attempts": max(0, physical_attempts - 1),
+            "duration_ms": duration_ms,
+            **durations,
+        }
 
     def generate(
         self,

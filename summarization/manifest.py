@@ -1,5 +1,6 @@
 """Task-aware provenance validation using shared model-config hash conventions."""
 import json
+import math
 import re
 from collections.abc import Mapping
 from datetime import datetime
@@ -17,6 +18,7 @@ def validate_summary_manifest(data, *, official=False, model_config_path=None):
     from model_gateway.run_metadata import (
         CONFIG_TO_RUNTIME_FIELD_MAP, _build_effective_model_config, _canonical_json_sha256,
         _compare_runtime_with_model_config, _validate_runtime_overrides_entries, sha256_file,
+        validate_runtime_config,
     )
     errors = []
     for name in ("manifest_version", "git_branch", "dataset_version", "profile_version"):
@@ -66,10 +68,15 @@ def validate_summary_manifest(data, *, official=False, model_config_path=None):
             if key not in runtime:
                 errors.append("runtime." + key + " required")
         effective, err = _build_effective_model_config(parsed, runtime)
-        if err:
+        if err or effective is None:
             errors.append("effective model config invalid")
-        elif _canonical_json_sha256(effective) != data.get("effective_model_config_hash"):
-            errors.append("effective_model_config_hash mismatch")
+        else:
+            if _canonical_json_sha256(effective) != data.get("effective_model_config_hash"):
+                errors.append("effective_model_config_hash mismatch")
+            for rt_err in validate_runtime_config(effective, official=official):
+                errors.append(f"effective_model_config: {rt_err}")
+        for base_err in validate_runtime_config(parsed, official=official):
+            errors.append(f"base_model_config: {base_err}")
         mismatches = _compare_runtime_with_model_config(runtime, parsed)
         overrides = data.get("runtime_overrides")
         if not isinstance(overrides, Mapping):
@@ -86,9 +93,30 @@ def validate_summary_manifest(data, *, official=False, model_config_path=None):
         errors.append("runtime.max_repair_attempts invalid")
     if runtime.get("allow_model_fallback") is not False:
         errors.append("runtime.allow_model_fallback must be false")
+    if "output_checksums" in data:
+        checksums = data["output_checksums"]
+        if not isinstance(checksums, Mapping) or not checksums:
+            errors.append("output_checksums invalid")
+        else:
+            for file_name, digest in checksums.items():
+                if (
+                    not isinstance(file_name, str)
+                    or not file_name.strip()
+                    or not isinstance(digest, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", digest)
+                ):
+                    errors.append(f"output_checksums.{file_name} invalid hash")
     if official:
-        for key, expected in (("temperature", 0.0), ("cache_enabled", False), ("fallback_locked", True)):
-            if runtime.get(key) != expected or (isinstance(expected, bool) and type(runtime.get(key)) is not bool):
+        temp = runtime.get("temperature")
+        if (
+            isinstance(temp, bool)
+            or not isinstance(temp, (int, float))
+            or not math.isfinite(temp)
+            or float(temp) != 0.0
+        ):
+            errors.append("runtime.temperature violates official policy")
+        for key, expected in (("cache_enabled", False), ("fallback_locked", True)):
+            if type(runtime.get(key)) is not bool or runtime.get(key) is not expected:
                 errors.append("runtime." + key + " violates official policy")
         retry = runtime.get("max_retries")
         if type(retry) is not int or retry not in (0, 1):
