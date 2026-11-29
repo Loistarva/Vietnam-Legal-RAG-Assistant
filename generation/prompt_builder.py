@@ -11,6 +11,7 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
+from retrieval.temporal import classify_effectivity_at
 from schemas.models import ContextPayload, EvidenceItem, MappedCitation
 
 # 1. Phiên bản prompt. Khóa tại M1 (v1.0_*_m1); v1.1 thêm quy tắc ngôn ngữ/nguồn luật; v1.2 tăng cường khóa ngôn ngữ/nguồn luật cho A
@@ -89,12 +90,13 @@ def format_effectivity_at_as_of_date(item: EvidenceItem, as_of_date: str) -> str
     target = date.fromisoformat(as_of_date.strip())
     eff_from = date.fromisoformat(item.effective_from) if item.effective_from else None
     eff_to = date.fromisoformat(item.effective_to) if item.effective_to else None
+    status = classify_effectivity_at(item.effective_from, item.effective_to, as_of_date)
 
-    if eff_from is not None and target < eff_from:
+    if status == "Chưa có hiệu lực" and eff_from is not None:
         return f"Chưa có hiệu lực tại {target.isoformat()} (hiệu lực từ {eff_from.isoformat()})"
-    if eff_to is not None and target >= eff_to:
+    if status == "Hết hiệu lực" and eff_to is not None:
         return f"Hết hiệu lực tại {target.isoformat()} (hết hiệu lực từ {eff_to.isoformat()})"
-    if eff_from is not None or eff_to is not None:
+    if status == "Còn hiệu lực":
         return (
             f"Còn hiệu lực tại {target.isoformat()} "
             f"([{item.effective_from or '...'}, {item.effective_to or 'chưa hết hiệu lực'}))"

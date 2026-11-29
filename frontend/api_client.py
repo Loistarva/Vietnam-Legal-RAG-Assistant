@@ -13,6 +13,14 @@ class APIResponseError(ValueError):
     """The server returned a response that the UI cannot interpret."""
 
 
+class APIRequestError(requests.HTTPError):
+    """The API rejected the request before running the pipeline."""
+
+    def __init__(self, error_code: str, response: requests.Response) -> None:
+        super().__init__(f"HTTP {response.status_code}: {error_code}", response=response)
+        self.error_code = error_code
+
+
 def _read_sse_response(
     response: requests.Response,
     on_status: Callable[[dict[str, Any]], None] | None,
@@ -112,5 +120,8 @@ def ask(
     # Pipeline errors use AskResponse and must remain visible to the UI even
     # when FastAPI maps them to HTTP 5xx. Auth/validation errors use ApiError.
     if not response.ok and payload.get("status") != "ERROR":
+        error_code = payload.get("error_code")
+        if isinstance(error_code, str):
+            raise APIRequestError(error_code, response)
         response.raise_for_status()
     return payload

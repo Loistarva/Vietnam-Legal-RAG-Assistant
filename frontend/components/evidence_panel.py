@@ -7,6 +7,8 @@ from typing import Any
 
 import streamlit as st
 
+from retrieval.temporal import classify_effectivity_at
+
 
 _CITATION_MARKER = re.compile(r"\[(\d+)\]")
 _EVIDENCE_SCROLL_THRESHOLD_CHARS = 900
@@ -57,7 +59,7 @@ def render_answer_with_citations(answer: str, payload: dict[str, Any]) -> None:
             st.markdown(f"[{evidence_index}]")
 
 
-def _select_evidence(query_id: str, evidence_index: int) -> None:
+def _select_evidence(query_id: str, evidence_index: int | None) -> None:
     st.session_state[f"selected_evidence_{query_id}"] = evidence_index
 
 
@@ -74,10 +76,24 @@ def render_evidence_panel(payload: dict[str, Any]) -> None:
     query_id = str(payload.get("query_id") or "response")
     selected_index = st.session_state.get(f"selected_evidence_{query_id}")
 
-    with st.expander("Căn cứ pháp lý (Evidence Panel)", expanded=True):
+    selected = selected_index in cited_indices and selected_index in evidence_by_index
+    panel_label = "Căn cứ pháp lý (Evidence Panel)"
+    if selected:
+        panel_label += f" · [{selected_index}]"
+
+    with st.expander(panel_label, expanded=True):
         if not cited_indices:
             st.write("Không có căn cứ trích dẫn.")
             return
+
+        if selected:
+            st.button(
+                "Hiện tất cả căn cứ",
+                key=f"all_evidence_{query_id}",
+                on_click=_select_evidence,
+                args=(query_id, None),
+            )
+            cited_indices = [selected_index]
 
         for evidence_index in cited_indices:
             item = evidence_by_index.get(evidence_index)
@@ -110,19 +126,23 @@ def render_evidence_panel(payload: dict[str, Any]) -> None:
                             st.write(content)
                     else:
                         st.write(content)
-                validity = item.get("validity_status") or item.get("provision_status")
+                as_of_date = payload.get("as_of_date")
+                if as_of_date:
+                    st.caption(f"Hiệu lực tại {as_of_date}: {_effectivity_at(item, as_of_date)}")
                 effective_from = item.get("effective_from")
                 effective_to = item.get("effective_to")
-                effective_range = " – ".join(
-                    str(value) for value in (effective_from, effective_to) if value
-                )
-                if validity or effective_range:
-                    details = " · ".join(
-                        str(value) for value in (validity, effective_range) if value
-                    )
-                    st.caption(f"Hiệu lực tại {payload.get('as_of_date', 'ngày tra cứu')}: {details}")
+                if effective_from or effective_to:
+                    effective_range = f"{effective_from or '...'} → {effective_to or 'chưa hết hiệu lực'}"
+                    st.caption(f"Hiệu lực: {effective_range}")
+                validity = item.get("validity_status") or item.get("provision_status")
+                if validity:
+                    st.caption(f"Tình trạng hiện nay: {validity}")
                 source_url = item.get("source_url")
                 if source_url:
                     st.link_button("Mở nguồn văn bản", source_url)
                 if selected_index == evidence_index:
                     st.success("Căn cứ được chọn từ ký hiệu citation trong câu trả lời.")
+
+
+def _effectivity_at(item: dict[str, Any], as_of_date: str) -> str:
+    return classify_effectivity_at(item.get("effective_from"), item.get("effective_to"), as_of_date)

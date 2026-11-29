@@ -8,7 +8,7 @@ from unittest.mock import Mock
 import pytest
 import requests
 
-from frontend.api_client import APIResponseError, ask
+from frontend.api_client import APIRequestError, APIResponseError, ask
 
 
 class FakeResponse:
@@ -97,14 +97,16 @@ def test_ask_preserves_contract_error_response_from_server(monkeypatch):
 
 
 @pytest.mark.req("IR2.2-AC1")
-def test_ask_raises_for_auth_or_validation_error(monkeypatch):
+@pytest.mark.parametrize(("code", "status"), [("AUTH_REQUIRED", 401), ("INVALID_REQUEST", 422)])
+def test_ask_raises_for_auth_or_validation_error(monkeypatch, code, status):
     monkeypatch.setattr(
         "frontend.api_client.requests.post",
-        Mock(return_value=FakeResponse({"error_code": "AUTH_REQUIRED"}, status_code=401)),
+        Mock(return_value=FakeResponse({"error_code": code}, status_code=status)),
     )
 
-    with pytest.raises(requests.HTTPError):
+    with pytest.raises(APIRequestError) as exc:
         ask("Question", api_url="http://localhost/api/v1/ask")
+    assert exc.value.error_code == code
 
 
 @pytest.mark.req("IR2.1-AC1")

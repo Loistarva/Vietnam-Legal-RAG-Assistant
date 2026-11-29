@@ -495,11 +495,24 @@ class RAGPipeline:
         trace: dict[str, Any] = {
             "candidate_source": self.source.name,
             "retriever": envelope.get("retriever"),
+            "corpus_version": self.versions.corpus_version,
+            "retrieval_config_version": self.versions.retrieval_config_version,
             "as_of_date_source": as_of_date_source,
             "rerank_top_k": self.rerank_top_k,
-            "candidates": [{"rank": r.get("rank"), "chunk_id": r.get("chunk_id"),
-                            "reranker_score": r.get("reranker_score")} for r in rows],
+            "candidates": [
+                {field: row.get(field) for field in (
+                    "chunk_id", "document_id", "article_id", "clause_id", "rank", "score", "reranker_score",
+                )}
+                for row in rows
+            ],
             "confidence": {**described, **self.confidence.describe()},
+        }
+        retrieval_config = envelope.get("config")
+        cfg = retrieval_config if isinstance(retrieval_config, Mapping) else {}
+        trace["filters"] = {
+            "as_of_date": as_of_date,
+            "temporal_filter": cfg.get("temporal_filter"),
+            "metadata_filters": cfg.get("metadata_filters"),
         }
         parent_summary = (envelope.get("stats") or {}).get("parent_context")
         if isinstance(parent_summary, Mapping):
