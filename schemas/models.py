@@ -604,6 +604,7 @@ class LLMResponse(StrictBaseModel):
     abstention_reason: str | None = None
     needs_clarification: bool = False
     missing_facts: list[str] = Field(default_factory=list)
+    dropped_missing_facts_count: int = Field(default=0, ge=0)
 
     # Runtime metadata bắt buộc
     model: str = "qwen2.5:7b"

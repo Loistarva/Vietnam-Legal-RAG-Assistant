@@ -9,7 +9,9 @@ import pytest
 
 from api.errors import ApiError
 from generation.prompt_builder import build_clarification_message
-from schemas.models import SCHEMA_VERSION, AskResponse
+from model_gateway.llm_gateway import QwenGateway
+from orchestration.wiring import ServiceSettings, build_ask_service
+from schemas.models import SCHEMA_VERSION, AskRequest, AskResponse
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES_DIR = ROOT / "test" / "fixtures" / "sprint12"
@@ -63,6 +65,40 @@ def test_sprint12_needs_clarification_fixture_matches_srs_4_2_and_config_templat
     assert parsed.clarification == build_clarification_message(
         ["ngay_su_kien", "tinh_trang_dang_ky_ket_hon"]
     )
+
+
+@pytest.mark.req("FR3.4")
+@pytest.mark.req("FR3.6")
+@pytest.mark.req("IR1.3")
+def test_sprint12_needs_clarification_fixture_matches_ask_service_runtime():
+    fixture = _load_fixture("ask_response_needs_clarification_v1.1.json")
+    settings = ServiceSettings.from_env(
+        {
+            "LEGAL_RAG_PIPELINE_MODE": "mock",
+            "LEGAL_RAG_CLARIFICATION_CATALOG": "configs/missing_facts_taxonomy.yaml",
+        }
+    )
+    service = build_ask_service(settings)
+    raw_llm_json = json.dumps(
+        {
+            "answer": "",
+            "evidence_indices": [],
+            "abstained": False,
+            "needs_clarification": True,
+            "missing_facts": ["ngay_su_kien", "tinh_trang_dang_ky_ket_hon"],
+        },
+        ensure_ascii=False,
+    )
+    service.pipeline.generator = QwenGateway(
+        {"max_retries": 0},
+        transport=lambda _url, _body, _timeout: {"response": raw_llm_json, "done": True, "done_reason": "stop"},
+    )
+    runtime_response = service.run(AskRequest(query="Nam phải đủ bao nhiêu tuổi để kết hôn?")).response
+    assert runtime_response.clarification == fixture["clarification"]
+    assert runtime_response.status == fixture["status"]
+    assert runtime_response.grounding_status == fixture["grounding_status"]
+    assert runtime_response.citations == fixture["citations"]
+    assert runtime_response.disclaimer == fixture["disclaimer"]
 
 
 @pytest.mark.req("FR6.4")

@@ -392,6 +392,7 @@ def test_gateway_enforces_missing_facts_closed_taxonomy_for_v1_3_only():
     assert resp_ok.parse_status == "ok"
     assert resp_ok.error_code is None
     assert resp_ok.missing_facts == [valid_code]
+    assert resp_ok.dropped_missing_facts_count == 0
 
     bad_payload = json.dumps(
         {
@@ -414,6 +415,29 @@ def test_gateway_enforces_missing_facts_closed_taxonomy_for_v1_3_only():
     assert resp_bad.error_code is None
     assert resp_bad.needs_clarification is True
     assert resp_bad.missing_facts == []
+    assert resp_bad.dropped_missing_facts_count == 1
+
+    mixed_payload = json.dumps(
+        {
+            "answer": "Cần thêm thông tin.",
+            "evidence_indices": [1],
+            "abstained": False,
+            "needs_clarification": True,
+            "missing_facts": [valid_code, valid_code, "MA_LA_1", "MA_LA_1"],
+        }
+    )
+    resp_mixed = _make_gateway(mixed_payload).generate(
+        prompt="Prompt v1.3",
+        query_id="q_v13_mixed",
+        run_mode="C_production_rag",
+        prompt_version=PROMPT_B_V1_3_VERSION,
+        structured_output=True,
+        max_evidence_index=1,
+    )
+    assert resp_mixed.parse_status == "ok"
+    assert resp_mixed.missing_facts == [valid_code]
+    assert resp_mixed.dropped_missing_facts_count == 1
+    assert "MA_LA_1" not in json.dumps(resp_mixed.model_dump(exclude={"raw_response"}), ensure_ascii=False)
 
     # Tương thích ngược với v1.2 (v1.2_controlled_rag & v1.2_zero_shot)
     resp_v12_rag = _make_gateway(bad_payload).generate(

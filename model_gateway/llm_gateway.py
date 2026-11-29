@@ -480,6 +480,7 @@ class QwenGateway:
         abstention_reason: str | None = None
         needs_clarification = False
         missing_facts: list[str] = []
+        dropped_missing_facts_count = 0
 
         try:
             candidate_json_text = _strip_markdown_fences(raw_text)
@@ -494,10 +495,11 @@ class QwenGateway:
             # Lọc mềm missing_facts theo danh mục đóng (FR3.4-AC4): giữ mã hợp lệ,
             # loại mã lạ mà không đánh lỗi JSON_INVALID để AskService fallback về thông báo chung.
             allowed_taxonomy = allowed_missing_facts if allowed_missing_facts is not None else MISSING_FACTS_TAXONOMY
-            filtered_missing_facts, _ = filter_missing_facts(
+            filtered_missing_facts, dropped_missing_facts = filter_missing_facts(
                 validated_struct.missing_facts,
                 allowed=allowed_taxonomy,
             )
+            dropped_missing_facts_count = len(dict.fromkeys(dropped_missing_facts))
 
             # Khi không truyền max_evidence_index (legacy callers), số nguyên ngoài [1, 5] vẫn giữ ở
             # evidence_indices để Grounding Gate xử lý. Khi truyền max_evidence_index, chỉ số ngoài
@@ -540,6 +542,7 @@ class QwenGateway:
             abstention_reason = None
             needs_clarification = False
             missing_facts = []
+            dropped_missing_facts_count = 0
 
         truncated = (done_reason == "length") or (parse_status == "truncated_json")
 
@@ -553,6 +556,7 @@ class QwenGateway:
             abstention_reason=abstention_reason,
             needs_clarification=needs_clarification,
             missing_facts=missing_facts,
+            dropped_missing_facts_count=dropped_missing_facts_count,
             model=self.config.model,
             prompt_version=prompt_version,
             num_ctx=self.config.num_ctx,

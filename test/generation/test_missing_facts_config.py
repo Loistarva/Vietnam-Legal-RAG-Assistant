@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from generation.prompt_builder import (
+    CLARIFICATION_HEADER,
     DEFAULT_MISSING_FACTS_CONFIG_PATH,
     EXPECTED_TEMPLATE_SHA256,
     EXPECTED_V1_2_PROMPTS_SHA256,
@@ -158,11 +159,16 @@ def test_active_clarification_filters_unknown_codes_and_falls_back_to_generic():
     assert dropped == ["nhan_la_ngoai_danh_muc"]
 
     single_msg = build_clarification_message(["ngay_su_kien"])
-    assert MISSING_FACTS_CLARIFICATION_TEMPLATES["ngay_su_kien"] in single_msg
+    assert single_msg == f"{CLARIFICATION_HEADER}\n- {MISSING_FACTS_CLARIFICATION_TEMPLATES['ngay_su_kien']}"
 
     multi_msg = build_clarification_message(["ngay_su_kien", "nhan_la", "tinh_trang_dang_ky_ket_hon"])
-    assert MISSING_FACTS_CLARIFICATION_TEMPLATES["ngay_su_kien"] in multi_msg
-    assert MISSING_FACTS_CLARIFICATION_TEMPLATES["tinh_trang_dang_ky_ket_hon"] in multi_msg
+    assert multi_msg == "\n".join(
+        [
+            CLARIFICATION_HEADER,
+            f"- {MISSING_FACTS_CLARIFICATION_TEMPLATES['ngay_su_kien']}",
+            f"- {MISSING_FACTS_CLARIFICATION_TEMPLATES['tinh_trang_dang_ky_ket_hon']}",
+        ]
+    )
     assert "nhan_la" not in multi_msg
 
     # Rơi về thông báo chung FR3.6 khi đầu vào rỗng hoặc toàn giá trị ngoài danh mục (FR3.4-AC4)

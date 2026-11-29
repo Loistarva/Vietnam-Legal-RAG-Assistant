@@ -6,6 +6,7 @@ from types import MappingProxyType
 
 import yaml
 
+from generation.prompt_builder import CLARIFICATION_HEADER
 from orchestration.rag_pipeline import CLARIFY_MESSAGE
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -112,6 +113,5 @@ def build_clarification(missing_facts: Sequence[str], catalog: ClarificationCata
     kept = tuple(code for code in codes if code in catalog.questions)
     message = catalog.generic_message
     if kept:
-        header = "Để xác định quy định áp dụng, vui lòng cho biết thêm:"
-        message = "\n".join([header, *(f"- {catalog.questions[code]}" for code in kept)])
+        message = "\n".join([CLARIFICATION_HEADER, *(f"- {catalog.questions[code]}" for code in kept)])
     return Clarification(message, kept, len(codes) - len(kept), catalog.version, generic=not kept)

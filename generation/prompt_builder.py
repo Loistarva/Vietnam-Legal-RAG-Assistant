@@ -328,6 +328,9 @@ def filter_missing_facts(
     return accepted, dropped
 
 
+CLARIFICATION_HEADER: str = "Để xác định quy định áp dụng, vui lòng cho biết thêm:"
+
+
 def build_clarification_message(
     missing_facts: Sequence[str] | None,
     *,
@@ -338,16 +341,8 @@ def build_clarification_message(
     valid_codes, _ = filter_missing_facts(missing_facts, config=cfg)
     if not valid_codes:
         return cfg.generic_clarification_message
-    if len(valid_codes) == 1:
-        return (
-            "Để tra cứu chính xác quy định pháp luật Hôn nhân và gia đình Việt Nam, "
-            f"vui lòng làm rõ thêm: {cfg.clarification_templates[valid_codes[0]]}"
-        )
     lines = "\n".join(f"- {cfg.clarification_templates[code]}" for code in valid_codes)
-    return (
-        "Để tra cứu chính xác quy định pháp luật Hôn nhân và gia đình Việt Nam, "
-        f"vui lòng cung cấp thêm các dữ kiện sau:\n{lines}"
-    )
+    return f"{CLARIFICATION_HEADER}\n{lines}"
 
 
 def verify_prompt_template_integrity(

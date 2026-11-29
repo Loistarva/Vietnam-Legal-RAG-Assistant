@@ -119,6 +119,15 @@ def test_gateway_to_ask_service_clarification_with_taxonomy_yaml():
     assert partial_outcome.response.citations == []
     assert MISSING_FACTS_CONFIG.clarification_templates["ngay_su_kien"] in partial_outcome.response.clarification
     assert "UNKNOWN_CODE" not in partial_outcome.response.clarification
+    partial_clarify_event, = (e for e in partial_outcome.events if e.event_type == "clarification_built")
+    assert partial_clarify_event.masked_metadata == {
+        "missing_facts": ["ngay_su_kien"],
+        "kept_count": 1,
+        "dropped_count": 1,
+        "catalog_version": "missing_facts_v1.0",
+        "generic_clarification": False,
+    }
+    assert all("UNKNOWN_CODE" not in e.model_dump_json() for e in partial_outcome.events)
 
     service.pipeline.generator = make_gateway(["UNKNOWN_CODE"])
     unknown_outcome = service.run(AskRequest(query=legal_query))
@@ -127,3 +136,12 @@ def test_gateway_to_ask_service_clarification_with_taxonomy_yaml():
     assert unknown_outcome.response.answer is None
     assert unknown_outcome.response.citations == []
     assert unknown_outcome.response.clarification == MISSING_FACTS_CONFIG.generic_clarification_message
+    unknown_clarify_event, = (e for e in unknown_outcome.events if e.event_type == "clarification_built")
+    assert unknown_clarify_event.masked_metadata == {
+        "missing_facts": [],
+        "kept_count": 0,
+        "dropped_count": 1,
+        "catalog_version": "missing_facts_v1.0",
+        "generic_clarification": True,
+    }
+    assert all("UNKNOWN_CODE" not in e.model_dump_json() for e in unknown_outcome.events)
