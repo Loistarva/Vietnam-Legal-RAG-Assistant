@@ -12,7 +12,7 @@ Nhánh Dev 4 đã nhận PR #73 tại `e7c4ac79`, gồm kết quả Dev 5 từ `
 | --- | --- | --- |
 | S12-D4.1: Top-50 + rerank + bàn giao | Xong producer và Dev 5 đã kiểm nhận/sử dụng | Dev 3 kiểm nhận contract, không tự ký thay |
 | S12-D4.1: gần trùng Router | Đã kiểm tự động; **BLOCKED_EXTERNAL_REVIEW** đối với kết luận độc lập | Reviewer khác owner điền phiếu `W16RH_011`; Tech Lead quyết định giới hạn/hash Router dùng cho nghiệm thu. Giữ hash lịch sử và hash source hiện tại riêng |
-| S12-D4.1: người chấm thứ hai Test 30 | **BLOCKED_BLINDED_PACKET** | Người chuẩn bị độc lập bàn giao bộ ẩn nhãn và rubric Test 30 được thống nhất; Dev 2 và Dev 4 chấm riêng, khóa điểm trước mở mapping |
+| S12-D4.1: người chấm thứ hai Test 30 | Có phiếu ẩn nhãn và 60 điểm AI sơ bộ; **CHƯA CÓ HAI REVIEWER ĐỘC LẬP** | [Phiếu và giới hạn](test30_blind_scoring.md): cùng agent tạo mapping/chấm nên không đủ chấm mù; Dev2/Dev4 người thật vẫn cần kiểm nhận rubric, chấm riêng và khóa điểm |
 | S12-D4.1: PR #53 | Đã merge, hồ sơ đối chiếu có sẵn | Không nhập điểm Dev30 thành Test30; không tự revert lịch sử |
 | S12-D4.2: adapter/temporal/parent thiếu | Có code, fixture và regression; có dữ liệu B xác nhận 29 context/1 dừng trước context | Trace historical còn thiếu trường FR2.11; review/contract và nghiệm thu phạm vi thực tế. ES DSL giả lập không phải ES live |
 
@@ -24,7 +24,7 @@ Nhánh Dev 4 đã nhận PR #73 tại `e7c4ac79`, gồm kết quả Dev 5 từ `
 4. Context Faithfulness B-only thực hiện sau khi khóa phần chấm mù chung, dùng ContextPayload thật; không thay bằng Top-50/Top-5. Trường hợp dừng trước LLM không có context thì ghi N/A kèm lý do theo rubric thống nhất, không tạo context giả hoặc chấm 0 thay N/A.
 5. Người tổng hợp tính Weighted Cohen's Kappa, paired B−A kèm CI95 hoặc Wilcoxon, Hallucination Rate A/B và mẫu số. Chưa có điểm thì ghi chưa đo, không kết luận BO-02/BO-03 đạt.
 
-Dev 4 không tự chuẩn bị mapping rồi ký mình là người chấm mù, không tự điền tên/điểm/chữ ký reviewer độc lập. Chưa có phiếu Test 30 được bàn giao trong repo ở mốc này.
+Dev 4 không tự chuẩn bị mapping rồi ký mình là người chấm mù, không tự điền tên/điểm/chữ ký reviewer độc lập. Theo yêu cầu người dùng, đã tạo phiếu ẩn nhãn và chấm AI trước; mapping giữ local, phiếu AI gắn nhãn không mù/không độc lập, không thay phiếu người thật. Xem [báo cáo chấm sơ bộ](test30_blind_scoring.md).
 
 Lệnh kiểm nhận không chạy model:
 

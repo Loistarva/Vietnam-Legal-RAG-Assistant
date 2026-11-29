@@ -179,7 +179,7 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | FR9.3 | Một phần | như trên | Faithfulness theo rubric chưa chấm. |
 | FR9.4 | Một phần | như trên | Chưa có thời gian tới byte đầu tiên. |
 | FR9.5 | Một phần | `evaluation/metric_definitions_v1.md` | Legal Correctness, Hallucination chờ chấm mù. |
-| FR9.6 | Một phần | [Handoff Test30](../reports/week12/dev4_handoff.md), kết quả A/B đã lưu; phiếu Dev30 chỉ là lịch sử theo dõi | Test30 chưa có gói mù được bàn giao, phiếu Dev2/Dev4 khóa điểm, Kappa hay paired B−A/CI95. Không tái dùng điểm Dev30, không tự điền sign-off. |
+| FR9.6 | Một phần | [Handoff Test30](../reports/week12/dev4_handoff.md), [gói ẩn nhãn và điểm AI sơ bộ](../reports/week12/test30_blind_scoring.md) | Có 60 dòng phiếu và 60 nhận định AI; cùng agent biết mapping nên không mù/độc lập. Chưa có hai phiếu người thật Dev2/Dev4 khóa điểm, Kappa hay kết luận official. Không tái dùng điểm Dev30, không tự điền sign-off. |
 | FR9.7 | Có | `test/evaluation/test_dev30_no_test_leakage.py`, `test/test_freeze_safety.py` | |
 | FR9.8 | Có | `test/evaluation/test_run_rag_batch.py` | |
 | FR9.9 | Chưa | — | `LogEvent` có trong contract (9 stage, `confidence` ở `week10_v1.1`); chưa có `monitoring/` trên `testing`. |

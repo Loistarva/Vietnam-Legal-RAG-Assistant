@@ -16,3 +16,6 @@
 /reports/week12/test30/checksums.sha256 text eol=lf
 /evaluation/results/test/blind_scoring_test30_v1/*.csv text eol=lf
 /evaluation/results/test/blind_scoring_test30_v1/*.json text eol=lf
+/evaluation/results/test/dev4_test30_ai_preliminary_v1/*.csv text eol=lf
+/evaluation/results/test/dev4_test30_ai_preliminary_v1/*.json text eol=lf
+/evaluation/results/test/dev4_test30_ai_preliminary_v1/*.jsonl text eol=lf

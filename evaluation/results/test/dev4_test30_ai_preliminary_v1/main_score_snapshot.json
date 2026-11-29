@@ -1,0 +1,9 @@
+{
+  "status": "AI_PRELIMINARY_UNBLINDED",
+  "csv_sha256": "0584a01253cdce8fb548d5d03732f94b78cf034e3721c6c76d9169591835d313",
+  "snapshot_at": "2026-11-29T08:20:15.199942+00:00",
+  "independent": false,
+  "mapping_known_before_scoring": true,
+  "context_seen_before_main_snapshot": true,
+  "human_signed_off": false
+}
