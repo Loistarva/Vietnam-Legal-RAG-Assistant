@@ -4,6 +4,8 @@
 
 Trạng thái: **Có** = đã hiện thực và có bằng chứng · **Một phần** = thiếu phần ghi ở cột Ghi chú · **Chưa** = chưa có trên `testing`.
 
+**Cập nhật có phạm vi Dev 4 ngày 29/11/2026:** đã tích hợp kết quả A/B Test 30 qua PR #73 trên nhánh Dev 4 (`e7c4ac79`); [receipt kiểm metadata](../reports/week12/test30/dev4_acceptance.json), [handoff](../reports/week12/dev4_handoff.md). Các dòng liên quan bên dưới phân biệt code/test hiện hành với trace lịch sử và điểm người chấm. Bảng đếm tổng quan phía dưới vẫn là snapshot nền, chưa phải tổng kết nghiệm thu toàn Sprint 12.
+
 Trạng thái được đánh giá theo câu yêu cầu và tiêu chí chấp nhận của SRS 2.1.2 / 2.1.3 (kế thừa cho khối Q&A) và SRS 2.2.0 (`Proposed` cho khối Tóm tắt bản án), đối chiếu với code và test hiện có. Test chưa gắn marker theo mã tiêu chí (`-ACk`), nên một vài tiêu chí của yêu cầu ghi *Có* có thể chưa có test riêng; việc gắn marker (NFR6.2) sẽ làm lộ các chỗ này.
 
 ## Tóm tắt theo giai đoạn
@@ -25,8 +27,8 @@ Tổng 125 yêu cầu (113 yêu cầu Q&A đếm theo cột GĐ của SRS + 12 y
 | BO-01 Recall@5 sau rerank (theo dõi) | Dev (75) | 0,7335 | như trên | — |
 | BO-01 MRR@5 sau rerank | Test | 0,8694 | như trên | Đạt ≥ 0,80 |
 | BO-01 Temporal Violation | Dev + Test | 0/750, 0/300 | như trên | Đạt |
-| BO-02 Legal Correctness, Hallucination, Faithfulness | Dev30 A/B (theo dõi; tập kết luận là Test 30 theo SRS D-12, chưa chạy) | Chưa có | Chấm mù chưa xong (`evaluation/results/dev/blinded_ab_scoring_v1.csv` chưa có điểm) | — |
-| BO-03 Citation Precision / Recall (Run B) | Dev30 (theo dõi; Test 30 theo D-12 chưa chạy) | 0,7056 / 0,7356 | `evaluation/results/metrics_A_B_results/results_metrics.json` (prompt v1.2) | Chưa đạt 0,80 |
+| BO-02 Legal Correctness, Hallucination, Faithfulness | Test30 A/B theo D-12 đã chạy 28/11 | Chưa đo bằng phiếu Test30 | [Nhật ký Test30](../reports/week12/test30_run_log.md); chờ gói mù, hai phiếu khóa điểm và tổng hợp | Chưa kết luận |
+| BO-03 Citation Precision / Recall (Run B) | Dev30 (theo dõi; Test30 đã chạy, chưa tổng hợp metric chất lượng trong lần kiểm Dev 4) | Dev30: 0,7056 / 0,7356 | `evaluation/results/metrics_A_B_results/results_metrics.json` (prompt v1.2); không chuyển số này thành Test30 | Dev30 chưa đạt 0,80; Test30 chưa kết luận |
 | BO-03 Citation Validity trước Gate | Dev30 | 52/52 | như trên | Đạt |
 | BO-03 Câu không phải tiếng Việt | Dev30 A / B | 0/30 / 0/30 | `…/20261115_zero_shot_qwen25_dev30_metrics.json`, `results_metrics.json` | Đạt |
 | BO-04 Tập câu âm, toàn hệ thống | 26 câu | Chưa đo | Router chưa nối vào pipeline | — |
@@ -93,8 +95,8 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | FR2.7 | Có | `test/test_hybrid_retriever.py` | `retrieval_top_k = 50`, `rrf_k = 60`. |
 | FR2.8 | Một phần | `test/test_reranker.py` | Reranker đang giữ Top-5 (`rerank_top_k = 5`), sơ đồ là Top-10 (D-04). Một tham số dùng cho cả số đầu ra reranker và `max_evidence`; `reranking/config.yaml` bị khóa trong manifest Test. D-13 (Tech Lead duyệt 24/11/2026) giữ cách này; Top-10 làm cùng MMR (FR3.2). |
 | FR2.9 | Chưa | — | |
-| FR2.10 | Có | `test/orchestration/test_evidence_index_mapping.py` | |
-| FR2.11 | Một phần | `test/orchestration/test_evidence_index_mapping.py`, `test/test_retrieval_adapter.py` (`FR2.11-AC1`) | AC1 đã ghi `corpus_version`, `retrieval_config_version`, `candidates` (7 trường) và `filters` vào `retrieval_trace` của `RAGPipeline` kèm kiểm tra adapter/fixture. |
+| FR2.10 | Có | `test/orchestration/test_evidence_index_mapping.py`, `test/test_precompute_test30_retrieval.py`, [receipt Test30](../reports/week12/test30/dev4_acceptance.json) | Producer và consumer đã kiểm đủ 30×50, ID/ngày/hash/config; Dev 5 đã sử dụng. Chờ owner contract xác nhận nghiệm thu, không suy ra điểm chất lượng. |
+| FR2.11 | Một phần | `test/orchestration/test_evidence_index_mapping.py`, `test/test_retrieval_adapter.py` (`FR2.11-AC1`), [receipt Test30](../reports/week12/test30/dev4_acceptance.json) | Code/test hiện hành có version, candidates 7 trường và filters. Trace B đã lưu thiếu version/filter ở 30/30 bản ghi và metadata ở 150/150 candidate; chưa dùng lượt này để đóng AC1. Giữ nguyên raw, chờ owner kiểm nhận giới hạn. |
 
 ## FR3. Ngưỡng tin cậy và làm rõ
 
@@ -177,7 +179,7 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | FR9.3 | Một phần | như trên | Faithfulness theo rubric chưa chấm. |
 | FR9.4 | Một phần | như trên | Chưa có thời gian tới byte đầu tiên. |
 | FR9.5 | Một phần | `evaluation/metric_definitions_v1.md` | Legal Correctness, Hallucination chờ chấm mù. |
-| FR9.6 | Một phần | `evaluation/results/dev/blinded_ab_scoring_v1.csv` | Chưa có điểm, chưa có Kappa. |
+| FR9.6 | Một phần | [Handoff Test30](../reports/week12/dev4_handoff.md), kết quả A/B đã lưu; phiếu Dev30 chỉ là lịch sử theo dõi | Test30 chưa có gói mù được bàn giao, phiếu Dev2/Dev4 khóa điểm, Kappa hay paired B−A/CI95. Không tái dùng điểm Dev30, không tự điền sign-off. |
 | FR9.7 | Có | `test/evaluation/test_dev30_no_test_leakage.py`, `test/test_freeze_safety.py` | |
 | FR9.8 | Có | `test/evaluation/test_run_rag_batch.py` | |
 | FR9.9 | Chưa | — | `LogEvent` có trong contract (9 stage, `confidence` ở `week10_v1.1`); chưa có `monitoring/` trên `testing`. |

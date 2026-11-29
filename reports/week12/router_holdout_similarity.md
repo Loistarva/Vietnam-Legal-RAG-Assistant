@@ -124,6 +124,8 @@ Nếu kết luận **ĐỘC LẬP**, reviewer giải thích khác biệt có ý 
 
 ## Trạng thái bàn giao và điều kiện đóng
 
+Kiểm lại ngày 29/11/2026 sau merge PR #73 tại `e7c4ac79`: validator vẫn PASS 36/36, 0 exact match/validation error; chỉ cặp `W16RH_011` ↔ test dòng 360 (0,865 / 0,567) vượt ngưỡng. Hash LF holdout `b9eeb081…670b8`, Router hiện tại `87266235…6681`, test `af67825e…c88` giữ nguyên so với mốc bổ sung 26/11. Không chạy lại dự đoán Router và không sửa dữ liệu. **BLOCKED_EXTERNAL_REVIEW:** owner đã cung cấp gói tự động, nhưng chưa có danh tính/kết luận/sign-off mới từ reviewer khác owner. Reviewer cần kết luận cặp đã gắn cờ và Tech Lead kiểm nhận giới hạn/hash nghiệm thu; lần kiểm tự động này không thay chữ ký.
+
 - [x] Chọn đúng holdout v6, kiểm 36 bản ghi và đủ 5 nhóm route.
 - [x] Chạy kiểm trùng nguyên văn và gần trùng; ghi phương pháp, ngưỡng, phạm vi, cặp bị gắn cờ và hash.
 - [x] Giữ nguyên holdout, luật Router và kết quả lịch sử.
