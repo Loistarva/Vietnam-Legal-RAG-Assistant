@@ -1,55 +1,55 @@
-# Gói phiếu Test 30 và chấm AI sơ bộ
+# Test30 — thu hồi gói v1 và chuẩn bị chấm độc lập
 
-## Gói phiếu trống
+## Phạm vi sửa PR #74
 
-Nhánh chuẩn bị: `feature/sprint12-test30-blind-scoring`. Phiếu tại `evaluation/results/test/blind_scoring_test30_v1/test30_blind_scoring_v1.csv`, UTF-8 BOM, phân cách dấu chấm phẩy; workbook XLSX cùng tên có cùng 60 dòng. Mỗi dòng là một câu trả lời, ẩn nhãn A/B, ID query, prompt, model và đường dẫn run. Giữ nguyên answer và nguồn trích dẫn, chuẩn hóa cách hiển thị nguồn theo cùng quy tắc. Các cột điểm và Grader để trống.
+Gói `blind_scoring_test30_v1` và toàn bộ `dev4_test30_ai_preliminary_v1` đã bị thu hồi và gỡ khỏi cây file của PR. Gói v1 lộ nhãn qua dữ liệu B-only, cột structured Citations và có workbook thiếu As of Date. Khẳng định CSV/XLSX v1 khớp trước đây là sai; không dùng manifest/điểm v1 làm bằng chứng nghiệm thu.
 
-Mapping, seed, hash answer và ContextPayload khôi phục nằm trong `.venv/test30_blind_private_v1/mapping.json`, chỉ lưu local, không commit/push. Không gửi file này cho người muốn tự chấm mù. Seed được ghi trong key để điều phối viên tái lập thứ tự; không công bố seed trước khi khóa hai phiếu. Không có mapping trong sheet ẩn của XLSX.
+Việc xóa file trong commit sửa không xóa các commit cũ hoặc bản sao đã phát. Mọi Blind ID/seed v1 đều phải bỏ; không phát lại phiếu v1. Không dẫn người chấm sang nhánh cũ. Bản sao local chỉ phục vụ lưu hồ sơ không mù, không chia sẻ với reviewer mới.
 
-Gold đã kiểm đúng `docs/test_gold_freeze.json`; nguồn Gold nguyên văn kèm theo phiếu để người chấm đối chiếu. [Rubric Test30 sơ bộ](../../evaluation/rubrics/test30_rubric_v1.md) kế thừa thang Dev Gold, không tự coi là đã được duyệt.
+PR chỉ còn checker, code chuẩn bị phiếu v2, test và tài liệu. Không kèm phiếu thật, mapping, điểm AI, snapshot hay context B-only. Không chạy lại retrieval/reranker/Qwen, không đổi Gold/freeze hoặc raw results.
 
-## Context cho phần B-only
+## Điều phối viên độc lập cần làm
 
-Trace historical chỉ ghi loại nguồn, không chứa nguyên văn ContextPayload. Script khôi phục deterministic từ artifact rerank + parents/corpus hiện có, chạy pipeline đến bước tạo prompt rồi dừng **trước Gateway**. Chỉ nhận context khi SHA-256 prompt dựng lại trùng `retrieval_trace.prompt_sha256` của lượt official. 29/29 câu có gọi LLM đã khớp; HN_036 dừng confidence, không dựng context giả. Không chạy lại retrieval/reranker/Qwen và không chỉnh raw results.
-
-Kết quả này là bằng chứng khôi phục có kiểm hash, không đổi trace lịch sử thành đầy đủ. Không đưa context B-only vào phiếu chung trước khi hai người chấm khóa điểm vì làm lộ B.
-
-## Lượt AI được yêu cầu
-
-Người dùng yêu cầu cùng agent tạo mapping và tự chấm trước. Đây là **chấm AI sơ bộ, không mù và không độc lập**; không ký tên người dùng/Dev 4 như một reviewer người thật. Phiếu trống vẫn phục vụ người chấm khác; người đó chỉ dùng nhánh chuẩn bị và không xem kết quả AI hoặc key trước khi tự chấm.
-
-Điểm AI được lưu riêng trên `feature/sprint12-dev4-Router-Retrieval-and-Knowledge-Base`, không điền vào template chung và không thay điểm Dev30. Không coi phiếu này là người chấm thứ hai độc lập và không tự tính Weighted Kappa bằng cách nhân bản phiếu AI. Kết luận pháp lý và các trường hợp cần adjudicate vẫn chờ người có trách nhiệm xác nhận.
-
-## Tái lập và kiểm nhận
+1. Thống nhất [rubric](../../evaluation/rubrics/test30_rubric_v1.md), gồm LC cho ABSTAIN, cách xử lý N/A và mẫu số. Tech Lead chỉ định hai reviewer chưa xem mapping, raw A/B hoặc điểm AI. Seed mới không làm người đã biết câu trả lời trở lại thành người chấm mù.
+2. Trên clone có đầy đủ lịch sử, kiểm nhận bằng `python scripts/check_test30_handoff.py`. Nếu nhận `RUN_HISTORY_UNAVAILABLE_FETCH_FULL_HISTORY`, lấy đủ lịch sử bằng `git fetch --unshallow origin` (shallow clone), hoặc fetch commit lịch sử từ remote rồi chạy lại. CI chạy checker cần `actions/checkout` với `fetch-depth: 0`. Checker không tự truy cập mạng, không bỏ qua đối chiếu lịch sử.
+3. Điều phối viên tự chạy lệnh bên dưới với tên thật. `--independent` là lời khai của người chạy, không phải chữ ký tự động hoặc bằng chứng script đã xác minh độc lập.
 
 ```powershell
-python scripts/check_test30_handoff.py
-python scripts/prepare_test30_blind_scoring.py --output <thu_muc_packet_moi> --private-dir .venv/<thu_muc_key_moi>
+python scripts/prepare_test30_blind_scoring.py `
+  --preparer "Ten dieu phoi vien" `
+  --independent `
+  --output .local/blind_packets/test30_v2 `
+  --private-dir .local/blind_keys/test30_v2
 ```
 
-Script từ chối ghi đè key/gói có sẵn, không in câu trả lời hoặc mapping. Phiếu sinh lại có seed mới; không thay thế gói đã phát cho người chấm. `packet_manifest.json` ghi hash input, CSV và freeze. Kiểm 60 Blind ID duy nhất, 30 câu mỗi run qua mapping riêng, mọi ô chấm trống, CSV/XLSX khớp, không có key/seed/query_id/run trong phiếu chung trước khi commit.
+4. Mỗi lần chạy dùng seed ngẫu nhiên mới, từ chối ghi đè packet/key. Đường dẫn output và private phải bị Git ignore, không được trùng/nằm trong nhau hoặc đã có file tracked. Mặc định nằm ngoài `.venv` để tránh mất khi tạo lại môi trường. Sao lưu key an toàn ở nơi riêng của điều phối viên; không dựa vào repo hoặc `.venv` làm bản sao duy nhất.
+5. Chỉ phát thư mục packet chứa CSV, XLSX và manifest cho reviewer. Không gửi thư mục key: chứa seed/mapping, hash answer, structured citations B và context khôi phục. Không commit/push cả hai thư mục, không gắn lên PR.
+6. Hai reviewer tự chấm phần chung, không trao đổi điểm; thu và khóa/hash hai phiếu gốc trước mở mapping. Sau đó mới thực hiện structured citation/Context Faithfulness B-only. Không thay hai phiếu bằng điểm AI.
+7. Người tổng hợp giữ điểm gốc, ghi adjudication, Kappa và so sánh paired với mẫu số/N/A; Tech Lead đối chiếu tiêu chí Sprint 12 trước sign-off.
 
-## Kết quả AI sơ bộ trên nhánh Dev 4
+## Contract phiếu v2
 
-Phiếu trống đã lưu ở commit `f5e08cba` trên nhánh tạo phiếu. Nhánh Dev 4 nhận cùng commit rồi tạo gói **riêng** `evaluation/results/test/dev4_test30_ai_preliminary_v1/`:
+Phiếu chung có đúng 14 cột: Blind ID, Question, As of Date, Gold Answer, Gold Explanation, Gold Sources, Gold Text, Answer, Answer Relevance, Legal Correctness, Hallucination, Response Action, Rationale, Grader.
 
-- `test30_dev4_ai_preliminary_v1.csv` và `.xlsx`: 60 dòng AR, LC, Hallucination, Response Action, rationale và nguồn Gold. Grader là `Codex AI — hỗ trợ Dev4`; từng dòng ghi `AI_PRELIMINARY_UNBLINDED`, `Human Review Required=yes`.
-- `test30_context_faithfulness_b_only_ai_v1.csv`: 30 dòng B, 29 có điểm, một N/A vì không có model call/context.
-- `reconstructed_contexts_b_only.jsonl`: sidecar dẫn xuất có 29 ContextPayload, đối chiếu bằng hash prompt gốc. Không sửa trace/answer historical.
-- `main_score_snapshot.json` và `scoring_manifest.json`: snapshot/hash và thống kê. Snapshot xác nhận mapping/context đã được xem trước khi chấm; không phải khóa điểm mù của người thật.
+Không có cột structured Citations, query ID, run, model, prompt hoặc context B-only. Giữ nguyên văn Answer (kể cả trích dẫn đã có trong câu trả lời); phong cách/nội dung có thể gợi ý nhánh, nên đây là ẩn nhãn chứ không cam kết loại mọi suy đoán. Gold/nguồn được cấp giống nhau cho hai câu trả lời của cùng query. Các cột chấm để trống.
 
-| Chỉ số AI sơ bộ | A | B |
-| --- | --- | --- |
-| Số dòng được xem xét | 30 | 30 |
-| Answer Relevance trung bình, thang 1–5 | 4,0667 (30 điểm) | 4,5000 (30 điểm) |
-| Legal Correctness trung bình trên các dòng có điểm | 1,9667 (30 điểm) | 4,1379 (29 điểm, 1 N/A) |
-| Hallucination yes, nhận định AI cần kiểm lại | 27/30 | 2/30 |
-| Context Faithfulness | Không áp dụng | 4,8621 trên 29 điểm; 1 N/A |
+Script tạo cả CSV UTF-8 BOM phân cách `;` và XLSX một sheet từ cùng ma trận, giữ As of Date dạng chuỗi. Export XLSX bằng OOXML text-only không cần cài Excel engine; không thực thi chuỗi bắt đầu bằng `=` như formula, không cắt nội dung vượt giới hạn ô Excel. Sau khi lưu, đọc lại XML của XLSX và CSV để kiểm header/thứ tự ô/toàn bộ giá trị, gồm newline, Unicode và ô trống. Chỉ sau kiểm thành công mới ghi `csv_xlsx_values_verified=true`, `csv_sha256`, `xlsx_sha256` và danh sách cột vào manifest.
 
-**Mẫu số LC khác nhau:** câu B từ chối không nêu claim pháp lý, nên LC=N/A thay vì tự xem là đúng luật hay gán sai luật. Câu đó vẫn tính trong 30 dòng, AR và tỷ lệ Hallucination. Đây là quy ước sơ bộ để người chấm xác nhận; không so sánh hai mean LC như metric official hoặc giấu abstention. Nếu rubric được phê duyệt chọn cách khác, phải tạo phiên bản phiếu mới, giữ nguyên phiếu AI gốc.
+Manifest ghi tên người chuẩn bị, khai báo độc lập, hash freeze/input và `official_scoring_complete=false`. Không chứa mapping/seed và không có chữ ký reviewer tự tạo.
 
-Các nhận định phải được kiểm lại: thiếu ý trọng yếu dù có nguồn đúng; trường hợp câu hỏi rộng hơn Gold (HN_240); suy rộng điều kiện hòa giải có áp dụng tập quán (HN_112); phần khái quát cơ quan có thẩm quyền ngoài đoạn đã cấp (HN_193); các trường hợp chấm Hallucination chỉ vì claim pháp lý mở rộng chưa được nguồn trong phiếu chứng minh. Không chỉnh Gold hoặc prompt theo các nhận định này trên Test.
+Context được khôi phục từ precompute/corpus, dừng trước Gateway và chỉ chấp nhận khi SHA-256 prompt trùng trace gốc. Câu dừng trước model không có context thì ghi N/A theo rubric; không tạo context giả. Việc khôi phục không bổ sung hồi tố các trường trace lịch sử còn thiếu.
 
-Không có rater người thật thứ hai nên **Weighted Kappa chưa tính**. Không tạo rater Dev 2 giả, không nhân bản phiếu AI và không tự kết luận KPI BO-02/BO-03 đạt. FR9.6 vẫn Một phần. Hai người chấm cần duyệt rubric/packet và chấm riêng trước khi tổng hợp chính thức.
+## Nội dung PR đề nghị cập nhật
 
-Kiểm tra đã thực hiện: 60/60 Blind ID, answer/Gold/ngày/nguồn giữ nguyên so với template; CSV và XLSX có cùng dữ liệu nguồn và điểm; thời gian XLSX hiển thị UTC tới mili giây, CSV/manifest giữ dấu thời gian đầy đủ. 29 context khớp hash prompt official, 0 model call. 16 unit test cho chuẩn bị phiếu và handoff pass; Ruff và `git diff --check` pass. Điểm là đánh giá nội dung do assistant đọc và gán, không tính từ Gate, lexical score hoặc mô hình Qwen chạy lại.
+**Tiêu đề:** `fix(sprint12-dev4): withdraw exposed Test30 packets and harden scoring preparation`
+
+**Mô tả:** Giữ kiểm nhận artifact/EOL và ghi nhận giới hạn trace lịch sử; gỡ gói phiếu v1 cùng toàn bộ điểm AI/context khỏi nội dung merge. Sửa generator v2: bỏ structured Citations khỏi phiếu chung, giữ ngày trong CSV/XLSX, tự export và đối chiếu từng ô/hash, tham số hóa người chuẩn bị/khai báo độc lập và bảo vệ key/packet trong đường dẫn bị Git ignore ngoài môi trường ảo. Bổ sung LC cho ABSTAIN, xử lý shallow history an toàn và regression tests. Chưa phát gói v2 thật, chưa có hai phiếu độc lập, chưa đóng FR9.6 hoặc chất lượng Sprint 12. Chờ điều phối viên độc lập sinh seed mới, duyệt rubric, khóa hai phiếu, tổng hợp và Tech Lead nghiệm thu.
+
+## Kiểm chứng bản sửa ngày 29/11/2026
+
+- Regression riêng cho generator/handoff: **36 passed**; chỉ dùng fixture giả, có marker FR9.6. Bao gồm phát hiện thiếu/sai cột ngày, sai giá trị/ô trống, Unicode và CRLF/LF, trùng Blind ID, path không được ignore/overlap, từ chối ghi đè, manifest/hash, context hash mismatch, chặn Gateway và thông báo lỗi an toàn/shallow history.
+- Full pytest: **2123 passed, 2 skipped, 512 subtests passed**; sau điều chỉnh bảo toàn CR trong XML đã chạy lại 36 regression. HF_HUB_OFFLINE=1; dùng dependency Streamlit sẵn có từ Python hệ thống, không cài thêm dependency.
+- Đọc độc lập workbook fixture bằng openpyxl (chỉ đọc): đủ 14 cột, As of Date và mọi giá trị CSV/XLSX khớp. File thật v1 không được sửa thành phiếu v2.
+- `ruff check .`, `git diff --check`: PASS.
+- Precompute checker: **VERIFY PASSED**. A/B handoff: **ARTIFACTS_VERIFIED_NOT_QUALITY_SIGNOFF**. Checkout có ba file trôi LF→CRLF; chỉ khôi phục EOL sau khi đối chiếu SHA-256 chuẩn hóa khớp checksum niêm phong. Không đổi raw JSON/checksum; checker không tự sửa.
+- Không sinh packet Test thật, không chấm hoặc gọi model, không tự phê duyệt tính độc lập. Tiêu đề/mô tả trên là nội dung chuẩn bị để cập nhật PR; thao tác GitHub chưa hoàn tất do công cụ trình duyệt dừng vì không xác định chắc URL trên Windows.

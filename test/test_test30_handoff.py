@@ -2,6 +2,7 @@
 import copy
 import hashlib
 from pathlib import Path
+import subprocess
 
 import pytest
 
@@ -102,3 +103,35 @@ def test_report_refuses_overwrite_and_never_prints_exception_details(tmp_path, m
     monkeypatch.setattr(checker, "verify", broken)
     assert checker.main([]) == 1
     assert "SYNTHETIC_PRIVATE_ANSWER" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("candidates", [None, "12345", {str(i): {} for i in range(5)}, [1] * 5])
+def test_candidates_must_be_a_list_of_objects(candidates):
+    queries, records = rows()
+    records[0]["result"]["retrieval_trace"]["candidates"] = candidates
+    with pytest.raises(ValueError, match="TOP5_TRACE_MISMATCH"):
+        checker.verify_rows(records, queries, controlled=True)
+
+
+def test_shallow_history_fails_closed_without_printing_git_errors(tmp_path, monkeypatch, capsys):
+    def unavailable(*args, **kwargs):
+        assert kwargs["stderr"] == subprocess.DEVNULL
+        raise subprocess.CalledProcessError(128, args[0], stderr=b"PRIVATE_SOURCE_TEXT")
+
+    monkeypatch.setattr(checker.subprocess, "check_output", unavailable)
+    with pytest.raises(ValueError, match="RUN_HISTORY_UNAVAILABLE_FETCH_FULL_HISTORY"):
+        checker.historical_input(tmp_path, "a" * 40, "synthetic.json")
+    monkeypatch.setattr(checker, "verify", lambda root: checker.historical_input(root, "a" * 40, "synthetic.json"))
+    assert checker.main([]) == 1
+    err = capsys.readouterr().err
+    assert "RUN_HISTORY_UNAVAILABLE_FETCH_FULL_HISTORY" in err
+    assert "PRIVATE_SOURCE_TEXT" not in err
+
+
+def test_main_only_prints_allowlisted_codes(monkeypatch, capsys):
+    def mismatch(root):
+        raise ValueError("QUERY_DATE_MISMATCH")
+
+    monkeypatch.setattr(checker, "verify", mismatch)
+    assert checker.main([]) == 1
+    assert capsys.readouterr().err.strip() == "HANDOFF CHECK FAILED: QUERY_DATE_MISMATCH"

@@ -71,7 +71,9 @@ def verify_rows(rows, queries, *, controlled):
         if controlled:
             require(result.get("grounding_status") in {"PASS", "FAIL", "ABSTAIN", "NEEDS_CLARIFICATION"}, "GATE_STATUS_INVALID")
             trace = result.get("retrieval_trace")
-            require(isinstance(trace, dict) and trace.get("rerank_top_k") == 5 and len(trace.get("candidates", [])) == 5,
+            require(isinstance(trace, dict) and trace.get("rerank_top_k") == 5
+                    and isinstance(trace.get("candidates"), list) and len(trace["candidates"]) == 5
+                    and all(isinstance(c, dict) for c in trace["candidates"]),
                     "TOP5_TRACE_MISMATCH")
         results.append(result)
     report = {"records": len(results), "query_ids_dates_text_verified": True, "truncated": 0,
@@ -95,10 +97,10 @@ def verify(root):
     require(len(ids) == len(set(ids)) == 30, "TEST30_COUNT_INVALID")
     for name in ("test_gold_freeze.json", "test_questions_freeze.json"):
         require(read_json(root / "docs" / name)["test_ids"] == ids, "FREEZE_IDS_MISMATCH")
-    require((root / "evaluation/rubrics/test30_ids_v1.txt").read_text().splitlines() == ids, "RUN_IDS_MISMATCH")
+    require((root / "evaluation/rubrics/test30_ids_v1.txt").read_text(encoding="utf-8").splitlines() == ids, "RUN_IDS_MISMATCH")
     rows_b = [json.loads(line) for line in (root / RUN_B / "results.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
     rows_a = [json.loads(line) for line in (root / RUN_A / "20261128_zero_shot_qwen25_test30.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
-    require(not (root / RUN_B / "errors.jsonl").read_text().strip(), "RUN_B_ERRORS_NOT_EMPTY")
+    require(not (root / RUN_B / "errors.jsonl").read_text(encoding="utf-8").strip(), "RUN_B_ERRORS_NOT_EMPTY")
     manifests = {}
     for name in ("a", "b"):
         manifest = read_json(root / f"reports/week12/test30/test30_run_{name}_nfr42_manifest.json")
@@ -119,7 +121,7 @@ def verify(root):
                           ("model", "model_gateway/config/local_qwen.yaml"), ("threshold", "reranking/confidence.yaml")):
             require(manifest["config_hashes"][key] == sha256_file(root / path), "CONFIG_HASH_MISMATCH")
         for path in INPUTS:
-            original = subprocess.check_output(["git", "show", f"{manifest['git_sha']}:{path}"], cwd=root)
+            original = historical_input(root, manifest["git_sha"], path)
             require(original.replace(b"\r\n", b"\n") == (root / path).read_bytes().replace(b"\r\n", b"\n"), "INPUT_CHANGED_SINCE_RUN")
         manifests[name] = {"official_validation_errors": [], "run_git_sha": manifest["git_sha"], "inputs_unchanged": True}
     artifact = root / "evaluation/results/precompute/test30_s12_001/reranked.json"
@@ -140,6 +142,28 @@ def verify(root):
             "answers_printed": False, "model_calls": 0}
 
 
+def historical_input(root, sha, path):
+    # Never fetch automatically or skip the comparison in shallow CI clones.
+    require(isinstance(sha, str) and bool(re.fullmatch(r"[0-9a-f]{40}", sha)), "RUN_GIT_SHA_INVALID")
+    try:
+        return subprocess.check_output(["git", "show", f"{sha}:{path}"], cwd=root, stderr=subprocess.DEVNULL)
+    except subprocess.CalledProcessError:
+        raise ValueError("RUN_HISTORY_UNAVAILABLE_FETCH_FULL_HISTORY") from None
+
+
+ERROR_CODES = frozenset({
+    "CHECKSUM_FILE_SET_INVALID", "CHECKSUM_MISMATCH_CHECK_EOL_ATTRIBUTES", "CHECKSUM_FILE_SET_INCOMPLETE",
+    "QUERY_IDS_MISMATCH", "RUN_B_TECHNICAL_ERROR", "NESTED_QUERY_ID_MISMATCH", "QUERY_DATE_MISMATCH",
+    "QUERY_TEXT_MISMATCH", "TRUNCATED_OUTPUT", "MODEL_MISMATCH", "PROMPT_MISMATCH", "ANSWER_MISSING",
+    "MOCK_OUTPUT", "GATE_STATUS_INVALID", "TOP5_TRACE_MISMATCH", "TEST30_COUNT_INVALID",
+    "FREEZE_IDS_MISMATCH", "RUN_IDS_MISMATCH", "RUN_B_ERRORS_NOT_EMPTY", "OFFICIAL_MANIFEST_INVALID",
+    "DERIVED_MANIFEST_GIT_MISMATCH", "DERIVED_MANIFEST_RUNTIME_MISMATCH", "BENCHMARK_HASH_MISMATCH",
+    "DATASET_IDS_HASH_MISMATCH", "CORPUS_HASH_MISMATCH", "CONFIG_HASH_MISMATCH", "INPUT_CHANGED_SINCE_RUN",
+    "PRECOMPUTED_RAW_HASH_MISMATCH", "PRECOMPUTED_NORMALIZED_HASH_MISMATCH", "RUN_GIT_SHA_INVALID",
+    "RUN_HISTORY_UNAVAILABLE_FETCH_FULL_HISTORY",
+})
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo-root", type=Path, default=ROOT)
@@ -153,9 +177,12 @@ def main(argv=None):
                 stream.write(rendered)
         print(rendered, end="")
         return 0
-    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError):
+    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as exc:
         # No question, answer, source text or provider exception in console output.
-        print("HANDOFF CHECK FAILED: check hashes/EOL, frozen inputs, IDs/dates, runtime and traces; report not created.", file=sys.stderr)
+        code = str(exc) if isinstance(exc, ValueError) and str(exc) in ERROR_CODES else "HANDOFF_CHECK_FAILED"
+        if isinstance(exc, FileExistsError):
+            code = "REPORT_ALREADY_EXISTS"
+        print(f"HANDOFF CHECK FAILED: {code}", file=sys.stderr)
         return 1
 
 
