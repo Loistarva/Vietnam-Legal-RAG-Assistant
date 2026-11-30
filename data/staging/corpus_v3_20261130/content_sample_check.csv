@@ -1,0 +1,21 @@
+﻿stratum,doc_key,so_ky_hieu,source,reference,verdict,body_coverage,ref_words,stg_words,head_trim_words,tail_trim_words,diff_spans,missing_words_in_body,lost_numbers,title
+vbpl_ok,082023ttbtp,08/2023/TT-BTP,vbpl,vbpl raw HTML,REVIEW,0.9995,11205,11205,2,0,0,0,1x2 3x1 2x1 5x1 8x1,Thông tư số 08/2023/TT-BTP Hướng dẫn tập sự hành nghề công chứng
+vbpl_ok,032020ttbtp,03/2020/TT-BTP,vbpl,vbpl raw HTML,REVIEW,0.9935,459,457,0,0,1,3,,Thông tư số 03/2020/TT-BTP Ban hành Quy tắc nghề nghiệp trợ giúp pháp lý
+vbpl_ok,232011ttbvhttdl,23/2011/TT-BVHTTDL,vbpl,vbpl raw HTML,PASS,0.9989,1813,1815,2,0,0,0,,"Thông tư số 23/2011/TT-BVHTTDL Quy định thu thập, xử lý thông tin về gia đình và phòng, chống bạo lực gia đình"
+vbpl_ok,2562016ttbtc,256/2016/TT-BTC,vbpl,vbpl raw HTML,PASS,1.0,1442,1442,0,0,0,0,,"Thông tư số 256/2016/TT-BTC Quy định mức thu, chế độ thu, nộp và quản lý lệ phí cấp Căn cước công dân"
+vbpl_ok,172025ttbkhcn,17/2025/TT-BKHCN,vbpl,vbpl raw HTML,REVIEW,0.9934,3048,3038,0,0,1,4,,Thông tư số 17/2025/TT-BKHCN Quy định yêu cầu kỹ thuật phục vụ liên thông với Trung tâm Chứng thực điện tử quốc gia
+vbpl_no_articles,032008ttbtp,03/2008/TT-BTP,vbpl,vbpl raw HTML,PASS,1.0,2108,2108,0,0,0,0,,Thông tư số 03/2008/TT-BTP Hướng dẫn thi hành một số điều của Nghị định số 79/2007/NĐ-CP ngày 18 tháng 5 năm 2007 của Ch
+vbpl_no_articles,062008ttbcac11,06/2008/TT-BCA-C11,vbpl,vbpl raw HTML,PASS,1.0,2221,2221,0,0,0,0,,"Thông tư số 06/2008/TT-BCA-C11 Về lệ phí đăng ký cư trú, cấp chứng minh nhân dân"
+vbpl_appendix,2802025ndcp,280/2025/NĐ-CP,vbpl,vbpl raw HTML,REVIEW,0.9996,15827,15824,0,0,0,0,1x3,"Nghị định số 280/2025/NĐ-CP Sửa đổi, bổ sung một số điều của Nghị định số 23/2015/NĐ-CP về cấp bản sao từ sổ gốc, chứng "
+vbpl_appendix,1112017ttbtc,111/2017/TT-BTC,vbpl,vbpl raw HTML,PASS,1.0,499,499,0,0,0,0,,"Thông tư số 111/2017/TT-BTC Sửa đổi, bổ sung một số điều của Thông tư số 257/2016/TT-BTC ngày 11 tháng 11 năm 2016 của B"
+vbhn,1844vbhnbtp,1844/VBHN-BTP,tvpl,tvpl raw text,PASS,0.9995,13473,13466,0,0,1,7,,Văn bản hợp nhất 1844/VBHN-BTP năm 2023 hợp nhất Thông tư hướng dẫn Luật hộ tịch và Nghị định 123/2015/NĐ-CP hướng dẫn L
+vbhn,109vbhnvpqh,109/VBHN-VPQH,vbpl,vbpl raw HTML,PASS,1.0,24054,24058,0,0,1,0,,Văn bản hợp nhất Luật Công chứng
+tvpl,tvpl:153644,Khongso,tvpl,tvpl raw text,PASS,1.0,10158,10160,0,0,0,0,,"Hiệp định tương trợ tư pháp về vấn đề dân sự, gia đình và hình sự giữa Việt Nam - Ba Lan"
+tvpl,873nqtvqh,873-NQ/TVQH,tvpl,tvpl raw text,PASS,1.0,1481,1481,0,0,0,0,,Nghị quyết số 873-NQ/TVQH về việc phê chuẩn điều lệ quy định việc thi hành Luật hôn nhân và gia đình trong khu tự trị Tâ
+tvpl,2052025qh15,205/2025/QH15,tvpl,tvpl raw text,PASS,1.0,3670,3670,0,0,0,0,,Nghị quyết 205/2025/QH15 thí điểm Viện Kiểm sát nhân dân khởi kiện vụ án dân sự để bảo vệ quyền dân sự của các chủ thể l
+override_or_fallback,2068qdqlxnc,2068/QĐ-QLXNC,vbpl,tvpl raw text,PASS,1.0,1153,1153,0,0,0,0,,"Quyết định số 2068/QĐ-QLXNC Về việc ban hành các biểu mẫu dùng cho phụ nữ, trẻ em bị buôn bán từ nước ngoài trở về"
+override_or_fallback,61vbhnbtc,61/VBHN-BTC,vbpl,tvpl raw text,PASS,1.0,4379,4379,0,0,0,0,,"Văn bản hợp nhất số 61/VBHN-BTC Quy đinh mức thu, chế độ thu, nộp, quản lý, sử dụng phí công chứng; phí chứng thực; phí "
+attachment_append,4425qdbtp,4425/QĐ-BTP,tvpl,Word .txt export,REVIEW,0.9972,20163,20523,0,1,4,0,5x1 11x1 13x1 15x1 17x1 23x1 26x1 28x1,Quyết định 4425/QĐ-BTP năm 2011 công bố thủ tục hành chính mới trong lĩnh vực nuôi con nuôi thuộc phạm vi chức năng quản
+attachment_append,1848qdbtp,1848/QĐ-BTP,tvpl,pdftotext,REVIEW,0.9742,54911,55570,0,0,107,1405,,"Quyết định 1848/QĐ-BTP năm 2025 công bố thủ tục hành chính được sửa đổi, bổ sung lĩnh vực Nuôi con nuôi thuộc phạm vi ch"
+precedent,anle052016al,05/2016/AL,tapchitoaan.vn,anle_raw page,REVIEW,0.9451,4066,3357,0,514,1,195,05x1 2016x1 23x1 10x1 2018x1 08x1 50x1 1x1,Án lệ số 05/2016/AL
+precedent,anle032016al,03/2016/AL,tapchitoaan.vn,anle_raw page,REVIEW,0.95,4275,3649,0,434,1,192,03x1 2016x1 21x1 10x1 2018x1 13x1 30x1,Án lệ số 03/2016/AL
