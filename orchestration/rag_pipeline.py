@@ -42,7 +42,7 @@ from generation.prompt_builder import (
     map_evidence_indices_to_citations,
 )
 from grounding.citation_validator import validate_citations
-from orchestration.events import StageEmitter
+from orchestration.events import SAFE_METADATA_KEYS, StageEmitter
 from orchestration.interfaces import (
     ContextAggregator,
     GroundingGate,
@@ -548,7 +548,7 @@ class RAGPipeline:
         # Run B keeps every integer the model returned in evidence_indices: Dev 2's Citation
         # Validity metric counts out-of-context attempts from that list (evaluation/metrics.py).
         bounds = {"max_evidence_index": len(payload.evidence_items)} if self.run_mode == "C_production_rag" else {}
-        llm = self._generate(prompt, query_id, events, bounds, attempt=1)
+        llm = self._generate(prompt, query_id, events, bounds, trace, attempt=1)
         grounding = self.gate(payload, llm)
         previous = None
         reason = grounding.reason
@@ -563,7 +563,7 @@ class RAGPipeline:
                 # never serialize this field into AskResponse or production logs.
                 "first_answer_before_gate": previous.answer,
             }
-            llm = self._generate(prompt, query_id, events, bounds, attempt=2, regeneration_reason=reason,
+            llm = self._generate(prompt, query_id, events, bounds, trace, attempt=2, regeneration_reason=reason,
                                  repair_notes_version=policy.version)
             # FR5.6-AC1: the second Gate decides (PASS -> SUCCESS, anything else is not answered).
             grounding = self.gate(payload, llm)
@@ -573,7 +573,7 @@ class RAGPipeline:
                             llm_calls=2 if previous is not None else 1)
 
     def _generate(self, prompt: str, query_id: str, events: StageEmitter, bounds: dict[str, int],
-                  *, attempt: int = 1, **metadata: Any) -> LLMResponse:
+                  trace: dict[str, Any], *, attempt: int = 1, **metadata: Any) -> LLMResponse:
         events.emit("llm", "generation_started", "started", run_mode=self.run_mode,
                     prompt_version=PROMPT_B_VERSION, attempt=attempt, **metadata)
         try:
@@ -584,11 +584,16 @@ class RAGPipeline:
             code = code if code in RETRYABLE_ERROR_CODES else "INTERNAL_ERROR"
             events.emit("llm", "generation_failed", "error", error_code=code, attempt=attempt)
             raise
+        call = getattr(self.generator, "last_call_metadata", None)
+        trace["llm"] = {key: call[key] for key in ("provider", "cost_usd", "pii_masked", "fallback_status")
+                        if key in call} if isinstance(call, Mapping) else {}
+        event_metadata = {key: value for key, value in trace["llm"].items() if key in SAFE_METADATA_KEYS}
         events.emit("llm", "generation_finished", llm.parse_status, duration_ms=llm.latency_ms,
                     error_code=llm.error_code, model=llm.model, model_digest=llm.model_digest,
                     prompt_version=llm.prompt_version, done_reason=llm.done_reason, truncated=llm.truncated,
                     parse_status=llm.parse_status, token_input=llm.token_usage.input,
-                    token_output=llm.token_usage.output, ttft_model_ms=llm.ttft_model_ms, attempt=attempt)
+                    token_output=llm.token_usage.output, ttft_model_ms=llm.ttft_model_ms, attempt=attempt,
+                    **event_metadata)
         return llm
 
     def _finish(self, query_id: str, query: str, as_of_date: str, as_of_date_source: str, started: float,
@@ -613,6 +618,7 @@ class RAGPipeline:
         }
         if llm is not None:
             trace["llm"] = {
+                **trace.get("llm", {}),
                 "answer_before_gate": llm.answer,
                 "cjk_chars_before_gate": count_cjk_chars(llm.answer),
                 "evidence_indices": llm.evidence_indices,

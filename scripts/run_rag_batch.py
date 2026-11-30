@@ -511,7 +511,7 @@ def prepare_run_manifest(manifest_path: Path, expected: dict[str, Any], results_
     return manifest
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv: Sequence[str] | None = None, *, official: bool = False) -> int:
     parser = argparse.ArgumentParser(description="Chạy batch RAG tuần tự, có resume và ghi JSONL.")
     parser.add_argument("--input", required=True, help="File ID .txt hoặc .jsonl")
     parser.add_argument("--benchmark", default=str(DEFAULT_BENCHMARK))
@@ -531,6 +531,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Chỉ nạp, resolve và kiểm tra query; không gọi runner hoặc ghi output batch.",
     )
     args = parser.parse_args(argv)
+    # The built-in batch adapter constructs native, fallback-locked Qwen independently of API wiring.
+    if (official or args.allow_test_split) and args.runner != DEFAULT_RUNNER:
+        print("Lượt đánh giá chính thức phải dùng bộ chạy Qwen gốc.", file=sys.stderr)
+        return 2
     if not args.prepare_only and not args.output_dir and not args.output:
         print(
             "Để chạy batch cần --output-dir hoặc --output.",

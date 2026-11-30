@@ -12,5 +12,18 @@ services:
       - elasticsearch_data:/usr/share/elasticsearch/data
     mem_limit: 2g
 
+  litellm:
+    image: ghcr.io/berriai/litellm:main-latest
+    profiles: ["litellm"]
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      OLLAMA_BASE_URL: "${OLLAMA_BASE_URL:-http://host.docker.internal:11434}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - ./configs/litellm_config.yaml:/app/config.yaml:ro
+
 volumes:
   elasticsearch_data:
