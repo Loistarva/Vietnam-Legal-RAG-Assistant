@@ -1,0 +1,19 @@
+enabled: false
+extraction_version: metadata_extraction_v1
+max_ids_per_field: 30
+fallback_on_empty: true
+document_type_keywords:
+  nghị định: Nghị định
+  thông tư liên tịch: Thông tư liên tịch
+  thông tư: Thông tư
+  nghị quyết: Nghị quyết
+issuing_body_keywords:
+  chính phủ: Chính phủ
+  bộ tư pháp: Bộ Tư pháp
+  bộ y tế: Bộ Y tế
+  quốc hội: Quốc hội
+  hội đồng thẩm phán: Hội đồng Thẩm phán Tòa án nhân dân tối cao
+  tòa án nhân dân tối cao: Tòa án nhân dân tối cao
+  tandtc: Tòa án nhân dân tối cao
+  viện kiểm sát nhân dân tối cao: Viện kiểm sát nhân dân tối cao
+  vksndtc: Viện kiểm sát nhân dân tối cao

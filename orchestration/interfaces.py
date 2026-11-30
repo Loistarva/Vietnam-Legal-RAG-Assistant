@@ -31,7 +31,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any, Protocol, runtime_checkable
 
-from schemas.models import ContextPayload, GroundingResult, LLMResponse, LogEvent, RouteDecision
+from schemas.models import ContextPayload, GroundingResult, LLMResponse, LogEvent, MetadataFilters, RouteDecision
 
 
 @runtime_checkable
@@ -47,7 +47,8 @@ class RetrievalSource(Protocol):
 
     Becomes ``RetrievalBundle`` once its ``week10_v1.1`` fields are in the contract (SRS 5.6)."""
 
-    def fetch(self, *, query_id: str, query: str, as_of_date: str) -> Mapping[str, Any]: ...
+    def fetch(self, *, query_id: str, query: str, as_of_date: str,
+              metadata_filters: MetadataFilters | None = None) -> Mapping[str, Any]: ...
 
 
 class ContextAggregator(Protocol):

@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from agent.router.adapter import RuleRouterAdapter
+from agent.router.metadata_extraction import MetadataFilterExtractor, load_metadata_extraction_config
 from monitoring.pii_masker import PIIMasker
 from monitoring.structured_logger import StructuredLogger
 from orchestration.ask_service import AskService
@@ -40,6 +41,7 @@ class ServiceSettings:
     qdrant_path: str | None = None
     event_log: str | None = None
     clarification_catalog: str | None = None
+    metadata_extraction_config: str | None = None
     regeneration_enabled: bool = True
 
     @classmethod
@@ -59,7 +61,8 @@ class ServiceSettings:
         return cls(mode=mode, regeneration_enabled=regeneration == "on",
                    precomputed=get("RAG_PRECOMPUTED"), elasticsearch_url=get("ELASTICSEARCH_URL"),
                    qdrant_url=get("QDRANT_URL"), qdrant_path=get("QDRANT_PATH"), event_log=get("LEGAL_RAG_EVENT_LOG"),
-                   clarification_catalog=get("LEGAL_RAG_CLARIFICATION_CATALOG"))
+                   clarification_catalog=get("LEGAL_RAG_CLARIFICATION_CATALOG"),
+                   metadata_extraction_config=get("LEGAL_RAG_METADATA_EXTRACTION_CONFIG"))
 
 
 def parse_api_keys(value: str) -> tuple[str, ...]:
@@ -89,9 +92,16 @@ def build_ask_service(settings: ServiceSettings | None = None, *, sink: EventSin
                                   qdrant_url=settings.qdrant_url, qdrant_path=settings.qdrant_path,
                                   run_mode=PRODUCTION_RUN_MODE, regeneration=regeneration)
     router = RuleRouterAdapter()
+    meta_config = (
+        load_metadata_extraction_config(settings.metadata_extraction_config)
+        if settings.metadata_extraction_config
+        else load_metadata_extraction_config()
+    )
+    metadata_extractor = MetadataFilterExtractor(meta_config) if meta_config.enabled else None
     if sink is None:
         sink = build_event_sink(settings, secret_values=secret_values)
-    return AskService(router, pipeline, sink=sink, clarification_catalog=catalog)
+    return AskService(router, pipeline, sink=sink, clarification_catalog=catalog,
+                      metadata_extractor=metadata_extractor)
 
 
 __all__ = ["PRODUCTION_RUN_MODE", "ServiceSettings", "build_ask_service", "build_event_sink", "parse_api_keys"]

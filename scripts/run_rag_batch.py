@@ -428,6 +428,7 @@ def preflight_ollama() -> dict[str, Any]:
         "hyde_enabled": False,
         "judge_enabled": False,
         "regeneration_enabled": False,
+        "metadata_extraction_enabled": False,
         "python_version": sys.version.split()[0],
         "python_implementation": platform.python_implementation(),
         "platform": platform.platform(),
@@ -436,7 +437,8 @@ def preflight_ollama() -> dict[str, Any]:
 
 def build_run_manifest(input_path: Path, benchmark_path: Path, runner: str,
                        results_path: Path,
-                       runtime_snapshot: dict[str, Any] | None = None) -> dict[str, Any]:
+                       runtime_snapshot: dict[str, Any] | None = None,
+                       *, metadata_extraction_enabled: bool = False) -> dict[str, Any]:
     retrieval_config = ROOT / "retrieval/config.yaml"
     rerank_config = ROOT / "reranking/config.yaml"
     corpus = ROOT / "data/chunking_output/chunks.jsonl"
@@ -484,6 +486,7 @@ def build_run_manifest(input_path: Path, benchmark_path: Path, runner: str,
         "corpus_sha256": corpus_sha,
         "precomputed_artifact": precomputed,
         "as_of_date_source": "benchmark",
+        "metadata_extraction_enabled": bool(metadata_extraction_enabled),
         "results_path": _repo_path(results_path),
         "runtime": runtime_snapshot,
     }
@@ -527,10 +530,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--require-clean-checkout", action="store_true",
                         help="Chỉ chạy nếu HEAD đã có trên upstream và working tree sạch, kể cả untracked files.")
     parser.add_argument(
+        "--metadata-extraction", action="store_true",
+        help="Bật trích bộ lọc metadata (FR2.2) cho lượt đo Dev; luôn tắt cho lượt official.",
+    )
+    parser.add_argument(
         "--prepare-only", action="store_true",
         help="Chỉ nạp, resolve và kiểm tra query; không gọi runner hoặc ghi output batch.",
     )
     args = parser.parse_args(argv)
+    if args.metadata_extraction and (args.allow_test_split or args.require_clean_checkout):
+        print(
+            "Không được bật --metadata-extraction cho lượt chạy official "
+            "(--allow-test-split hoặc --require-clean-checkout).",
+            file=sys.stderr,
+        )
+        return 2
     if not args.prepare_only and not args.output_dir and not args.output:
         print(
             "Để chạy batch cần --output-dir hoặc --output.",
@@ -582,26 +596,37 @@ def main(argv: Sequence[str] | None = None) -> int:
         errors_path = output_dir / "errors.jsonl" if not args.output else results_path.with_name(results_path.stem + "_errors.jsonl")
         manifest_path = output_dir / "run_manifest.json"
         runtime_snapshot = preflight_ollama() if args.runner == DEFAULT_RUNNER else None
+        if runtime_snapshot is not None:
+            runtime_snapshot["metadata_extraction_enabled"] = bool(args.metadata_extraction)
         expected_manifest = build_run_manifest(
-            input_path, benchmark_path, args.runner, results_path, runtime_snapshot
+            input_path, benchmark_path, args.runner, results_path, runtime_snapshot,
+            metadata_extraction_enabled=bool(args.metadata_extraction),
         )
         manifest = prepare_run_manifest(manifest_path, expected_manifest, results_path)
         writer = JsonlWriter(results_path, errors_path)
         for error in errors:
             writer.write_input_error(error)
         runner = load_runner(args.runner) if queries else None
-        counts = (
-            execute_batch(
-                queries,
-                runner,
-                writer,
-                on_progress=lambda position, total, query_id, status: print(
-                    f"[{position}/{total}] {status} {query_id}"
-                ),
+        prev_meta_env = os.environ.get("RAG_METADATA_EXTRACTION")
+        os.environ["RAG_METADATA_EXTRACTION"] = "1" if args.metadata_extraction else "0"
+        try:
+            counts = (
+                execute_batch(
+                    queries,
+                    runner,
+                    writer,
+                    on_progress=lambda position, total, query_id, status: print(
+                        f"[{position}/{total}] {status} {query_id}"
+                    ),
+                )
+                if runner is not None
+                else {"succeeded": 0, "failed": 0, "skipped": 0}
             )
-            if runner is not None
-            else {"succeeded": 0, "failed": 0, "skipped": 0}
-        )
+        finally:
+            if prev_meta_env is None:
+                os.environ.pop("RAG_METADATA_EXTRACTION", None)
+            else:
+                os.environ["RAG_METADATA_EXTRACTION"] = prev_meta_env
     except (OSError, BatchInputError, subprocess.CalledProcessError) as exc:
         print(f"Batch execution setup failed: {exc}", file=sys.stderr)
         return 1

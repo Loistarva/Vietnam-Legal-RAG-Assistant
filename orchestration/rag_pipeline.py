@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import functools
 import hashlib
+import inspect
 import json
 import os
 import re
@@ -59,12 +60,14 @@ from reranking.confidence import (
 )
 from reranking.context_builder import MAX_EVIDENCE_ITEMS, build_context_payload
 from reranking.parent_context import ParentContextResolver, load_parent_context_config
+from retrieval.metadata_filters import metadata_matches, normalize_metadata_filters
 from retrieval.temporal import normalize_as_of_date
 from schemas.models import (
     ContextPayload,
     GroundingResult,
     LatencyBreakdown,
     LLMResponse,
+    MetadataFilters,
     RAGOutputRecord,
     TokenUsage,
 )
@@ -95,6 +98,24 @@ def count_cjk_chars(text: str) -> int:
 
 # Transport errors the client may retry (SRS 5.3.4, FR6.4-AC1)
 RETRYABLE_ERROR_CODES: frozenset[str] = frozenset({"LLM_TIMEOUT", "LLM_UNAVAILABLE"})
+_EXTRACTION_TRACE_KEYS = ("version", "rules", "skipped", "document_mentions", "corpus_sha256")
+
+
+def _accepts_keyword(function: Any, name: str) -> bool:
+    try:
+        parameters = inspect.signature(function).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(p.name == name or p.kind is inspect.Parameter.VAR_KEYWORD for p in parameters)
+
+
+def _to_metadata_filters(filters: MetadataFilters | Mapping[str, Any] | None) -> MetadataFilters | None:
+    if filters is None:
+        return None
+    if isinstance(filters, MetadataFilters):
+        return filters if filters.model_dump(exclude_none=True) else None
+    normalized = normalize_metadata_filters(filters)
+    return MetadataFilters.model_validate(normalized) if normalized else None
 
 
 class CandidateSource(RetrievalSource, Protocol):
@@ -225,7 +246,8 @@ class PrecomputedRerankedSource:
             data = loaded if isinstance(loaded, list) else [loaded]
         return cls(data, source_path=str(source), **kwargs)
 
-    def fetch(self, *, query_id: str, query: str, as_of_date: str) -> Mapping[str, Any]:
+    def fetch(self, *, query_id: str, query: str, as_of_date: str,
+              metadata_filters: MetadataFilters | Mapping[str, Any] | None = None) -> Mapping[str, Any]:
         envelope = self.envelopes.get(query_id)
         if envelope is None:
             raise ValueError(f"Artifact precomputed không có query_id {query_id}")
@@ -234,7 +256,21 @@ class PrecomputedRerankedSource:
         saved = _envelope_facts(envelope)["as_of_date"]
         if saved != as_of_date:
             raise ValueError(f"{query_id}: artifact dùng as_of_date {saved!r}, lần chạy này {as_of_date!r}")
-        return envelope
+        normalized = normalize_metadata_filters(metadata_filters)
+        if not normalized:
+            return envelope
+        filtered_rows = []
+        for row in envelope.get("results") or []:
+            if metadata_matches(row, normalized):
+                copied = dict(row)
+                copied["rank"] = len(filtered_rows) + 1
+                filtered_rows.append(copied)
+        applied_json = MetadataFilters.model_validate(normalized).model_dump(mode="json", exclude_none=True)
+        existing_cfg = envelope.get("config")
+        updated_cfg = dict(existing_cfg) if isinstance(existing_cfg, Mapping) else {}
+        updated_cfg["filter_mode"] = "post_filter_precomputed"
+        updated_cfg["metadata_filters"] = applied_json
+        return {**envelope, "results": filtered_rows, "config": updated_cfg}
 
 
 class LivePipelineSource:
@@ -248,7 +284,14 @@ class LivePipelineSource:
             raise ValueError("Pipeline live phải có reranker (Top-50 -> Top-5)")
         self.pipeline = pipeline
 
-    def fetch(self, *, query_id: str, query: str, as_of_date: str) -> Mapping[str, Any]:
+    def fetch(self, *, query_id: str, query: str, as_of_date: str,
+              metadata_filters: MetadataFilters | Mapping[str, Any] | None = None) -> Mapping[str, Any]:
+        applied = _to_metadata_filters(metadata_filters)
+        if applied is not None:
+            return self.pipeline.run(
+                query, query_id=query_id, as_of_date=as_of_date,
+                metadata_filters=applied.model_dump(exclude_none=True),
+            )
         return self.pipeline.run(query, query_id=query_id, as_of_date=as_of_date)
 
 
@@ -459,8 +502,20 @@ class RAGPipeline:
             raise ValueError(f"{query_id}: results phải có rank nguyên tăng dần")
         return rows[:self.rerank_top_k]
 
+    def _fetch(self, *, query_id: str, query: str, as_of_date: str,
+               metadata_filters: MetadataFilters | None) -> Mapping[str, Any]:
+        if _accepts_keyword(self.source.fetch, "metadata_filters"):
+            return self.source.fetch(query_id=query_id, query=query, as_of_date=as_of_date,
+                                     metadata_filters=metadata_filters)
+        if metadata_filters is not None:
+            raise TypeError(f"Candidate source {self.source.name!r} không hỗ trợ metadata_filters")
+        return self.source.fetch(query_id=query_id, query=query, as_of_date=as_of_date)
+
     def run(self, *, query_id: str, query: str, as_of_date: str, as_of_date_source: str,
-            events: StageEmitter | None = None) -> RAGRunResult:
+            events: StageEmitter | None = None,
+            metadata_filters: MetadataFilters | Mapping[str, Any] | None = None,
+            extraction_trace: Mapping[str, Any] | None = None,
+            fallback_on_empty: bool = True) -> RAGRunResult:
         """``events`` receives one LogEvent per stage (retrieval, rerank, confidence, context,
         llm, citation, gate) with the same ``query_id``; it never gets query, prompt or answer text."""
         if not isinstance(query_id, str) or not query_id.strip():
@@ -469,6 +524,8 @@ class RAGPipeline:
             raise ValueError("query không được rỗng")
         query_id, query = query_id.strip(), query.strip()
         as_of_date = normalize_as_of_date(as_of_date)
+        applied_filters = _to_metadata_filters(metadata_filters)
+        track_metadata_trace = applied_filters is not None or extraction_trace is not None
         events = events or StageEmitter(query_id)
         if events.query_id != query_id:
             raise ValueError(f"StageEmitter của {events.query_id!r} không dùng được cho {query_id!r}")
@@ -476,10 +533,20 @@ class RAGPipeline:
 
         events.emit("retrieval", "retrieval_started", "started", candidate_source=self.source.name,
                     as_of_date=as_of_date, as_of_date_source=as_of_date_source)
-        envelope = self.source.fetch(query_id=query_id, query=query, as_of_date=as_of_date)
+        envelope = self._fetch(query_id=query_id, query=query, as_of_date=as_of_date,
+                               metadata_filters=applied_filters)
+        rows = self._rows(envelope, query_id)
+        metadata_filter_fallback: str | None = None
+        effective_filters = applied_filters
+        if applied_filters is not None and fallback_on_empty and not rows:
+            metadata_filter_fallback = "no_match"
+            effective_filters = None
+            events.emit("retrieval", "metadata_filter_dropped", "fallback", reason="no_match")
+            envelope = self._fetch(query_id=query_id, query=query, as_of_date=as_of_date,
+                                   metadata_filters=None)
+            rows = self._rows(envelope, query_id)
         retrieval_ms = (round((time.perf_counter() - started) * 1000.0, 2)
                         if getattr(self.source, "measures_retrieval", False) else None)
-        rows = self._rows(envelope, query_id)
         events.emit("retrieval", "retrieval_finished", "ok", duration_ms=retrieval_ms,
                     candidate_source=self.source.name, candidate_count=len(rows),
                     corpus_version=self.versions.corpus_version, corpus_hash=self.versions.corpus_version,
@@ -509,11 +576,35 @@ class RAGPipeline:
         }
         retrieval_config = envelope.get("config")
         cfg = retrieval_config if isinstance(retrieval_config, Mapping) else {}
-        trace["filters"] = {
-            "as_of_date": as_of_date,
-            "temporal_filter": cfg.get("temporal_filter"),
-            "metadata_filters": cfg.get("metadata_filters"),
-        }
+        if track_metadata_trace:
+            filter_mode = (
+                "post_filter_precomputed"
+                if isinstance(self.source, PrecomputedRerankedSource)
+                or cfg.get("filter_mode") == "post_filter_precomputed"
+                or self.source.name == "precomputed"
+                else "prefilter"
+            )
+            safe_extraction = (
+                {key: extraction_trace[key] for key in _EXTRACTION_TRACE_KEYS if key in extraction_trace}
+                if extraction_trace is not None else None
+            )
+            trace["filters"] = {
+                "as_of_date": as_of_date,
+                "temporal_filter": cfg.get("temporal_filter"),
+                "metadata_filters": (
+                    effective_filters.model_dump(mode="json", exclude_none=True)
+                    if effective_filters is not None else None
+                ),
+                "filter_mode": filter_mode,
+                "metadata_filter_fallback": metadata_filter_fallback,
+                "extraction": safe_extraction,
+            }
+        else:
+            trace["filters"] = {
+                "as_of_date": as_of_date,
+                "temporal_filter": cfg.get("temporal_filter"),
+                "metadata_filters": cfg.get("metadata_filters"),
+            }
         parent_summary = (envelope.get("stats") or {}).get("parent_context")
         if isinstance(parent_summary, Mapping):
             trace["parent_context"] = dict(parent_summary)
@@ -719,6 +810,7 @@ def build_pipeline(*, precomputed: str | Path | None = None, generator: Generato
 
 
 _DEFAULT_PIPELINE: RAGPipeline | None = None
+_DEFAULT_METADATA_EXTRACTOR: Any | None = None
 
 
 def run_rag(query: Mapping[str, Any]) -> dict[str, Any]:
@@ -726,15 +818,28 @@ def run_rag(query: Mapping[str, Any]) -> dict[str, Any]:
 
     Built once per process from ``RAG_PRECOMPUTED`` (artifact path) or, when unset, live
     retrieval from ``ELASTICSEARCH_URL``/``QDRANT_PATH``. The date always comes from the
-    benchmark row (``as_of_date_source="benchmark"``).
+    benchmark row (``as_of_date_source="benchmark"``). Metadata filter extraction (FR2.2)
+    is OFF by default and enabled only for Dev experiments via ``RAG_METADATA_EXTRACTION=1``.
     """
-    global _DEFAULT_PIPELINE
+    global _DEFAULT_PIPELINE, _DEFAULT_METADATA_EXTRACTOR
     if _DEFAULT_PIPELINE is None:
         _DEFAULT_PIPELINE = build_pipeline(precomputed=os.getenv("RAG_PRECOMPUTED") or None,
                                            elasticsearch_url=os.getenv("ELASTICSEARCH_URL"),
                                            qdrant_path=os.getenv("QDRANT_PATH"))
+    run_kwargs: dict[str, Any] = {}
+    if os.getenv("RAG_METADATA_EXTRACTION") == "1":
+        if _DEFAULT_METADATA_EXTRACTOR is None:
+            from agent.router.metadata_extraction import MetadataFilterExtractor, load_metadata_extraction_config
+
+            config = load_metadata_extraction_config()
+            _DEFAULT_METADATA_EXTRACTOR = MetadataFilterExtractor(config.model_copy(update={"enabled": True}))
+        extracted = _DEFAULT_METADATA_EXTRACTOR.extract(query["query"])
+        run_kwargs["metadata_filters"] = extracted.metadata_filters
+        run_kwargs["extraction_trace"] = extracted.trace
+        run_kwargs["fallback_on_empty"] = _DEFAULT_METADATA_EXTRACTOR.config.fallback_on_empty
     result = _DEFAULT_PIPELINE.run(query_id=query["query_id"], query=query["query"],
-                                   as_of_date=query["as_of_date"], as_of_date_source="benchmark")
+                                   as_of_date=query["as_of_date"], as_of_date_source="benchmark",
+                                   **run_kwargs)
     return result.record.model_dump(mode="json")
 
 
