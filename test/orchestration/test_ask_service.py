@@ -223,10 +223,33 @@ def test_one_query_id_through_every_stage_and_no_text_in_events():
         assert text not in dumped
 
 
-def test_generated_query_ids_are_unique():
-    service, *_ = make_service()
-    ids = {ask(service).response.query_id for _ in range(5)}
-    assert len(ids) == 5 and all(i.startswith("q_") for i in ids)
+@pytest.mark.req("FR7.1-AC2")
+def test_generated_query_ids_are_unique_and_request_id_is_echoed():
+    service, *_ = make_service(FixedRouter("NON_LEGAL", "GENERAL_CHAT"))
+    responses = [ask(service, request_id=f"client-{n}").response for n in range(1000)]
+    ids = {response.query_id for response in responses}
+    assert len(ids) == 1000 and all(i.startswith("q_") for i in ids)
+    assert [response.request_id for response in responses] == [f"client-{n}" for n in range(1000)]
+
+
+@pytest.mark.req("FR7.1-AC1")
+@pytest.mark.parametrize(("router", "min_events"), [
+    (FixedRouter("LEGAL_IN_SCOPE", "LEGAL_RETRIEVAL"), 10),
+    (FixedRouter("NON_LEGAL", "GENERAL_CHAT"), 2),
+    (FixedRouter("LEGAL_OUT_OF_SCOPE", "POLICY_ABSTENTION"), 2),
+])
+def test_session_id_is_on_every_event_of_the_request(router, min_events):
+    service, _, _, sink = make_service(router)
+    ask(service, session_id="sess-fr71")
+    assert len(sink.events) >= min_events
+    assert [e.masked_metadata.get("session_id") for e in sink.events] == ["sess-fr71"] * len(sink.events)
+
+
+@pytest.mark.req("FR7.1-AC1")
+def test_events_have_no_session_key_without_session_id():
+    service, _, _, sink = make_service()
+    ask(service)
+    assert sink.events and all("session_id" not in e.masked_metadata for e in sink.events)
 
 
 @pytest.mark.parametrize(("query", "as_of_date", "expected", "source"), [

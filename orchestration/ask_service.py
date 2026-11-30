@@ -121,7 +121,8 @@ class AskService:
         started = time.perf_counter()
         query_id = query_id or request.query_id or new_query_id()
         collector = ListEventSink()
-        events = StageEmitter(query_id, FanOutSink([self.sink, sink, collector]))
+        events = StageEmitter(query_id, FanOutSink([self.sink, sink, collector]),
+                              context={"session_id": request.session_id})
         as_of_date, as_of_date_source = self._resolve_date(request)
 
         try:

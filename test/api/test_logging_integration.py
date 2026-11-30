@@ -39,6 +39,7 @@ def read_log(logger, path):
     return path.read_text(encoding="utf-8")
 
 
+@pytest.mark.req("FR1.9-AC1")
 @pytest.mark.req("FR9.9-AC1")
 def test_gate_pass_logs_correlated_stages_in_order(logged_api):
     client, logger, path = logged_api
@@ -63,6 +64,24 @@ def test_greeting_logs_only_short_route(logged_api):
     assert response.status_code == 200
     assert response.json()["route"] == "NON_LEGAL"
     assert {json.loads(line)["stage"] for line in read_log(logger, path).splitlines()} == {"api", "router", "response"}
+
+
+@pytest.mark.req("FR7.1-AC1")
+@pytest.mark.req("FR7.1-AC2")
+@pytest.mark.parametrize("endpoint", [ASK, f"{ASK}/stream"], ids=["json", "sse"])
+def test_session_id_on_every_logged_event_and_request_id_echoed(logged_api, endpoint):
+    client, logger, path = logged_api
+    body = {**LEGAL, "session_id": "sess-api-fr71", "request_id": "client-req-7"}
+    response = client.post(endpoint, headers=AUTH, json=body)
+    assert response.status_code == 200
+    events = [LogEvent.model_validate_json(line) for line in read_log(logger, path).splitlines()]
+    assert {e.stage for e in events} >= {"api", "router", "retrieval", "llm", "gate", "response"}
+    assert [e.masked_metadata.get("session_id") for e in events] == ["sess-api-fr71"] * len(events)
+    if endpoint == ASK:
+        assert response.json()["request_id"] == "client-req-7"
+    else:
+        final = [line for line in response.text.splitlines() if line.startswith("data:")][-1]
+        assert json.loads(final.removeprefix("data:"))["request_id"] == "client-req-7"
 
 
 @pytest.mark.req("IR2.5-AC2")
