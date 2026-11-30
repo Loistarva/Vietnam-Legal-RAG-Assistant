@@ -12,7 +12,7 @@ from orchestration.wiring import ServiceSettings, build_ask_service
 def test_p95_for_200_verified_answer_hits():
     service = build_ask_service(ServiceSettings(mode="mock", cache_enabled=True))
     key = "local cache latency test"
-    app = create_app(settings=ApiSettings(api_keys=key), service=service)
+    app = create_app(settings=ApiSettings(api_keys=key, rate_limit_enabled=False), service=service)
     with TestClient(app, headers={"X-API-Key": key}) as client:
         query = {"query": "Nam phải đủ bao nhiêu tuổi để kết hôn?"}
         assert client.post("/api/v1/ask", json=query).json()["status"] == "SUCCESS"
