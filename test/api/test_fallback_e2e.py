@@ -29,7 +29,7 @@ from orchestration.fakes import FixtureSource, build_mock_pipeline
 from orchestration.wiring import ServiceSettings, build_ask_service, build_event_sink
 from schemas.models import AskResponse
 
-API_KEY = "test-key-0123456789abcdef"
+API_KEY = "fallback-e2e-configured-test-key"
 AUTH = {"X-API-Key": API_KEY}
 LEGAL_QUERY = "Nam phải đủ bao nhiêu tuổi để kết hôn?"
 ASK_PATH = "/api/v1/ask"
