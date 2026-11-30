@@ -33,8 +33,6 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8")
 
-import yaml
-
 ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
@@ -47,6 +45,8 @@ from generation.prompt_builder import (
     get_prompt_hash,
 )
 from model_gateway.llm_gateway import DEFAULT_CONFIG_PATH, QwenGateway
+from reranking.parent_context import load_parent_context_config
+from reranking.reranker import load_reranker_config
 from schemas.models import CandidateChunk, ContextPayload, EvidenceItem, LLMResponse
 
 DEFAULT_QUERY_ID = "HN_003"  # Dev, source_checked, không thuộc 30 ID official
@@ -72,9 +72,10 @@ def load_dev_query(query_id: str) -> dict[str, Any]:
 
 
 def build_context_payload(query: dict[str, Any]) -> ContextPayload:
-    config = yaml.safe_load(RERANK_CONFIG.read_text(encoding="utf-8"))
-    top_k = int(config["reranker"]["rerank_top_k"])
-    max_chars = int(config["parent_context"]["max_context_chars"])
+    reranker_cfg = load_reranker_config(RERANK_CONFIG)
+    parent_cfg = load_parent_context_config(RERANK_CONFIG)
+    top_k = reranker_cfg.max_evidence
+    max_chars = parent_cfg.max_context_chars
 
     envelopes = json.loads(RERANK_RESULTS.read_text(encoding="utf-8"))
     envelope = next((e for e in envelopes if e["query_id"] == query["id"]), None)

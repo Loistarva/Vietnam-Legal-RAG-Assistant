@@ -9,4 +9,11 @@ confidence:
   score_field: reranker_score
   min_top1_score: 0.5
   min_evidence_score: 0.1
-  threshold_config_version: conf_v1_20261109
+  threshold_config_version: conf_v2_20261201
+
+mmr:
+  enabled: false
+  lambda: 0.7
+  same_parent_weight: 1.0
+  same_article_weight: 0.6
+  similarity: struct_jaccard_v1

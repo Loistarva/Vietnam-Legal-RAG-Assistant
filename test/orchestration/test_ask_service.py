@@ -82,7 +82,7 @@ def test_legal_pass_returns_answer_citations_and_evidence_after_gate():
     assert response.answer == MOCK_ANSWER  # disclaimer is its own field, not appended
     assert response.disclaimer and response.disclaimer not in response.answer
     assert [c.evidence_index for c in response.citations] == [1, 2]
-    assert [e.evidence_index for e in response.evidence] == [1, 2]
+    assert [e.evidence_index for e in response.evidence] == [1, 2, 3, 4, 5]
     assert response.request_id == "req-1"
     assert response.timings.llm_total_ms == 5.0
     assert (source.calls, generator.calls) == (1, 1)
@@ -215,8 +215,8 @@ def test_one_query_id_through_every_stage_and_no_text_in_events():
     service, _, _, sink = make_service()
     outcome = ask(service, query_id="qid-fixed")
     assert outcome.response.query_id == "qid-fixed"
-    assert [e.stage for e in sink.events] == ["router", "retrieval", "retrieval", "rerank", "confidence", "context", "llm",
-                                             "llm", "citation", "gate", "response"]
+    assert [e.stage for e in sink.events] == ["router", "retrieval", "retrieval", "rerank", "confidence",
+                                             "confidence", "context", "llm", "llm", "citation", "gate", "response"]
     assert {e.query_id for e in sink.events} == {"qid-fixed"}
     assert outcome.events == sink.events
     dumped = json.dumps([e.model_dump(mode="json") for e in sink.events], ensure_ascii=False)
