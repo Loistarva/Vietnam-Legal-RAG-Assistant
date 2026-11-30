@@ -15,9 +15,12 @@
             "enum": [
               "AUTH_REQUIRED",
               "INVALID_REQUEST",
+              "RATE_LIMITED",
+              "SESSION_NOT_FOUND",
               "ROUTE_POLICY",
               "RETRIEVAL_EMPTY",
               "LOW_CONFIDENCE",
+              "CLARIFICATION_LIMIT",
               "LLM_TIMEOUT",
               "LLM_UNAVAILABLE",
               "JSON_INVALID",
@@ -45,10 +48,11 @@
             "title": "Query Id"
           },
           "schema_version": {
-            "default": "week10_v1.1",
+            "default": "week14_v1.0",
             "enum": [
               "week10_v1.0",
-              "week10_v1.1"
+              "week10_v1.1",
+              "week14_v1.0"
             ],
             "title": "Schema Version",
             "type": "string"
@@ -104,10 +108,11 @@
             "title": "Request Id"
           },
           "schema_version": {
-            "default": "week10_v1.1",
+            "default": "week14_v1.0",
             "enum": [
               "week10_v1.0",
-              "week10_v1.1"
+              "week10_v1.1",
+              "week14_v1.0"
             ],
             "title": "Schema Version",
             "type": "string"
@@ -220,9 +225,12 @@
                 "enum": [
                   "AUTH_REQUIRED",
                   "INVALID_REQUEST",
+                  "RATE_LIMITED",
+                  "SESSION_NOT_FOUND",
                   "ROUTE_POLICY",
                   "RETRIEVAL_EMPTY",
                   "LOW_CONFIDENCE",
+                  "CLARIFICATION_LIMIT",
                   "LLM_TIMEOUT",
                   "LLM_UNAVAILABLE",
                   "JSON_INVALID",
@@ -283,13 +291,25 @@
             "type": "string"
           },
           "schema_version": {
-            "default": "week10_v1.1",
+            "default": "week14_v1.0",
             "enum": [
               "week10_v1.0",
-              "week10_v1.1"
+              "week10_v1.1",
+              "week14_v1.0"
             ],
             "title": "Schema Version",
             "type": "string"
+          },
+          "session_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Id"
           },
           "status": {
             "enum": [
@@ -321,6 +341,18 @@
         "additionalProperties": false,
         "description": "Thời gian từng bước và tổng thời gian cho API AskResponse (D3.1).",
         "properties": {
+          "cache_lookup_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cache Lookup Ms"
+          },
           "eval_ms": {
             "anyOf": [
               {
@@ -599,10 +631,11 @@
             "type": "boolean"
           },
           "schema_version": {
-            "default": "week10_v1.1",
+            "default": "week14_v1.0",
             "enum": [
               "week10_v1.0",
-              "week10_v1.1"
+              "week10_v1.1",
+              "week14_v1.0"
             ],
             "title": "Schema Version",
             "type": "string"
@@ -712,7 +745,7 @@
     }
   },
   "info": {
-    "description": "API hỏi đáp pháp luật Hôn nhân và gia đình. Contract `schemas/models.py` (`schema_version=week10_v1.1`). Mọi request hỏi đáp cần header `X-API-Key`.",
+    "description": "API hỏi đáp pháp luật Hôn nhân và gia đình. Contract `schemas/models.py` (`schema_version=week14_v1.0`). Mọi request hỏi đáp cần header `X-API-Key`.",
     "title": "Vietnam Legal RAG Assistant API",
     "version": "1.0.0"
   },

@@ -25,8 +25,8 @@ from pydantic import (
     model_validator,
 )
 
-SchemaVersionType = Literal["week10_v1.0", "week10_v1.1"]
-SCHEMA_VERSION: SchemaVersionType = "week10_v1.1"
+SchemaVersionType = Literal["week10_v1.0", "week10_v1.1", "week14_v1.0"]
+SCHEMA_VERSION: SchemaVersionType = "week14_v1.0"
 JSON_SCHEMA_DRAFT = "https://json-schema.org/draft/2020-12/schema"
 
 AsOfDateSource = Literal["benchmark", "query_text", "user_input", "system_today"]
@@ -36,7 +36,9 @@ ResponseStatus = Literal["SUCCESS", "NEEDS_CLARIFICATION", "ABSTAIN", "ERROR"]
 GroundingStatus = Literal["PASS", "FAIL", "NOT_RUN", "ABSTAIN", "NEEDS_CLARIFICATION"]
 EventStage = Literal[
     "api",
+    "session",
     "router",
+    "cache",
     "retrieval",
     "rerank",
     "confidence",
@@ -49,9 +51,12 @@ EventStage = Literal[
 ErrorCode = Literal[
     "AUTH_REQUIRED",
     "INVALID_REQUEST",
+    "RATE_LIMITED",
+    "SESSION_NOT_FOUND",
     "ROUTE_POLICY",
     "RETRIEVAL_EMPTY",
     "LOW_CONFIDENCE",
+    "CLARIFICATION_LIMIT",
     "LLM_TIMEOUT",
     "LLM_UNAVAILABLE",
     "JSON_INVALID",
@@ -59,9 +64,18 @@ ErrorCode = Literal[
     "GROUNDING_FAIL",
     "INTERNAL_ERROR",
 ]
-_ABSTAIN_ERROR_CODES = {"ROUTE_POLICY", "RETRIEVAL_EMPTY", "LOW_CONFIDENCE", "GROUNDING_FAIL"}
+_ABSTAIN_ERROR_CODES = {
+    "ROUTE_POLICY",
+    "RETRIEVAL_EMPTY",
+    "LOW_CONFIDENCE",
+    "CLARIFICATION_LIMIT",
+    "GROUNDING_FAIL",
+}
 # Gate FAIL vì JSON hỏng / citation sai vẫn abstain (Sprint 10 mục 4), giữ mã cụ thể.
 _GATE_FAIL_ERROR_CODES = {"JSON_INVALID", "CITATION_INVALID"}
+SESSION_ID_REGEX = re.compile(r"^s_[A-Za-z0-9_-]{32}$")
+MAX_METADATA_FILTER_IDS = 30
+MAX_SESSION_LOOKUP_IDS = 50
 
 _ROUTER_ROUTE_MAP: dict[str, RouteType] = {
     "LEGAL_HNGD": "LEGAL_IN_SCOPE",
@@ -344,13 +358,16 @@ class RouteDecision(StrictBaseModel):
 
 
 class MetadataFilters(StrictBaseModel):
-    """Serializable exact-match filters shared by BM25 and Dense retrieval."""
+    """Serializable exact-match and list-membership filters shared by BM25 and Dense retrieval."""
     document_type: str | None = None
     document_number: str | None = None
     document_id: str | None = None
     article_id: str | None = None
     clause_id: str | None = None
     validity_status: str | None = None
+    document_ids: list[str] | None = None
+    article_ids: list[str] | None = None
+    clause_ids: list[str] | None = None
 
     @field_validator(
         "document_type", "document_number", "document_id", "article_id", "clause_id", "validity_status",
@@ -360,6 +377,35 @@ class MetadataFilters(StrictBaseModel):
         if value is None:
             return None
         return _non_empty_field(value, info.field_name)
+
+    @field_validator("document_ids", "article_ids", "clause_ids")
+    @classmethod
+    def validate_filter_id_lists(cls, value: list[str] | None, info) -> list[str] | None:
+        if value is None:
+            return None
+        if not value:
+            raise ValueError(f"Trường '{info.field_name}' phải có ít nhất 1 phần tử khi được truyền")
+        if len(value) > MAX_METADATA_FILTER_IDS:
+            raise ValueError(
+                f"Trường '{info.field_name}' không được vượt quá {MAX_METADATA_FILTER_IDS} phần tử"
+            )
+        cleaned = [_non_empty_field(item, info.field_name) for item in value]
+        if len(set(cleaned)) != len(cleaned):
+            raise ValueError(f"Trường '{info.field_name}' không được chứa giá trị trùng lặp")
+        return cleaned
+
+    @model_validator(mode="after")
+    def validate_exclusive_single_and_list_fields(self) -> "MetadataFilters":
+        for single_field, list_field in (
+            ("document_id", "document_ids"),
+            ("article_id", "article_ids"),
+            ("clause_id", "clause_ids"),
+        ):
+            if getattr(self, single_field) is not None and getattr(self, list_field) is not None:
+                raise ValueError(
+                    f"Không được truyền đồng thời '{single_field}' và '{list_field}' trong MetadataFilters"
+                )
+        return self
 
 
 class RetrievalLatencyBreakdown(StrictBaseModel):
@@ -797,6 +843,7 @@ class RAGOutputRecord(StrictBaseModel):
 class AskTimings(LatencyBreakdown):
     """Thời gian từng bước và tổng thời gian cho API AskResponse (D3.1)."""
     total_ms: float | None = Field(default=None, ge=0)
+    cache_lookup_ms: float | None = Field(default=None, ge=0)
 
 
 class ErrorDetail(StrictBaseModel):
@@ -815,6 +862,7 @@ class AskResponse(StrictBaseModel):
     schema_version: SchemaVersionType = SCHEMA_VERSION
     query_id: str = Field(..., min_length=1)
     request_id: str | None = None
+    session_id: str | None = None
     as_of_date: str
     as_of_date_source: AsOfDateSource
     status: ResponseStatus
@@ -836,12 +884,12 @@ class AskResponse(StrictBaseModel):
     def validate_required_fields(cls, v: str, info) -> str:
         return _non_empty_field(v, info.field_name)
 
-    @field_validator("request_id")
+    @field_validator("request_id", "session_id")
     @classmethod
-    def validate_optional_request_id(cls, v: str | None) -> str | None:
+    def validate_optional_request_id(cls, v: str | None, info) -> str | None:
         if v is None:
             return None
-        return _non_empty_field(v, "request_id")
+        return _non_empty_field(v, info.field_name)
 
     @field_validator("as_of_date")
     @classmethod
@@ -900,6 +948,15 @@ class AskResponse(StrictBaseModel):
                 if self.grounding_status != "FAIL":
                     raise ValueError(
                         f"status='ABSTAIN' với error_code='{self.error_code}' bắt buộc grounding_status='FAIL'"
+                    )
+            elif self.error_code == "CLARIFICATION_LIMIT":
+                if self.grounding_status != "NOT_RUN":
+                    raise ValueError(
+                        "status='ABSTAIN' với error_code='CLARIFICATION_LIMIT' bắt buộc grounding_status='NOT_RUN'"
+                    )
+                if not self.abstention_message or not self.abstention_message.strip():
+                    raise ValueError(
+                        "status='ABSTAIN' với error_code='CLARIFICATION_LIMIT' bắt buộc có abstention_message không rỗng"
                     )
             elif self.error_code is not None and self.error_code not in _ABSTAIN_ERROR_CODES:
                 raise ValueError(
@@ -969,6 +1026,130 @@ class LogEvent(StrictBaseModel):
         except ValueError as exc:
             raise ValueError(f"Trường 'timestamp' phải chuẩn ISO-8601, nhận được: '{text}'") from exc
         return text
+
+
+def _validate_session_id(value: str, field_name: str = "session_id") -> str:
+    cleaned = _non_empty_field(value, field_name)
+    if not SESSION_ID_REGEX.match(cleaned):
+        raise ValueError(f"Trường '{field_name}' không khớp mẫu mã phiên hợp lệ (^s_[A-Za-z0-9_-]{{32}}$)")
+    return cleaned
+
+
+def _validate_iso_timestamp(value: str, field_name: str) -> str:
+    text = _non_empty_field(value, field_name)
+    try:
+        datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(f"Trường '{field_name}' phải chuẩn ISO-8601, nhận được: '{text}'") from exc
+    return text
+
+
+class SessionLookupRequest(StrictBaseModel):
+    """POST /api/v1/sessions/lookup request body (FR7.5, week14_v1.0)."""
+    schema_version: SchemaVersionType = SCHEMA_VERSION
+    session_ids: list[str]
+
+    @field_validator("session_ids")
+    @classmethod
+    def validate_session_ids(cls, value: list[str]) -> list[str]:
+        if not value:
+            raise ValueError("session_ids không được rỗng")
+        if len(value) > MAX_SESSION_LOOKUP_IDS:
+            raise ValueError(f"session_ids không được vượt quá {MAX_SESSION_LOOKUP_IDS} phần tử")
+        cleaned = [_validate_session_id(item, "session_ids") for item in value]
+        if len(set(cleaned)) != len(cleaned):
+            raise ValueError("session_ids không được chứa giá trị trùng lặp")
+        return cleaned
+
+
+class SessionSummary(StrictBaseModel):
+    """Metadata summary of one active session (FR7.5, week14_v1.0)."""
+    session_id: str
+    title: str = Field(..., min_length=1)
+    created_at: str
+    last_turn_at: str
+    turn_count: int = Field(..., ge=0)
+
+    @field_validator("session_id")
+    @classmethod
+    def validate_sid(cls, value: str) -> str:
+        return _validate_session_id(value, "session_id")
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str) -> str:
+        return _non_empty_field(value, "title")
+
+    @field_validator("created_at", "last_turn_at")
+    @classmethod
+    def validate_ts(cls, value: str, info) -> str:
+        return _validate_iso_timestamp(value, info.field_name)
+
+
+class SessionLookupResponse(StrictBaseModel):
+    """POST /api/v1/sessions/lookup response body (FR7.5, week14_v1.0)."""
+    schema_version: SchemaVersionType = SCHEMA_VERSION
+    sessions: list[SessionSummary] = Field(default_factory=list)
+
+
+class SessionTurnsRequest(StrictBaseModel):
+    """POST /api/v1/sessions/turns request body (FR7.5, week14_v1.0)."""
+    schema_version: SchemaVersionType = SCHEMA_VERSION
+    session_id: str
+
+    @field_validator("session_id")
+    @classmethod
+    def validate_sid(cls, value: str) -> str:
+        return _validate_session_id(value, "session_id")
+
+
+class SessionTurn(StrictBaseModel):
+    """One stored conversation turn returned by /api/v1/sessions/turns (FR7.2, FR7.5)."""
+    turn_index: int = Field(..., ge=1)
+    query_id: str = Field(..., min_length=1)
+    asked_at: str
+    question: str = Field(..., min_length=1)
+    display: dict[str, Any]
+    clarification_round: int = Field(default=0, ge=0)
+
+    @field_validator("query_id", "question")
+    @classmethod
+    def validate_text(cls, value: str, info) -> str:
+        return _non_empty_field(value, info.field_name)
+
+    @field_validator("asked_at")
+    @classmethod
+    def validate_asked_at(cls, value: str) -> str:
+        return _validate_iso_timestamp(value, "asked_at")
+
+
+class SessionTurnsResponse(StrictBaseModel):
+    """POST /api/v1/sessions/turns response body (FR7.5, week14_v1.0)."""
+    schema_version: SchemaVersionType = SCHEMA_VERSION
+    session_id: str
+    title: str = Field(..., min_length=1)
+    turns: list[SessionTurn] = Field(default_factory=list)
+
+    @field_validator("session_id")
+    @classmethod
+    def validate_sid(cls, value: str) -> str:
+        return _validate_session_id(value, "session_id")
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str) -> str:
+        return _non_empty_field(value, "title")
+
+
+class SessionDeleteRequest(StrictBaseModel):
+    """POST /api/v1/sessions/delete request body (FR7.4, FR7.5, week14_v1.0)."""
+    schema_version: SchemaVersionType = SCHEMA_VERSION
+    session_id: str
+
+    @field_validator("session_id")
+    @classmethod
+    def validate_sid(cls, value: str) -> str:
+        return _validate_session_id(value, "session_id")
 
 
 CANONICAL_SCHEMA_MODELS: dict[str, type[StrictBaseModel]] = {

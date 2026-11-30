@@ -3,7 +3,7 @@
 | Thuộc tính | Giá trị |
 | --- | --- |
 | Mã tài liệu | `VN-LEGAL-RAG-SRS` |
-| Phiên bản | **2.2.0 — tích hợp phân hệ Tóm tắt bản án pháp luật (Sprint 12, trạng thái `Proposed`, 25/11/2026), kế thừa bản 2.1.3 trên `testing` (2.1.2 & D-13 đã duyệt; FR7.5, IR1.8, D-14 còn `Proposed`; baseline 2.1 duyệt 16/11/2026)** |
+| Phiên bản | **2.3.0 — duyệt 7 feature spec lõi GĐ3 (`docs/feature_specs/`), chốt contract `week14_v1.0` (kế thừa `week10_v1.1`), chuyển `FR7.5` & `D-14` sang `Approved`, đánh dấu `Deferred (SRS 2.3.0)` cho 7 mục ngoài trọng tâm/quá tải GPU 4 GB, 01/12/2026** |
 | Thay thế | SRS 1.0. Giữ nghĩa của FR1–FR5 và NFR1–NFR3; thêm mã con và nhóm mới. |
 | Kiến trúc tham chiếu | [`architecture/system_architecture.drawio`](../architecture/system_architecture.drawio). Phần Retrieval và Knowledge Base của sơ đồ là **chuẩn bắt buộc**; các phần khác là kiến trúc mục tiêu, được làm rõ trong tài liệu này. |
 | Tài liệu liên quan | [BRD 2.2.0](BRD.md) · [Ma trận truy vết và trạng thái](requirements_traceability.md) · quy ước hợp đồng (`schemas/models.py`) và quyền sở hữu module của dự án · [Mẫu feature spec](feature_specs/TEMPLATE.md) · [data_contract.md](data_contract.md) · [metric_definitions_v1.md](../evaluation/metric_definitions_v1.md) |
@@ -22,6 +22,7 @@
 | 2.1.3 | 23/11/2026 | Đề xuất danh sách phiên "Gần đây" để liệt kê, mở lại và xóa nhiều cuộc hội thoại; IR1.1 chỉ hiển thị lịch sử của phiên đang mở và FR7.2 chỉ lưu lượt hỏi đáp, chưa có cách đọc lại. Thêm FR7.5 (API đọc và xóa phiên, lưu kèm phần đã hiển thị), IR1.8 (thanh bên trên UI), quyết định D-14 (phiên thuộc về ai khi chưa có tài khoản người dùng), dòng contract ở 5.6, hai mã mới vào danh sách cần feature spec cùng các điểm feature spec phải chốt (mục 11). Tất cả ở trạng thái `Proposed`, GĐ3; không đổi yêu cầu đã duyệt. |
 | 2.1.3 (bổ sung) | 23/11/2026 | Thêm D-13 (Top-k), Tech Lead duyệt 24/11/2026, theo cấu hình đang có trong code: `rerank_top_k = 5` vừa là số đầu ra reranker vừa là số evidence; bỏ thí nghiệm 5 so với 10 evidence. FR2.8 ghi giá trị hiện hành; tách `rerank_output_k = 10` làm cùng MMR (FR3.2). Không đổi contract, không đổi cấu hình đã khóa trong manifest Test (12.1). |
 | 2.2.0 | 25/11/2026 | Tích hợp phân hệ Tóm tắt bản án pháp luật HNGĐ (Sprint 12, trạng thái `Proposed`): bổ sung nhóm yêu cầu chức năng `FR10.1`–`FR10.8` (tách riêng kiểm tra `%PDF-` và TXT UTF-8 có/không BOM), phi chức năng `NFR10.1`–`NFR10.4` (công thức KPI, rubric `Expert Quality`, Official Run Policy & Run Manifest chuẩn `model_gateway/run_metadata.py`), bảng Error Contract `5.3.4b` cho `POST /api/v1/summarize` (tách `SUMMARY_QA_FAILED` HTTP 200 khỏi lỗi 4xx/5xx), lộ trình contract `week12_v1.0` (mục 5.6, Owner: Dev 3), và cập nhật sơ đồ `architecture/system_architecture.drawio`. |
+| 2.3.0 | 01/12/2026 | Duyệt 7 feature spec lõi GĐ3 trong `docs/feature_specs/` (FR3.2/FR2.8, FR2.2, FR6.3 LiteLLM Proxy, FR2.9/FR6.5, NFR3.2, FR7/FR3.5, FR8.9/FR8.10); chốt contract `week14_v1.0` kế thừa `week10_v1.1`; chuyển `FR7.5` và `D-14` sang `Approved`; chốt `D-16`–`D-20`; đánh dấu `Deferred (SRS 2.3.0)` cho `FR2.3`, `FR3.1` (LLM Judge), `FR5.3`, `FR9.11`, `IR1.7` (ReactJS), `IR1.8` (Recents JS), `IR2.4` (WebSocket). Cập nhật `FR2.2`, `FR2.8`, `FR2.9`, `FR6.1`/`FR6.3`, `FR7.1-AC1`, `FR9.9-AC1`, bảng `5.3.4`/`5.3.5`, mục `5.5`/`5.6` và mục `2.3`. |
 
 ---
 
@@ -155,23 +156,24 @@ Mỗi khối có một chỗ trong repo. Code mới của khối đặt vào đ�
 | Khối | Thư mục, file chính |
 | --- | --- |
 | Contract dùng chung | `schemas/models.py` (chỉ owner contract sửa), `schemas/generated/` (sinh tự động), `schemas/examples/` |
-| Heuristic Fast-Path, SuperRouter | `agent/router/rule_router.py` |
-| General Chat Responder, Active Clarification | chưa có trên `testing`; đặt trong `agent/` |
+| Heuristic Fast-Path, SuperRouter | `agent/router/rule_router.py`, `agent/router/metadata_extraction.py` |
+| General Chat Responder, Active Clarification | `agent/config.py`, `orchestration/clarification.py` |
 | Orchestrator, Policy Abstention, Grounding Gate | `orchestration/rag_pipeline.py` (`apply_grounding_gate`, `abstention_fields`), `orchestration/ask_service.py`, `orchestration/interfaces.py`, `orchestration/response_builder.py`, `orchestration/wiring.py` |
 | Kiểm tra trích dẫn của Gate | `grounding/citation_validator.py` |
-| Metadata & Temporal Pre-filter | `retrieval/temporal.py` |
+| Metadata & Temporal Pre-filter | `retrieval/temporal.py`, `retrieval/metadata_filters.py` |
 | BM25, RRF | `retrieval/build_bm25_index.py`, `retrieval/hybrid_retriever.py`, `retrieval/config.yaml` |
 | Dense BGE-M3, Qdrant | `embedding/dense_retriever.py`, `embedding/vector_store.py`, `scripts/build_index.py` |
 | Cross-Encoder Reranker | `reranking/reranker.py`, `reranking/pipeline.py`, `reranking/config.yaml` |
-| Confidence Threshold Filter | `reranking/confidence.py`, `reranking/confidence.yaml` |
+| Confidence Threshold Filter & MMR | `reranking/confidence.py`, `reranking/confidence.yaml`, `reranking/mmr.py` |
 | Parent-Context Resolver, Context Aggregator | `reranking/parent_context.py`, `reranking/context_builder.py` |
 | Citation & Context Prompt Builder | `generation/prompt_builder.py`, `generation/prompts/` |
-| Model Gateway | `model_gateway/llm_gateway.py`, `model_gateway/config/` |
-| API (FastAPI Gateway, API Key Guard, SSE) | `api/` (`main.py`, `routes/ask.py`, `routes/ask_stream.py`, `errors.py`, `dependencies.py`, `settings.py`, `export_openapi.py`, `security/`) |
+| Model Gateway (Qwen Native & LiteLLM Proxy) | `model_gateway/llm_gateway.py`, `model_gateway/openai_compatible.py`, `model_gateway/config/`, `configs/litellm_config.yaml`, `configs/litellm_client.yaml` |
+| Cache & Session Manager *(2.3.0)* | `caching/`, `sessions/`, `scripts/cache_admin.py`, `scripts/purge_expired.py`, `configs/{cache,sessions}.yaml` |
+| API (FastAPI Gateway, API Key Guard, Rate Limit, Sessions, SSE) | `api/` (`main.py`, `routes/ask.py`, `routes/ask_stream.py`, `routes/sessions.py`, `rate_limit.py`, `errors.py`, `dependencies.py`, `settings.py`, `export_openapi.py`, `security/`), `configs/api_limits.yaml` |
 | Log có cấu trúc | `monitoring/structured_logger.py`, `monitoring/pii_masker.py`, `monitoring/api_event_adapter.py`, `orchestration/events.py` |
 | Web UI | `frontend/` (`streamlit_app.py`, `api_client.py`, `components/`, `config.py`) |
-| Knowledge Base | `parser/`, `chunking/`, `data/reference/`, `data/chunking_output/` |
-| Evaluation | `evaluation/`, `scripts/run_rag_batch.py` |
+| Knowledge Base & Corpus Release | `parser/`, `chunking/`, `data/reference/`, `data/chunking_output/`, `scripts/corpus_release.py`, `configs/corpus_release.yaml`, `docs/freezes/v1_28docs/` |
+| Evaluation & Marker Gate | `evaluation/`, `scripts/run_rag_batch.py`, `scripts/check_req_markers.py` |
 | Summarization *(v2.2.0, Proposed)* | `summarization/`, `orchestration/summarization_service.py`, `configs/summarization.yaml`, `configs/profiles/family_judgment_v1.yaml`, `prompts/summarization/`, `evaluation/summarization/`, `data/judgment_benchmark/` |
 | Test | `test/<phân hệ>/` (bao gồm `test/summarization/`); test parser ở `parser/`, test retrieval ở `retrieval/test/` (`testpaths` trong `pytest.ini`) |
 
@@ -217,14 +219,14 @@ Tiêu chí chấp nhận:
 | Mã | Yêu cầu | Khối | GĐ | Phụ thuộc | Trạng thái | KC |
 | --- | --- | --- | --- | --- | --- | --- |
 | FR2.1 | Hệ thống phải xác định `as_of_date` và ghi `as_of_date_source`: đánh giá benchmark dùng ngày của câu trong benchmark (`benchmark`); tương tác theo thứ tự ngày nêu trong câu hỏi (`query_text`) → ngày người dùng chọn (`user_input`) → hôm nay (`system_today`). Câu chỉ nêu năm: năm đã qua lấy 31/12, năm hiện tại lấy hôm nay, năm tương lai lấy 01/01. | Metadata Filters Extraction | GĐ1 | — | Approved (1.0 FR2) | T |
-| FR2.2 | Hệ thống phải trích thêm bộ lọc metadata từ câu hỏi khi có: số hiệu văn bản, loại văn bản, cơ quan ban hành, năm ban hành, số Điều. Bộ lọc chỉ thu hẹp kết quả; không tìm thấy gì với bộ lọc thì bỏ bộ lọc metadata (không bỏ bộ lọc hiệu lực) và ghi lại. | Metadata Filters Extraction | GĐ3 | FR2.1, FR8.6 | Approved (1.0 FR2) | T |
-| FR2.3 | Hệ thống nên tạo câu truy vấn viết lại (HyDE) để tăng độ phủ. Câu viết lại chỉ dùng cho truy xuất; prompt và Gate dùng câu gốc; câu viết lại được ghi log. | HyDE Query Rewriting | GĐ3 | FR6.1, FR9.9 | Approved (sơ đồ) | T, A |
+| FR2.2 | Hệ thống phải trích thêm bộ lọc metadata từ câu hỏi khi có: số hiệu văn bản, loại văn bản, cơ quan ban hành, năm ban hành, số Điều/Khoản (cơ quan ban hành và năm ban hành quy về `document_ids` qua danh mục văn bản; nếu số văn bản khớp vượt trần `max_ids_per_field` thì bỏ lọc `filter_too_broad`). Bộ lọc chỉ thu hẹp kết quả; không tìm thấy gì với bộ lọc thì bỏ bộ lọc metadata (không bỏ bộ lọc hiệu lực) và ghi lại. | Metadata Filters Extraction | GĐ3 | FR2.1, FR8.6 | Approved (2.3.0; 1.0 FR2) | T |
+| FR2.3 | Hệ thống nên tạo câu truy vấn viết lại (HyDE) để tăng độ phủ. Câu viết lại chỉ dùng cho truy xuất; prompt và Gate dùng câu gốc; câu viết lại được ghi log. | HyDE Query Rewriting | GĐ3 | FR6.1, FR9.9 | Deferred (2.3.0, D-20) | T, A |
 | FR2.4 | Hệ thống phải chỉ trả về chunk có hiệu lực tại `as_of_date` theo khoảng nửa mở `effective_from ≤ as_of_date < effective_to` (`effective_to` rỗng = chưa hết hiệu lực). Khoảng hiệu lực cấp Điều/Khoản/Điểm ưu tiên hơn cấp văn bản. Lọc **trước** khi lấy Top-K, cùng một ngữ nghĩa ở mọi nhánh. | Metadata & Temporal Pre-filter | GĐ1 | FR8.7 | Approved (1.0 FR2; NFR1) | T, A |
 | FR2.5 | Nhánh sparse phải tìm BM25 trên Elasticsearch, trên văn bản đã tách từ tiếng Việt, có trọng số cho breadcrumb. | Sparse Search (BM25) | GĐ1 | FR8.4, FR8.8 | Approved | T |
 | FR2.6 | Nhánh dense phải tìm vector BGE-M3 trên Qdrant. Khi mở collection, hệ thống phải đối chiếu tên model, số chiều và hash corpus; lệch thì dừng. | Dense Vector Search (BGE-M3) | GĐ1 | FR8.8 | Approved | T |
 | FR2.7 | Hai nhánh chạy với cùng bộ lọc và được hợp nhất bằng RRF, cho ra **Top-50** ứng viên. | Rank Fusion (RRF) | GĐ1 | FR2.5, FR2.6 | Approved (sơ đồ) | T |
-| FR2.8 | Cross-Encoder `bge-reranker-v2-m3` phải chấm lại Top-50 trên chuỗi (tên văn bản + breadcrumb + nội dung) và chuyển **Top-10** sang Confidence Filter. Số đầu ra của reranker (`rerank_output_k`, mặc định 10) là tham số riêng, khác số evidence tối đa đưa vào prompt (`max_evidence`, FR3.2). Hiện hành theo D-13: một tham số `rerank_top_k = 5` cho cả hai; Top-10 làm cùng MMR (FR3.2). | Cross-Encoder Neural Reranker | GĐ1 | FR2.7, D-04 | Approved (sơ đồ) | T |
-| FR2.9 | Khi bật cache, hệ thống phải lưu kết quả truy xuất/rerank và câu trả lời đã qua Gate. Khóa cache phải gồm câu hỏi chuẩn hóa, `as_of_date`, hash corpus, phiên bản cấu hình retrieval, prompt, model và ngưỡng. Cache hit theo ngữ nghĩa phải có ngưỡng tương đồng và không áp dụng khi `as_of_date` khác. | Semantic Query & Reranker Cache | GĐ3 | IR2.1, FR8.9 | Approved (sơ đồ; 1.0 NFR2) | T |
+| FR2.8 | Cross-Encoder `bge-reranker-v2-m3` phải chấm lại Top-50 trên chuỗi (tên văn bản + breadcrumb + nội dung) và chuyển **Top-10** sang Confidence Filter. Số đầu ra của reranker (`rerank_output_k = 10`) và số evidence tối đa đưa vào prompt (`max_evidence = 5`) là hai tham số riêng trong `reranking/config.yaml`, có hiệu lực cùng MMR (`FR3.2`), kèm lưu trữ freeze v1 (`docs/freezes/v1_28docs/`) và cập nhật freeze hiện hành. | Cross-Encoder Neural Reranker | GĐ1 / GĐ3 | FR2.7, D-04 | Approved (2.3.0; sơ đồ) | T |
+| FR2.9 | Khi bật cache, hệ thống phải lưu kết quả truy xuất/rerank và câu trả lời đã qua Gate bằng **khớp chính xác sau chuẩn hóa** để bảo đảm an toàn ngữ nghĩa pháp lý (cache ngữ nghĩa là tùy chọn, không bật ở GĐ3). Khóa cache phải gồm câu hỏi chuẩn hóa, `as_of_date`, bộ lọc metadata, hash corpus, phiên bản cấu hình retrieval, prompt, model và ngưỡng; không lưu câu trả lời từ tầng model fallback. | Query & Reranker Cache | GĐ3 | IR2.1, FR8.9 | Approved (2.3.0; sơ đồ) | T |
 | FR2.10 | Chế độ hai bước (truy xuất tính trước, sinh sau) phải dừng nếu artifact không khớp corpus, cấu hình hoặc `as_of_date` của từng câu. | — | GĐ1 | — | Approved | T |
 | FR2.11 | Mỗi kết quả phải mang `retrieval_trace`: ứng viên (id, điểm từng nhánh, hạng, nguồn), bộ lọc đã áp dụng, `corpus_version`, `retrieval_config_version`. | — | GĐ1 | — | Approved | T |
 
@@ -252,7 +254,7 @@ Tiêu chí chấp nhận:
 
 | Mã | Yêu cầu | Khối | GĐ | Phụ thuộc | Trạng thái | KC |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR3.1 | Confidence Filter phải loại ứng viên có điểm dưới ngưỡng bằng chứng và quyết định "đủ tin cậy" dựa trên điểm hạng 1 so với ngưỡng (GĐ1), cộng thêm đánh giá liên quan bằng LLM Judge (GĐ3). | Confidence Threshold Filter | GĐ1 / GĐ3 | FR2.8 | Approved (1.0 FR3; sơ đồ) | T |
+| FR3.1 | Confidence Filter phải loại ứng viên có điểm dưới ngưỡng bằng chứng và quyết định "đủ tin cậy" dựa trên điểm hạng 1 so với ngưỡng (GĐ1); phần đánh giá liên quan bằng LLM Judge (GĐ3) được hoãn (`Deferred`, D-20). | Confidence Threshold Filter | GĐ1 / GĐ3 (Deferred) | FR2.8 | Approved GĐ1 / Deferred GĐ3 (2.3.0) | T |
 | FR3.2 | Confidence Filter nên dùng MMR để chọn các ứng viên vừa liên quan vừa không trùng lặp; số ứng viên qua lọc (passed chunks) tối đa `max_evidence` (mặc định 5). | Confidence Threshold Filter | GĐ3 | FR3.1, D-04 | Approved (sơ đồ) | T, A |
 | FR3.3 | Khi không có ứng viên hoặc không đủ tin cậy, hệ thống **không được** gọi model và phải trả `ABSTAIN` (`RETRIEVAL_EMPTY` hoặc `LOW_CONFIDENCE`, `abstention_source = confidence_filter`). | Confidence Filter → Policy Abstention | GĐ1 | FR3.1, D-11 | Approved (2.1.2, D-11; bản 2.1: chuyển sang Active Clarification) | T |
 | FR3.4 | Khi model báo thiếu dữ kiện (`needs_clarification = true`) kèm ít nhất một nhóm thuộc danh mục đóng `missing_facts` trong cấu hình, Active Clarification phải dựng câu hỏi làm rõ từ mẫu cố định của các nhóm đó (`NEEDS_CLARIFICATION`), không dùng nội dung model. Kho không có căn cứ thì từ chối (`ABSTAIN`) ở Confidence Filter (FR3.3), ở model hoặc ở Gate. | Active Clarification (Fallback) | GĐ2 | FR3.6, FR4.4, D-02, D-05, D-11, mục 5.6 | Approved (2.1.2, D-11; bản 2.1: Active Clarification chọn giữa hỏi lại và từ chối sau Confidence Filter) | T, R |
@@ -310,7 +312,7 @@ Tiêu chí chấp nhận:
 | --- | --- | --- | --- | --- | --- | --- |
 | FR5.1 | Toàn bộ đầu ra của model (kể cả dạng stream) phải đi vào Gate. Không phần nào của bản nháp được gửi tới người dùng trước khi Gate kết luận. | SSE Streaming Proxy → Grounding Gate | GĐ1 | — | Approved (1.0 FR5; sơ đồ) | T |
 | FR5.2 | **Kiểm tra cấu trúc.** Gate chỉ kết luận *Grounded* khi: đầu ra parse được và không bị cắt; chỉ số evidence hợp lệ, nằm trong ngữ cảnh và khớp metadata nguồn; mọi ký hiệu `[k]` trong câu trả lời đã khai báo; câu trả lời không rỗng, không chứa `chunk_id`, không có ký tự CJK; model không tự từ chối. | Grounding Gate | GĐ1 | FR4.2, FR4.5 | Approved | T |
-| FR5.3 | **Kiểm tra ngữ nghĩa.** Gate nên kiểm tra từng khẳng định pháp lý có được evidence hỗ trợ (NLI hoặc LLM Judge) trước khi kết luận *Grounded*. Bộ kiểm tra phải được đánh giá trên tập có nhãn trước khi bật. | Grounding Gate | GĐ3 | FR5.2, FR9.3 | Approved (1.0 FR5) | T, R |
+| FR5.3 | **Kiểm tra ngữ nghĩa.** Gate nên kiểm tra từng khẳng định pháp lý có được evidence hỗ trợ (NLI hoặc LLM Judge) trước khi kết luận *Grounded*. Bộ kiểm tra phải được đánh giá trên tập có nhãn trước khi bật. | Grounding Gate | GĐ3 | FR5.2, FR9.3 | Deferred (2.3.0, D-20) | T, R |
 | FR5.4 | Khi *Grounded*, hệ thống phải tạo Verified Answer kèm Citations Map và gửi Citation Mapping Data cho Evidence Panel. | Verified Grounded Answer + Citations Map | GĐ1 | FR5.2 | Approved (sơ đồ) | T |
 | FR5.5 | Khi *Ungrounded*, Policy Abstention phải trả thông báo từ chối cố định (không phải nội dung model) và mã lý do có thể đếm. | Policy Abstention | GĐ1 | FR5.2 | Approved (1.0 FR5; sơ đồ) | T |
 | FR5.6 | Với vi phạm có thể sửa (đầu ra bị cắt, ký hiệu chưa khai báo), hệ thống có thể sinh lại **tối đa một lần**; lần sinh lại không được bỏ bộ lọc hiệu lực. Mặc định tắt trong đánh giá official. | Grounding Gate | GĐ2 | FR5.2, D-06 | Approved (mới 2.1, thay "Bump Retry" 1.0) | T |
@@ -340,9 +342,9 @@ Tiêu chí chấp nhận:
 
 | Mã | Yêu cầu | Khối | GĐ | Phụ thuộc | Trạng thái | KC |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR6.1 | Mọi lời gọi model phải đi qua một gateway có giao diện tương thích OpenAI; module khác không gọi trực tiếp provider. | OpenAI-Compatible Interface | GĐ1 (một provider) / GĐ3 | — | Approved (sơ đồ) | T |
+| FR6.1 | Mọi lời gọi model phải đi qua một gateway có giao diện tương thích OpenAI (GĐ3 dùng **LiteLLM Proxy Docker** + client `OpenAICompatibleGateway`; giữ `QwenGateway` native cho Official Run); module khác không gọi trực tiếp provider. | OpenAI-Compatible Interface | GĐ1 (một provider) / GĐ3 | — | Approved (2.3.0; sơ đồ) | T |
 | FR6.2 | Model, tham số sinh (temperature, độ dài tối đa, ngữ cảnh tối đa, repeat penalty), timeout và số lần thử lại nằm trong cấu hình có phiên bản. | Model Router | GĐ1 | — | Approved | I, T |
-| FR6.3 | Model Router phải chọn model theo thứ tự: Primary → Fallback → Local Offline, theo ma trận dự phòng có cấu hình. Thử lại có giới hạn số lần và thời gian. | Model Router; Cascading Fallback Matrix & Retry | GĐ3 | FR6.1, FR6.4 | Approved (sơ đồ) | T |
+| FR6.3 | Model Router (**LiteLLM Proxy** qua `configs/litellm_config.yaml`, D-19) phải chọn model theo thứ tự: Primary → Fallback → Local Offline, theo ma trận dự phòng có cấu hình. Thử lại có giới hạn số lần và thời gian. | Model Router; Cascading Fallback Matrix & Retry | GĐ3 | FR6.1, FR6.4 | Approved (2.3.0; sơ đồ) | T |
 | FR6.4 | Khi tất cả model thất bại, hệ thống phải trả `status = ERROR`, `error_code = LLM_UNAVAILABLE` *(v1.1)* (hoặc `LLM_TIMEOUT` nếu do quá thời gian), phát sự kiện cảnh báo cho Gateway và ghi log; không trả câu trả lời từ nguồn khác. | Exception Detector & User Notifier | GĐ2 | FR6.1, D-02 | Approved (sơ đồ) | T |
 | FR6.5 | Khi bật cache prompt, cache hit phải đi tiếp qua Grounding Gate như đầu ra mới; khóa cache gồm SHA-256 prompt, model và tham số sinh. | Semantic Prompt & KV Cache | GĐ3 | FR6.1, FR5.2 | Approved (sơ đồ) | T |
 | FR6.6 | Gateway phải ghi cho mỗi lời gọi: model thực sự đã dùng, digest/phiên bản, tham số, `done_reason`, đã bị cắt hay chưa, token vào/ra, các mốc thời gian (tải model, xử lý prompt, sinh), chi phí ước tính. Giá trị runtime không trả về thì để rỗng, không tự điền 0. | Model Gateway → Latency & Token Cost Metrics | GĐ1 | — | Approved | T |
@@ -368,11 +370,11 @@ Tiêu chí chấp nhận:
 | FR7.2 | Hệ thống phải lưu mỗi lượt hỏi đáp của phiên: câu hỏi đã che PII, `as_of_date`, route, status, trích dẫn, phiên bản cấu hình, thời điểm. | Session & History Manager (PostgreSQL) | GĐ3 | FR7.1, NFR3.4 | Approved (sơ đồ) | T |
 | FR7.3 | Lịch sử phiên chỉ dùng để hiểu câu hỏi tiếp theo (làm rõ, tham chiếu "trường hợp trên"); không được dùng làm căn cứ pháp lý thay cho evidence. | SuperRouter | GĐ3 | FR7.2 | Approved (mới 2.1) | T |
 | FR7.4 | Dữ liệu phiên có thời hạn lưu và quyền truy cập theo chính sách (NFR7). Người dùng có thể yêu cầu xóa phiên. | Session & History Manager | GĐ3 | FR7.2, NFR7.1 | Approved (mới 2.1) | T, I |
-| FR7.5 | Hệ thống phải cho client liệt kê các phiên của mình, lấy lại các lượt của một phiên và xóa một phiên (FR7.4). Để mở lại được, mỗi lượt lưu theo FR7.2 phải kèm phần đã hiển thị cho người dùng: các trường IR1.3 hiển thị theo `status`, evidence, `as_of_date` và `as_of_date_source`, `disclaimer`, tất cả đã che PII (NFR3.4). Mở lại phiên chỉ đọc dữ liệu đã lưu, không chạy lại pipeline và không gọi model. Phiên đã xóa hoặc hết hạn (NFR7.1) không được trả về. Phạm vi "phiên của mình" theo D-14. | Session & History Manager (PostgreSQL) | GĐ3 | FR7.1, FR7.2, FR7.4, NFR3.4, NFR7.1, D-14 | Proposed (2.1.3) | T |
+| FR7.5 | Hệ thống phải cho client liệt kê các phiên của mình, lấy lại các lượt của một phiên và xóa một phiên (FR7.4). Để mở lại được, mỗi lượt lưu theo FR7.2 phải kèm phần đã hiển thị cho người dùng: các trường IR1.3 hiển thị theo `status`, evidence, `as_of_date` và `as_of_date_source`, `disclaimer`, dữ liệu người dùng/đầu ra sinh đã che PII (NFR3.4). Mở lại phiên chỉ đọc dữ liệu đã lưu, không chạy lại pipeline và không gọi model. Phiên đã xóa hoặc hết hạn (NFR7.1) không được trả về. Phạm vi "phiên của mình" theo D-14. | Session & History Manager | GĐ3 | FR7.1, FR7.2, FR7.4, NFR3.4, NFR7.1, D-14 | Approved (2.3.0) | T |
 
 Tiêu chí chấp nhận:
 
-- **FR7.1-AC1** Given request có `session_id`, Then mọi sự kiện log của request mang giá trị đó. Phần sinh và trả lại `session_id` kiểm khi thay đổi contract ở mục 5.6 được hiện thực.
+- **FR7.1-AC1** Given request có `session_id`, Then mọi sự kiện log của request mang cùng một giá trị nhận diện phiên (`session_hash` HMAC khi Session Manager bật; giá trị gốc khi tắt). Phần sinh và trả lại `session_id` kiểm ở `week14_v1.0`.
 - **FR7.1-AC2** Given 1.000 request tương tác không gửi `query_id`, Then 1.000 `query_id` khác nhau và `request_id` của client được trả lại nguyên giá trị. Ở chạy lô, `query_id` lấy từ benchmark và tính duy nhất do run manifest kiểm.
 
 ### FR8. Knowledge Base — Raw Data Sources, Vision-LLM Parser, NLP Pipeline, Parent-child Chunking, Elasticsearch, Qdrant
@@ -418,7 +420,7 @@ Tiêu chí chấp nhận:
 | FR9.8 | Chạy lô phải ghi kết quả từng câu, lỗi, và manifest (NFR4.2) vào thư mục mới; hỗ trợ chạy tiếp; không ghi đè kết quả cũ. | Evaluation | GĐ1 | — | Approved | T |
 | FR9.9 | Mỗi request phải sinh chuỗi log có cấu trúc (JSONL) theo `query_id`, mỗi stage một sự kiện (mục 5.4): route, phiên bản prompt/model/cấu hình, hash corpus, latency, trích dẫn, kết quả Gate, mã lỗi. | Evaluation & Logging | GĐ2 | FR7.1, NFR3.4, mục 5.4 | Approved (1.0 §2.1) | T |
 | FR9.10 | Lỗi của logger không được làm thay đổi hoặc chặn câu trả lời. | Evaluation & Logging | GĐ2 | FR9.9 | Approved | T |
-| FR9.11 | Hệ thống nên có dashboard theo dõi các chỉ số FR9.1–FR9.5 theo phiên bản cấu hình. | Evaluation & Logging | GĐ3 | FR9.9 | Approved (mới 2.1) | I |
+| FR9.11 | Hệ thống nên có dashboard theo dõi các chỉ số FR9.1–FR9.5 theo phiên bản cấu hình. | Evaluation & Logging | GĐ3 | FR9.9 | Deferred (2.3.0, D-20) | I |
 
 Tiêu chí chấp nhận:
 
@@ -432,7 +434,7 @@ Tiêu chí chấp nhận:
 - **FR9.6-AC2** Báo cáo KPI BO-02, BO-03 ghi tên tập, hash và ngày đóng băng của tập A/B; tập đó không trùng ID với tập đã dùng để chỉnh prompt, ngưỡng hoặc router (test như FR9.7-AC1); lượt chạy trên Dev30 được ghi là "theo dõi".
 - **FR9.7-AC1** Given tập Dev30 chứa một ID của Test hoặc dùng chung Khoản Gold với Test, Then test chống rò rỉ báo lỗi; hash Test khác giá trị đã đóng băng thì lượt chạy official dừng.
 - **FR9.8-AC1** Given thư mục kết quả đã tồn tại, Then lượt chạy từ chối ghi; `--resume` bỏ qua câu đã xong; lỗi từng câu ghi vào file lỗi, không dừng cả lượt.
-- **FR9.9-AC1** Given một request đi hết pipeline, Then log có các sự kiện cùng `query_id` theo thứ tự `api`, `router`, `retrieval`, `rerank`, `confidence`, `context`, `llm`, `citation`, `gate`, `response` (`confidence` từ `week10_v1.1`; trước đó quyết định ngưỡng ghi ở `rerank`); mỗi dòng parse được JSON và có các trường ở mục 5.4.
+- **FR9.9-AC1** Given một request đi hết pipeline, Then log có các sự kiện cùng `query_id` theo thứ tự `api`, `router`, `retrieval`, `rerank`, `confidence`, `context`, `llm`, `citation`, `gate`, `response` (cho phép stage `session` và stage `cache` từ `week14_v1.0`: khi answer cache hit thì chuỗi là `api`, `router`, `cache`, `response`; khi miss, `cache` đứng sau `router` và trước `retrieval`); mỗi dòng parse được JSON và có các trường ở mục 5.4.
 - **FR9.9-AC2** Given request đi nhánh xã giao, Then log chỉ có `api`, `router`, `response`.
 - **FR9.10-AC1** Given logger ném lỗi ở mọi lần ghi, Then phản hồi giống hệt trường hợp logger hoạt động; lỗi logger được báo ở kênh riêng.
 
@@ -492,8 +494,8 @@ Tiêu chí chấp nhận:
 | IR1.4 | Citations & Evidence Panel (cột bên hoặc accordion): với mỗi trích dẫn hiển thị tên, số hiệu văn bản, Điều/Khoản/Điểm, nguyên văn evidence, hiệu lực tại `as_of_date`; bấm ký hiệu `[k]` trong câu trả lời thì mở evidence tương ứng. | GĐ2 | IR2.1, FR5.4, FR4.7 | Approved (1.0 §4.1; sơ đồ) | T |
 | IR1.5 | Luôn hiển thị câu khuyến cáo. | GĐ2 | FR5.8 | Approved | T |
 | IR1.6 | UI chỉ gọi API; không truy cập trực tiếp cơ sở dữ liệu, Qdrant, Elasticsearch hoặc model. | GĐ2 | IR2.1 | Approved | I |
-| IR1.7 | Giao diện production dùng ReactJS theo sơ đồ; bản prototype có thể dùng framework khác nếu giữ nguyên contract API. | GĐ2 prototype / GĐ3 ReactJS | IR2.3 | Approved | I |
-| IR1.8 | Thanh bên "Gần đây" liệt kê các phiên, mới nhất ở trên; mỗi mục có tiêu đề (câu hỏi đầu đã che PII) và thời điểm lượt cuối. Chọn một phiên thì hiển thị lại các lượt như lúc trả lời (nội dung theo `status` của IR1.3, evidence của IR1.4, disclaimer của IR1.5; không có trạng thái xử lý SSE), kèm thời điểm hỏi và `as_of_date` đã áp dụng, và người dùng hỏi tiếp được trong phiên đó. Có nút "Cuộc trò chuyện mới" (request không gửi `session_id`) và nút xóa phiên (FR7.4). | GĐ3 | IR1.1, FR7.5, D-14 | Proposed (2.1.3) | T |
+| IR1.7 | Giao diện production dùng ReactJS theo sơ đồ; bản prototype có thể dùng framework khác nếu giữ nguyên contract API. | GĐ2 prototype / GĐ3 ReactJS (Deferred) | IR2.3 | Approved GĐ2 / Deferred GĐ3 (2.3.0, D-20) | I |
+| IR1.8 | Thanh bên "Gần đây" liệt kê các phiên, mới nhất ở trên; mỗi mục có tiêu đề (câu hỏi đầu đã che PII) và thời điểm lượt cuối. Chọn một phiên thì hiển thị lại các lượt như lúc trả lời (nội dung theo `status` của IR1.3, evidence của IR1.4, disclaimer của IR1.5; không có trạng thái xử lý SSE), kèm thời điểm hỏi và `as_of_date` đã áp dụng, và người dùng hỏi tiếp được trong phiên đó. Có nút "Cuộc trò chuyện mới" (request không gửi `session_id`) và nút xóa phiên (FR7.4). | GĐ3 | IR1.1, FR7.5, D-14 | Deferred (2.3.0, D-20) | T |
 
 Tiêu chí chấp nhận (chạy với API giả lập theo OpenAPI):
 
@@ -514,7 +516,7 @@ Tiêu chí chấp nhận (chạy với API giả lập theo OpenAPI):
 | IR2.1 | `POST /api/v1/ask` nhận `AskRequest`, trả `AskResponse` (mục 5.3). | GĐ2 | mục 5.3, D-01, D-02, D-03, FR1.9 | Approved | T |
 | IR2.2 | Mọi endpoint trừ health yêu cầu header `X-API-Key`; thiếu hoặc sai → HTTP 401 `AUTH_REQUIRED`, body `ApiError` (mục 5.3.4). | GĐ2 | — | Approved (1.0 NFR3) | T |
 | IR2.3 | Có `GET /api/v1/health` (không gọi model) và tài liệu OpenAPI (`/docs`, `/openapi.json`). | GĐ2 | IR2.1 | Approved | T |
-| IR2.4 | Stream qua SSE (`text/event-stream`): event `status` cho từng stage; event `final` chứa `AskResponse` sau Gate; event `error` khi lỗi hoặc outage. Nội dung câu trả lời chỉ có trong `final` (FR5.1). WebSocket là phương án thay thế với cùng loại event. | GĐ2 (SSE) / GĐ3 (WebSocket) | IR2.1, FR5.1, FR9.9 | Approved (1.0 §4.2; sơ đồ) | T |
+| IR2.4 | Stream qua SSE (`text/event-stream`): event `status` cho từng stage; event `final` chứa `AskResponse` sau Gate; event `error` khi lỗi hoặc outage. Nội dung câu trả lời chỉ có trong `final` (FR5.1). WebSocket là phương án thay thế với cùng loại event (hoãn ở 2.3.0, giữ SSE `sse_v2`). | GĐ2 (SSE) / GĐ3 WebSocket (Deferred) | IR2.1, FR5.1, FR9.9 | Approved SSE / Deferred WS (2.3.0) | T |
 | IR2.5 | Ánh xạ trạng thái sang HTTP theo mục 5.3.4; không trả prompt thô hay secret. | GĐ2 | D-02 | Approved | T |
 
 Tiêu chí chấp nhận:
@@ -579,7 +581,7 @@ Tiêu chí chấp nhận:
 
 Contract gồm: `AskRequest`, `AskResponse`, `RouteDecision`, `RetrievalBundle`, `CandidateChunk`, `EvidenceItem`, `ContextPayload`, `LLMResponse`, `GroundingResult`, `LogEvent`, bản ghi kết quả chạy lô (`RAGOutputRecord`).
 
-**Phiên bản hiện hành: `week10_v1.1` (tương thích ngược `week10_v1.0`).** Các thay đổi `week10_v1.1` đã duyệt ở mục 5.6 (kể cả `LLM_UNAVAILABLE`, `EventStage.confidence`, `EvidenceItem.point_ref`, `RetrievalBundle.metadata_filters`/`latency_breakdown`, `RAGOutputRecord.route`, `missing_facts`, `RouteDecision.action: RouteAction | None`) đã được hợp nhất vào `schemas/models.py` trên `testing`; chỉ riêng `RouteDecision.router_route` hiện vẫn giữ kiểu `str | None` (chưa thu hẹp sang `Literal`). Các thay đổi đánh dấu *Dự kiến* hoặc `Proposed` ở mục 5.6 chưa có trong code và chỉ ràng buộc khi được duyệt và hợp nhất.
+**Phiên bản hiện hành: `week14_v1.0` (kế thừa trực tiếp `week10_v1.1`, tương thích ngược `week10_v1.0`/`week10_v1.1`).** Các thay đổi `week14_v1.0` ở mục 5.6 (`AskResponse.session_id`, `AskTimings.cache_lookup_ms`, `EventStage` thêm `session`/`cache`, `ErrorCode` thêm `RATE_LIMITED`/`CLARIFICATION_LIMIT`/`SESSION_NOT_FOUND`, `MetadataFilters` thêm `document_ids`/`article_ids`/`clause_ids`, và 7 model API phiên) đã được hợp nhất vào `schemas/models.py`. Các thay đổi đánh dấu *Dự kiến* hoặc `Proposed` (`week12_v1.0` Summarization) chưa ràng buộc tới khi được duyệt và hợp nhất.
 
 ### 5.3. Contract API (duyệt 16/11/2026, sửa 17/11/2026 — D-01, D-02, D-03)
 
@@ -660,6 +662,7 @@ Phản hồi có body `AskResponse`:
 | Ngoài phạm vi / lẫn phạm vi | ABSTAIN | NOT_RUN | `ROUTE_POLICY` | 200 |
 | Không có ứng viên | ABSTAIN | NOT_RUN | `RETRIEVAL_EMPTY` | 200 |
 | Dưới ngưỡng tin cậy | ABSTAIN | NOT_RUN | `LOW_CONFIDENCE` | 200 |
+| Quá số vòng làm rõ (FR3.5, `week14_v1.0`) | ABSTAIN | NOT_RUN | `CLARIFICATION_LIMIT` | 200 |
 | Model từ chối | ABSTAIN | ABSTAIN | — | 200 |
 | Model báo thiếu dữ kiện, hệ thống hỏi lại (FR3.4, D-11) | NEEDS_CLARIFICATION | NEEDS_CLARIFICATION | — | 200 |
 | Đầu ra lỗi / bị cắt | ABSTAIN | FAIL | `JSON_INVALID` | 200 |
@@ -675,6 +678,8 @@ Lỗi chặn trước pipeline có body `ApiError` `{schema_version, error_code,
 | --- | --- | --- |
 | Thiếu hoặc sai API key | `AUTH_REQUIRED` | 401 |
 | Request không hợp lệ | `INVALID_REQUEST` | 422 |
+| Vượt giới hạn truy cập (NFR3.2, `week14_v1.0`, kèm header `Retry-After`) | `RATE_LIMITED` | 429 |
+| Phiên không tồn tại / hết hạn / đã xóa (chỉ endpoint `/api/v1/sessions/turns`, `week14_v1.0`) | `SESSION_NOT_FOUND` | 404 |
 | Lỗi ngoài pipeline | `INTERNAL_ERROR` | 500 |
 
 Lớp API phải cấu hình handler cho lỗi validation để trả `ApiError` theo bảng trên, thay cho body `{"detail": ...}` mặc định của FastAPI; lỗi xác thực cũng trả cùng cấu trúc `ApiError`. OpenAPI và test API phải mô tả, kiểm tra đúng body của các phản hồi 401 và 422 (IR2.1-AC2, IR2.2-AC1).
@@ -721,6 +726,7 @@ Chuẩn API tách bạch hoàn toàn **kết quả nghiệp vụ (Business Outco
 | `LEGAL_OUT_OF_SCOPE_MATCH`, `MIXED_LEGAL_SCOPE` (`RouteReason` của router) | ABSTAIN | NOT_RUN | `ROUTE_POLICY` |
 | `EMPTY_RETRIEVAL` (Confidence Filter) | ABSTAIN | NOT_RUN | `RETRIEVAL_EMPTY` |
 | `LOW_CONFIDENCE` (Confidence Filter) | ABSTAIN | NOT_RUN | `LOW_CONFIDENCE` |
+| `CLARIFICATION_ROUNDS_EXCEEDED` (AskService / Session, FR3.5) | ABSTAIN | NOT_RUN | `CLARIFICATION_LIMIT` |
 | `MODEL_ABSTAINED` (Gate) | ABSTAIN | ABSTAIN | — |
 | `MODEL_NEEDS_CLARIFICATION` (Gate; chỉ ghi ở log, `abstention_reason = null`) | NEEDS_CLARIFICATION | NEEDS_CLARIFICATION | — |
 | `LLM_OUTPUT_INVALID_JSON`, `LLM_OUTPUT_TRUNCATED_JSON`, `LLM_OUTPUT_RAW_TEXT`, `LLM_OUTPUT_TRUNCATED` (Gate) | ABSTAIN | FAIL | `JSON_INVALID` |
@@ -733,7 +739,7 @@ Cột `grounding_status` là của `AskResponse`. Bản ghi chạy lô `week10_v
 
 Trường: `schema_version`, `event_id`, `query_id`, `stage`, `event_type`, `timestamp` (ISO-8601, UTC), `status`, `duration_ms?`, `error_code?`, `masked_metadata`.
 
-`stage` ∈ {`api`, `router`, `retrieval`, `rerank`, `context`, `llm`, `citation`, `gate`, `response`}; thêm `confidence` *(v1.1)*.
+`stage` ∈ {`api`, `session`, `router`, `cache`, `retrieval`, `rerank`, `confidence`, `context`, `llm`, `citation`, `gate`, `response`} (`session` và `cache` từ `week14_v1.0`).
 
 `masked_metadata` đã che PII (NFR3.4) và mang tối thiểu các thông tin FR9.9 yêu cầu:
 
@@ -778,9 +784,7 @@ Thay đổi contract đi theo thứ tự: ghi vào bảng này và Tech Lead duy
 | `RAGOutputRecord.route: RouteType \| None = None` | FR1.9, FR9.8 | `week10_v1.1` | Đã duyệt và gộp vào bản `week10_v1.1` thống nhất (PR #56 + PR #63); bản ghi cũ thiếu `route` vẫn hợp lệ |
 | `StructuredRAGOutput.missing_facts`, `LLMResponse.missing_facts`: `list[str] = []` (optional; giá trị thuộc danh mục trong cấu hình) | FR3.4, FR4.4 | `week10_v1.1` | Duyệt 20/11/2026 (D-11, phương án A); đã gộp vào `week10_v1.1` (PR #63) |
 | `RouteDecision.router_route: Literal[5 giá trị Route] \| None = None`; `RouteDecision.action` thành `Literal[4 giá trị Action] \| None` | FR1.3, FR1.8 | `week10_v1.1` | Duyệt 20/11/2026; `action` là thu hẹp kiểu, owner contract xác nhận không có bản ghi lưu trữ nào chứa `RouteDecision` trước khi đổi. PR #63 gộp `action: RouteAction`; `router_route` còn là `str \| None` |
-| `AskResponse.session_id`, `LogEvent.session_id`, stage `session` | FR7.1, FR7.2 | Khi FR7.2 vào sprint | Dự kiến |
-| `ErrorCode` thêm `RATE_LIMITED` (HTTP 429) | NFR3.2 | Khi NFR3.2 vào sprint | Dự kiến |
-| Endpoint liệt kê phiên, lấy các lượt của một phiên, xóa phiên, cùng model kết quả (tóm tắt phiên, lượt đã lưu) và mã lỗi khi phiên không có, đã xóa hoặc hết hạn (thêm giá trị `ErrorCode` nếu cần); tên và schema chốt trong feature spec của FR7.5 | FR7.4, FR7.5, IR1.8 | Khi FR7.5 vào sprint | Proposed (2.1.3), chờ D-14 |
+| `AskResponse.session_id`, `AskTimings.cache_lookup_ms`, `EventStage` thêm `session`/`cache`, `MetadataFilters` thêm `document_ids`/`article_ids`/`clause_ids`, `ErrorCode` thêm `RATE_LIMITED`/`CLARIFICATION_LIMIT`/`SESSION_NOT_FOUND`, và 7 model API phiên (`SessionLookupRequest`, `SessionSummary`, `SessionLookupResponse`, `SessionTurnsRequest`, `SessionTurn`, `SessionTurnsResponse`, `SessionDeleteRequest`). Bỏ `LogEvent.session_id` top-level (ghi `session_hash` trong `masked_metadata`) | FR2.2, FR2.9, FR3.5, FR7.1–FR7.5, NFR3.2 | `week14_v1.0` | Duyệt và gộp vào `schemas/models.py` (SRS 2.3.0) |
 | Nhóm 1 Summarization: `ParsedDocument`, `SectionedDocument`, `ContextPlan` trong `schemas/models.py` (Consumer: `summarization/parser.py`, `section_identifier.py`, `context_planner.py`) | FR10.1–FR10.3 | `week12_v1.0` | Dự kiến (Owner: Dev 3) |
 | Nhóm 2 Summarization: `FactLedger`, `StructuredSummary`, `VerificationReport` trong `schemas/models.py` (Consumer: `summarization/structured_summarizer.py`, `checklist_qa.py`, `release_gate.py`) | FR10.4–FR10.7 | `week12_v1.0` | Dự kiến (Owner: Dev 3) |
 | Nhóm 3 Summarization: `SummarizationResponse`, mở rộng `ErrorCode` (`UNSUPPORTED_FILE_TYPE`, `FILE_TOO_LARGE`, `EMPTY_DOCUMENT`, `DOCUMENT_PARSE_FAILED`, `OCR_REQUIRED`, `UNSUPPORTED_DOCUMENT_TYPE`, `DECISION_NOT_FOUND`, `DOCUMENT_LIMIT_EXCEEDED`, `SUMMARY_GENERATION_FAILED`, `SUMMARY_QA_FAILED`) và `EventStage` (`summarization_*`) trong `schemas/models.py` (Consumer: `api/`, `orchestration/summarization_service.py`, `monitoring/`) | FR10.8, NFR10.2 | `week12_v1.0` | Dự kiến (Owner: Dev 3) |
@@ -977,7 +981,12 @@ Tech Lead đã duyệt cả 10 quyết định theo phương án đề xuất ng
 | D-11 | Thiếu dữ kiện được phát hiện ở đâu | **A (chọn):** model báo `needs_clarification` kèm `missing_facts` chọn từ danh mục đóng trong cấu hình (ví dụ thời điểm kết hôn, có đăng ký kết hôn không, tài sản có trước hay sau hôn nhân); hệ thống dựng câu hỏi từ mẫu; `abstention_source = model`; cần dòng `missing_facts` ở 5.6 và tăng phiên bản prompt. **B:** router kiểm dữ kiện bắt buộc theo chủ đề bằng luật, không gọi model, `abstention_source = router`, không đổi contract; luật theo chủ đề khó phủ hết. Cả hai phương án: không đủ tin cậy thì từ chối (FR3.3). | FR3.3, FR3.4, FR4.4 | Duyệt 20/11/2026: phương án A. Danh mục `missing_facts` và mẫu câu chốt trong cấu hình khi làm FR3.4. |
 | D-12 | Tập kết luận KPI BO-02, BO-03 | **A (chọn):** A/B trên Test 30 (đã đóng băng, có Gold), chạy một lần cho mỗi bộ prompt, model, ngưỡng đã đóng băng; sau khi chấm, muốn chỉnh tiếp thì cần tập held-out mới. **B:** tách 30 câu Dev Gold chưa dùng để chỉnh, đóng băng bằng hash. Cả hai: Dev30 chỉ để theo dõi, vì prompt v1.2 đã được sửa theo kết quả Dev30. | FR9.6, BRD BO-02, BO-03 | Duyệt 20/11/2026: phương án A. |
 | D-13 | Top-k: chạy thí nghiệm 5 so với 10 evidence, hay giữ số đầu ra reranker như code | **Theo code (chọn):** giữ `retrieval_top_k = 50` (`retrieval/config.yaml`) và `rerank_top_k = 5` (`reranking/config.yaml`), một tham số cho cả số đầu ra reranker lẫn số evidence đưa vào prompt. Không chạy thí nghiệm 5 so với 10 evidence: 10 evidence trái D-04 và giới hạn `le=5` của contract; Top-10 rồi cắt 5 khi chưa có MMR cho đúng 5 evidence như Top-5. Lượt Test 30 (D-12) chạy với cấu hình đã khóa này. Tách `rerank_output_k = 10` khỏi `max_evidence` (FR2.8) làm cùng MMR (FR3.2, GĐ3), kèm manifest freeze mới (12.1). Phương án khác đã cân nhắc: tách hai tham số ngay sau lượt Test 30; chạy thí nghiệm offline trên ID Dev bằng harness riêng. | FR2.8, FR3.2, D-04 | Duyệt 24/11/2026: theo code. |
-| D-14 | Phiên thuộc về ai khi hệ thống chưa có tài khoản người dùng (API key là của ứng dụng, không phải của từng người) | **A (đề xuất):** trình duyệt giữ danh sách `session_id` của mình (chỉ lưu mã phiên, không lưu nội dung câu hỏi); server trả tiêu đề và các lượt theo các mã client gửi. Chỉ phiên do hệ thống sinh (FR7.1, mã ngẫu nhiên không đoán được) mới đọc lại được; `session_id` do client tự đặt chỉ dùng cho log. Ai có `session_id` và API key thì đọc được phiên, nên mã phiên không đặt trong URL. Không cần đăng nhập; đổi trình duyệt hoặc xóa dữ liệu trình duyệt thì mất danh sách, còn dữ liệu trên server vẫn hết hạn theo NFR7.1. **B:** thêm tài khoản người dùng; danh sách theo tài khoản, dùng được trên nhiều thiết bị; cần nhóm yêu cầu mới về đăng nhập, quản lý tài khoản và bảo mật, nằm ngoài phạm vi hiện tại. | FR7.5, IR1.8 | Chờ duyệt |
+| D-14 | Phiên thuộc về ai khi hệ thống chưa có tài khoản người dùng (API key là của ứng dụng, không phải của từng người) | **A (chọn):** client giữ `session_id` do server sinh (`s_<32 chars>`), không đặt trong URL; API `/sessions/*` chỉ phục vụ phiên server đã sinh; log ghi bản băm HMAC `session_hash`. Bản Streamlit giữ tối giản trong phiên (hoãn thanh bên Recents JS `IR1.8`). | FR7.5 | Duyệt 01/12/2026: phương án A (SRS 2.3.0) |
+| D-16 | Backend lưu phiên, cache và rate limit (GĐ3) | **SQLite + In-Memory (chọn):** SQLite (`PRAGMA foreign_keys = ON`, WAL) cho phiên; in-memory cho cache và rate limit (có Protocol `SessionStore`, `CacheBackend`, `RateLimitBackend` để mở rộng PostgreSQL/Redis sau mà không đổi contract). | FR7, FR2.9, NFR3.2 | Duyệt 01/12/2026 (SRS 2.3.0) |
+| D-17 | Tên phiên bản contract GĐ3 | `week14_v1.0` (kế thừa trực tiếp `week10_v1.1`, không phụ thuộc PR #72 Summarization). | Mục 5.6 | Duyệt 01/12/2026 (SRS 2.3.0) |
+| D-18 | Độ đo tương đồng cho MMR | `struct_jaccard_v1` (kết hợp cùng parent/Điều và Jaccard trên `chunk_text`), không cần model. | FR3.2 | Duyệt 01/12/2026 (SRS 2.3.0) |
+| D-19 | Kiến trúc Model Router & Fallback | **LiteLLM Proxy gốc (Docker `ghcr.io/berriai/litellm`)** trong `docker-compose.yml` + client mỏng `model_gateway/openai_compatible.py` (che PII khi `external_fallback_enabled=true`); giữ `QwenGateway` native cho Official Run & chế độ local không Docker. | FR6.1, FR6.3, NFR3.5, NFR8.1 | Duyệt 01/12/2026 (SRS 2.3.0) |
+| D-20 | Các mục hoãn ngoài lõi RAG chuẩn (giữ 1 LLM call/câu trên GPU 4 GB và ít xâm lấn module 4 dev kia) | **Hoãn (`Deferred`):** `IR1.7` (ReactJS — giữ Streamlit), `IR2.4` (WebSocket — giữ SSE `sse_v2`), `IR1.8` (Recents JS `localStorage`), `FR9.11` (Dashboard), `FR2.3` (HyDE), `FR3.1` (LLM Judge), `FR5.3` (Semantic Gate). | Mục 3, 4, 11 | Duyệt 01/12/2026 (SRS 2.3.0) |
 
 ---
 

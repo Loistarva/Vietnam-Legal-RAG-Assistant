@@ -1,14 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "schema_version": "week10_v1.1",
+  "schema_version": "week14_v1.0",
   "additionalProperties": false,
   "description": "Kết quả phân luồng câu hỏi trước retrieval/generation (D3.1).",
   "properties": {
     "schema_version": {
-      "default": "week10_v1.1",
+      "default": "week14_v1.0",
       "enum": [
         "week10_v1.0",
-        "week10_v1.1"
+        "week10_v1.1",
+        "week14_v1.0"
       ],
       "title": "Schema Version",
       "type": "string"

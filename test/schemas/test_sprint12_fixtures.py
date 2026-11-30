@@ -11,7 +11,7 @@ from api.errors import ApiError
 from generation.prompt_builder import build_clarification_message
 from model_gateway.llm_gateway import QwenGateway
 from orchestration.wiring import ServiceSettings, build_ask_service
-from schemas.models import SCHEMA_VERSION, AskRequest, AskResponse
+from schemas.models import AskRequest, AskResponse
 
 ROOT = Path(__file__).resolve().parents[2]
 FIXTURES_DIR = ROOT / "test" / "fixtures" / "sprint12"
@@ -48,7 +48,7 @@ def test_sprint12_ask_response_fixtures_validate_against_pydantic_and_json_schem
     jsonschema.validate(instance=payload, schema=schema)
 
     parsed = AskResponse.model_validate(payload)
-    assert parsed.schema_version == SCHEMA_VERSION == "week10_v1.1"
+    assert parsed.schema_version == "week10_v1.1"
     assert parsed.status == expected_status
     assert parsed.grounding_status == expected_grounding_status
 
@@ -106,6 +106,6 @@ def test_sprint12_needs_clarification_fixture_matches_ask_service_runtime():
 def test_sprint12_api_error_llm_unavailable_fixture_validates():
     payload = _load_fixture("api_error_llm_unavailable_v1.1.json")
     parsed = ApiError.model_validate(payload)
-    assert parsed.schema_version == SCHEMA_VERSION == "week10_v1.1"
+    assert parsed.schema_version == "week10_v1.1"
     assert parsed.error_code == "LLM_UNAVAILABLE"
     assert parsed.message

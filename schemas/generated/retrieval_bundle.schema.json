@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "schema_version": "week10_v1.1",
+  "schema_version": "week14_v1.0",
   "$defs": {
     "CandidateChunk": {
       "additionalProperties": false,
@@ -214,7 +214,7 @@
     },
     "MetadataFilters": {
       "additionalProperties": false,
-      "description": "Serializable exact-match filters shared by BM25 and Dense retrieval.",
+      "description": "Serializable exact-match and list-membership filters shared by BM25 and Dense retrieval.",
       "properties": {
         "document_type": {
           "anyOf": [
@@ -287,6 +287,51 @@
           ],
           "default": null,
           "title": "Validity Status"
+        },
+        "document_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Document Ids"
+        },
+        "article_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Article Ids"
+        },
+        "clause_ids": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Clause Ids"
         }
       },
       "title": "MetadataFilters",
@@ -383,10 +428,11 @@
   "description": "Gói kết quả truy xuất ứng viên trước khi xây ContextPayload (D3.1).",
   "properties": {
     "schema_version": {
-      "default": "week10_v1.1",
+      "default": "week14_v1.0",
       "enum": [
         "week10_v1.0",
-        "week10_v1.1"
+        "week10_v1.1",
+        "week14_v1.0"
       ],
       "title": "Schema Version",
       "type": "string"

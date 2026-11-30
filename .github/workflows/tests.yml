@@ -70,5 +70,8 @@ jobs:
       - name: Syntax check of scripts without tests
         run: python -m compileall -q scripts evaluation retrieval reranking embedding chunking parser
 
-      - name: pytest (testpaths in pytest.ini)
-        run: python -m pytest
+      - name: Verify SRS requirement markers (NFR6.2)
+        run: python scripts/check_req_markers.py
+
+      - name: pytest (testpaths in pytest.ini, offline)
+        run: python -m pytest -m "not live"

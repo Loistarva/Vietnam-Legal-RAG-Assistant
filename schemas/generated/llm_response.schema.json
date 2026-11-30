@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "schema_version": "week10_v1.1",
+  "schema_version": "week14_v1.0",
   "$defs": {
     "TokenUsage": {
       "additionalProperties": false,
@@ -268,9 +268,12 @@
           "enum": [
             "AUTH_REQUIRED",
             "INVALID_REQUEST",
+            "RATE_LIMITED",
+            "SESSION_NOT_FOUND",
             "ROUTE_POLICY",
             "RETRIEVAL_EMPTY",
             "LOW_CONFIDENCE",
+            "CLARIFICATION_LIMIT",
             "LLM_TIMEOUT",
             "LLM_UNAVAILABLE",
             "JSON_INVALID",
@@ -312,10 +315,11 @@
       "title": "Model Digest"
     },
     "schema_version": {
-      "default": "week10_v1.1",
+      "default": "week14_v1.0",
       "enum": [
         "week10_v1.0",
-        "week10_v1.1"
+        "week10_v1.1",
+        "week14_v1.0"
       ],
       "title": "Schema Version",
       "type": "string"

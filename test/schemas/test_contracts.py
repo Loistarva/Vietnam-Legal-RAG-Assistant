@@ -37,6 +37,13 @@ from schemas.models import (
     RouteDecision,
     RouteType,
     SchemaVersionType,
+    SessionDeleteRequest,
+    SessionLookupRequest,
+    SessionLookupResponse,
+    SessionSummary,
+    SessionTurn,
+    SessionTurnsRequest,
+    SessionTurnsResponse,
     StructuredRAGOutput,
     TokenUsage,
     export_json_schemas,
@@ -107,8 +114,8 @@ def _success_response_kwargs(**overrides) -> dict:
 @pytest.mark.req("FR6.4")
 @pytest.mark.req("FR9.9")
 def test_standard_literals_and_aliases():
-    assert SCHEMA_VERSION == "week10_v1.1"
-    assert set(get_args(SchemaVersionType)) == {"week10_v1.0", "week10_v1.1"}
+    assert SCHEMA_VERSION == "week14_v1.0"
+    assert set(get_args(SchemaVersionType)) == {"week10_v1.0", "week10_v1.1", "week14_v1.0"}
     assert Candidate is CandidateChunk
     assert set(get_args(RouteType)) == {"LEGAL_IN_SCOPE", "NON_LEGAL", "LEGAL_OUT_OF_SCOPE", "MIXED_REVIEW"}
     assert set(get_args(RouteAction)) == {"LEGAL_RETRIEVAL", "FAST_PATH", "POLICY_ABSTENTION", "GENERAL_CHAT"}
@@ -116,7 +123,9 @@ def test_standard_literals_and_aliases():
     assert set(get_args(GroundingStatus)) == {"PASS", "FAIL", "NOT_RUN", "ABSTAIN", "NEEDS_CLARIFICATION"}
     assert set(get_args(EventStage)) == {
         "api",
+        "session",
         "router",
+        "cache",
         "retrieval",
         "rerank",
         "confidence",
@@ -129,9 +138,12 @@ def test_standard_literals_and_aliases():
     assert set(get_args(ErrorCode)) == {
         "AUTH_REQUIRED",
         "INVALID_REQUEST",
+        "RATE_LIMITED",
+        "SESSION_NOT_FOUND",
         "ROUTE_POLICY",
         "RETRIEVAL_EMPTY",
         "LOW_CONFIDENCE",
+        "CLARIFICATION_LIMIT",
         "LLM_TIMEOUT",
         "LLM_UNAVAILABLE",
         "JSON_INVALID",
@@ -530,7 +542,7 @@ def test_week10_v1_1_additions_and_constraints():
         prompt_version="v1.3_controlled_rag",
         done_reason="stop",
     )
-    assert llm_resp.missing_facts == ["ngay_su_kien"] and llm_resp.schema_version == "week10_v1.1"
+    assert llm_resp.missing_facts == ["ngay_su_kien"] and llm_resp.schema_version == SCHEMA_VERSION
 
     # ErrorCode.LLM_UNAVAILABLE (FR6.4) & EventStage.confidence (FR9.9, FR3.1)
     err_resp = AskResponse(
@@ -555,7 +567,7 @@ def test_week10_v1_1_additions_and_constraints():
         status="ok",
         masked_metadata={"top1_score": 0.91, "threshold_config_version": "conf_v1"},
     )
-    assert conf_evt.stage == "confidence" and conf_evt.schema_version == "week10_v1.1"
+    assert conf_evt.stage == "confidence" and conf_evt.schema_version == SCHEMA_VERSION
 
     # RouteDecision.router_route & strict RouteAction (FR1.3, SRS 5.3.3)
     for valid_action in ("LEGAL_RETRIEVAL", "FAST_PATH", "POLICY_ABSTENTION", "GENERAL_CHAT"):
@@ -657,6 +669,9 @@ def test_retrieval_bundle_filters_latency_and_rag_record_route():
         "article_id": "art_8",
         "clause_id": None,
         "validity_status": None,
+        "document_ids": None,
+        "article_ids": None,
+        "clause_ids": None,
     }
     assert dumped["latency_breakdown"] == {
         "bm25_ms": 11.4,
@@ -807,3 +822,101 @@ def test_context_payload_source_map_backward_compatible_without_point_ref():
                     "latency_ms": bad_float,
                 }
             )
+
+
+@pytest.mark.req("FR2.2-AC9")
+@pytest.mark.req("FR2.9")
+@pytest.mark.req("FR3.5")
+@pytest.mark.req("FR7.5")
+@pytest.mark.req("NFR3.2")
+def test_week14_v1_0_contract_additions():
+    # 1. MetadataFilters list fields, mutual exclusion, max 30 items, no duplicates
+    mf = MetadataFilters(document_ids=["l_52_2014_qh13"], article_ids=["l_52_2014_qh13_art_8"])
+    assert mf.document_ids == ["l_52_2014_qh13"]
+    with pytest.raises(ValidationError):
+        MetadataFilters(document_id="x", document_ids=["y"])
+    with pytest.raises(ValidationError):
+        MetadataFilters(document_ids=[])
+    with pytest.raises(ValidationError):
+        MetadataFilters(document_ids=["d1", "d1"])
+    with pytest.raises(ValidationError):
+        MetadataFilters(document_ids=[f"d{i}" for i in range(31)])
+
+    # 2. AskResponse.session_id, AskTimings.cache_lookup_ms, CLARIFICATION_LIMIT
+    sid = "s_" + "a" * 32
+    ok_resp = AskResponse(
+        **_success_response_kwargs(
+            session_id=sid,
+            timings=AskTimings(total_ms=15.0, cache_lookup_ms=1.2),
+        )
+    )
+    assert ok_resp.session_id == sid
+    assert ok_resp.timings.cache_lookup_ms == 1.2
+
+    limit_resp = AskResponse(
+        **_success_response_kwargs(
+            status="ABSTAIN",
+            answer=None,
+            citations=[],
+            evidence=[],
+            grounding_status="NOT_RUN",
+            abstention_message="Quá số vòng làm rõ.",
+            abstention_reason="CLARIFICATION_ROUNDS_EXCEEDED",
+            error_code="CLARIFICATION_LIMIT",
+        )
+    )
+    assert limit_resp.error_code == "CLARIFICATION_LIMIT"
+    with pytest.raises(ValidationError):
+        AskResponse(
+            **_success_response_kwargs(
+                status="ABSTAIN",
+                answer=None,
+                citations=[],
+                evidence=[],
+                grounding_status="ABSTAIN",
+                abstention_message="Quá số vòng làm rõ.",
+                error_code="CLARIFICATION_LIMIT",
+            )
+        )
+    with pytest.raises(ValidationError):
+        AskResponse(
+            **_success_response_kwargs(
+                status="ABSTAIN",
+                answer=None,
+                citations=[],
+                evidence=[],
+                grounding_status="NOT_RUN",
+                abstention_reason="CLARIFICATION_ROUNDS_EXCEEDED",
+                error_code="CLARIFICATION_LIMIT",
+            )
+        )
+
+    # 3. Session API models
+    lookup_req = SessionLookupRequest(session_ids=[sid])
+    assert lookup_req.session_ids == [sid]
+    with pytest.raises(ValidationError):
+        SessionLookupRequest(session_ids=["invalid_id"])
+    with pytest.raises(ValidationError):
+        SessionLookupRequest(session_ids=[])
+    with pytest.raises(ValidationError):
+        SessionLookupRequest(session_ids=[sid, sid])
+
+    summary = SessionSummary(
+        session_id=sid,
+        title="Tuổi kết hôn?",
+        created_at="2026-12-01T00:00:00Z",
+        last_turn_at="2026-12-01T00:01:00Z",
+        turn_count=1,
+    )
+    assert SessionLookupResponse(sessions=[summary]).sessions[0].turn_count == 1
+    assert SessionTurnsRequest(session_id=sid).session_id == sid
+    turn = SessionTurn(
+        turn_index=1,
+        query_id="q_1",
+        asked_at="2026-12-01T00:00:00Z",
+        question="Tuổi kết hôn?",
+        display={"status": "SUCCESS"},
+    )
+    assert SessionTurnsResponse(session_id=sid, title="Tuổi kết hôn?", turns=[turn]).turns[0].turn_index == 1
+    assert SessionDeleteRequest(session_id=sid).session_id == sid
+

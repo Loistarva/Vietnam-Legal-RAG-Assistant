@@ -1,14 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "schema_version": "week10_v1.1",
+  "schema_version": "week14_v1.0",
   "additionalProperties": false,
   "description": "Sự kiện log có cấu trúc qua 9 chặng của pipeline RAG (D3.1).",
   "properties": {
     "schema_version": {
-      "default": "week10_v1.1",
+      "default": "week14_v1.0",
       "enum": [
         "week10_v1.0",
-        "week10_v1.1"
+        "week10_v1.1",
+        "week14_v1.0"
       ],
       "title": "Schema Version",
       "type": "string"
@@ -26,7 +27,9 @@
     "stage": {
       "enum": [
         "api",
+        "session",
         "router",
+        "cache",
         "retrieval",
         "rerank",
         "confidence",
@@ -73,9 +76,12 @@
           "enum": [
             "AUTH_REQUIRED",
             "INVALID_REQUEST",
+            "RATE_LIMITED",
+            "SESSION_NOT_FOUND",
             "ROUTE_POLICY",
             "RETRIEVAL_EMPTY",
             "LOW_CONFIDENCE",
+            "CLARIFICATION_LIMIT",
             "LLM_TIMEOUT",
             "LLM_UNAVAILABLE",
             "JSON_INVALID",
