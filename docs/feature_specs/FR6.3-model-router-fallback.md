@@ -1,172 +1,155 @@
-# Feature spec: Model Router, giao diện tương thích OpenAI, fallback nhiều tầng và chi phí
+# Feature spec: Model Gateway qua LiteLLM Proxy (Docker), fallback nhiều tầng và chi phí
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Yêu cầu SRS | FR6.1 (phần GĐ3: nhiều provider, giao diện tương thích OpenAI), FR6.3, NFR3.5, NFR8.1; ràng buộc FR6.4, FR6.7, NFR3.4, NFR4.1 |
-| Khối trên sơ đồ | Model Gateway (LiteLLM Proxy) → OpenAI-Compatible Interface → Semantic Prompt & KV Cache → **Model Router** → Primary Models → **Cascading Fallback Matrix & Retry** → Fallback Models / Local Offline Models / Exception Detector & User Notifier; Model Gateway → Latency & Token Cost Metrics |
+| Yêu cầu SRS | FR6.1 (phần GĐ3: nhiều provider, giao diện tương thích OpenAI), FR6.3, NFR3.5, NFR8.1; ràng buộc FR6.4, FR6.6, FR6.7, FR6.8, NFR3.4, NFR4.1 |
+| Khối trên sơ đồ | **Model Gateway (LiteLLM Proxy)** → OpenAI-Compatible Interface → Prompt Cache → Model Router → Primary / Fallback / Local Offline → Exception Detector & User Notifier; Latency & Token Cost Metrics |
 | Người viết | Dev 5 |
 | Người duyệt | Tech Lead |
-| Trạng thái | Draft |
-| Sprint dự kiến | Sprint 14, đợt 2 (04–08/12/2026) |
-| Owner code | `model_gateway/` (Dev 3); đợt gấp: Dev 5 hiện thực, mời Dev 3 review |
+| Trạng thái | Ready (chốt D-19: dùng **LiteLLM Proxy gốc qua Docker**, không tự code router giả) |
+| Sprint dự kiến | Sprint 14, đợt 1 (02–04/12/2026) |
+| Owner code | `model_gateway/openai_compatible.py` (mới, ~100 dòng, Dev 5; không sửa logic cốt lõi `model_gateway/llm_gateway.py` của Dev 3), `docker-compose.yml` + `configs/litellm_config.yaml` |
 
 ## 1. Mục tiêu
 
-Hiện mọi lời gọi model đi qua `model_gateway/llm_gateway.py::QwenGateway` tới đúng một model (`qwen2.5:7b` qua Ollama `/api/generate`), `fallback_locked = true`. Khi Ollama chậm hoặc sập, người dùng nhận `LLM_TIMEOUT`/`LLM_UNAVAILABLE` (FR6.4). Sơ đồ yêu cầu Model Router chọn model theo ma trận Primary → Fallback → Local Offline, thử lại có giới hạn, và ghi chi phí theo model thực sự dùng. Gắn với NFR3.5 (vẫn trả lời được khi model chính lỗi), BRD BO-05 (latency), BO-07 (chi phí/câu).
+Hiện `model_gateway/llm_gateway.py::QwenGateway` của Dev 3 chỉ gọi thẳng Ollama `/api/generate` tới đúng một model (`qwen2.5:7b`, `fallback_locked = true`). Khi Ollama chậm/sập hoặc muốn dùng model cloud làm Primary với `qwen2.5:7b` làm Local Offline Fallback, hệ thống chưa có cơ chế định tuyến và dự phòng.
+
+Thay vì tự viết lại một bộ Model Router + Cascading Fallback + bảng giá token bằng Python ("LiteLLM giả"), spec này dùng **LiteLLM Proxy gốc** (container Docker chính chủ `ghcr.io/berriai/litellm`, đúng khối `Model Gateway (LiteLLM Proxy)` trên sơ đồ) cùng một HTTP client chuẩn OpenAI mỏng (`model_gateway/openai_compatible.py`, ~100 dòng, dùng `requests` có sẵn — **0 Python dependency mới** vào `requirements.txt`). `QwenGateway` của Dev 3 được giữ nguyên cho **Official Benchmark Run** (`NFR4.2`, cần `model_digest`, `ollama_version`, 4 mốc duration của Ollama) và chế độ dev local không bật Docker LiteLLM.
 
 ## 2. Phạm vi
 
 - **Làm:**
-  - `ModelRouter` hiện thực Protocol `ModelGateway` (`orchestration/interfaces.py`), chứa danh sách tầng có thứ tự; mỗi tầng là một provider.
-  - Provider: `OllamaNativeProvider` (bọc `QwenGateway` hiện có, giữ nguyên hành vi official) và `OpenAICompatibleProvider` (HTTP `POST {base_url}/v1/chat/completions`, dùng được với Ollama `/v1`, LiteLLM Proxy, hoặc provider trả phí có API tương thích OpenAI).
-  - Ma trận fallback có cấu hình: điều kiện chuyển tầng, số lần thử, tổng thời gian.
-  - Che PII trong prompt trước khi gửi provider bên ngoài (FR6.7, NFR3.4).
-  - Ghi model thực dùng, tầng, số lần thử, chi phí; ngân sách theo ngày cho provider trả phí (NFR8.1).
+  - Service `litellm` trong `docker-compose.yml` (cạnh `elasticsearch`) và file cấu hình `configs/litellm_config.yaml` khai báo `model_list` (Primary → Fallback → Local Offline), `fallbacks`, `num_retries`, `request_timeout`, `allowed_fails` / `cooldown_time`.
+  - Client mỏng `model_gateway/openai_compatible.py::OpenAICompatibleGateway` hiện thực Protocol `ModelGateway` / `Generator`: gửi `POST {base_url}/v1/chat/completions`, che PII bằng `PIIMasker` trước khi gửi khi `external_fallback_enabled = true`, dùng chung hàm phân tích JSON có cấu trúc từ `model_gateway/llm_gateway.py` (tách helper dùng chung, không viết parser thứ hai), đọc model thực trả về + token usage + chi phí (`x-litellm-response-cost` hoặc đơn giá cấu hình).
+  - Wiring trong `orchestration/wiring.py`: khi có biến môi trường `LEGAL_RAG_LITELLM_URL` (Production API) → dùng `OpenAICompatibleGateway`; khi không đặt (hoặc Official Run) → giữ nguyên `QwenGateway` (Ollama native).
 - **Không làm:**
-  - Cài LiteLLM vào repo (LiteLLM Proxy, nếu dùng, chạy như dịch vụ riêng; ứng dụng chỉ nói giao thức OpenAI với nó).
-  - Đổi model hoặc tham số của lượt official (Primary = `qwen2.5:7b` như cũ, fallback khóa ở official).
-  - Stream token từ provider (Gate vẫn nhận đầu ra đầy đủ, FR5.1).
+  - Cài `litellm` Python SDK vào `requirements.txt` (kéo ~50 package, rủi ro vỡ CI Python 3.14).
+  - Tự code vòng lặp cascading fallback, retry backoff nhiều tầng, hay bộ đếm ngân sách phân tán trên Redis trong Python (LiteLLM Proxy tự xử lý).
+  - Đổi model hoặc tham số của lượt official (`QwenGateway` giữ nguyên, `fallback_locked = true`).
+  - Stream token ra UI (Gate vẫn nhận đầu ra đầy đủ trước khi phát, FR5.1).
 
 ## 3. Thiết kế
 
-### 3.1. Luồng
+### 3.1. Kiến trúc và luồng
 
+```text
+Production API (LEGAL_RAG_LITELLM_URL đặt)
+  RAGPipeline._generate(...)
+    → OpenAICompatibleGateway.generate(...)           # model_gateway/openai_compatible.py (~100 dòng)
+         1. Nếu external_fallback_enabled=true → PIIMasker.mask_text(prompt)
+         2. POST {base_url}/v1/chat/completions
+              (model = configured_alias, response_format = json_schema/json_object, temperature, max_tokens)
+         3. Parse JSON bằng shared helper từ llm_gateway.py → LLMResponse
+              - model = resp["model"] (model thực tế LiteLLM đã dùng)
+              - fallback_status = "none" nếu model == primary_model else "fallback"
+              - cost_usd = header x-litellm-response-cost (hoặc tính theo token_usage × đơn giá cấu hình; local = 0.0)
+              - Ollama durations (load/prompt_eval/eval/ttft_model_ms) = None (đúng FR6.6-AC2)
+         4. Lỗi vận chuyển (timeout/504 → LLM_TIMEOUT; 429/502/503/connection error → LLM_UNAVAILABLE)
+              → raise GatewayExecutionError(..., retryable=True)   # FR6.4
+
+Official Run / Local không dùng Docker LiteLLM (LEGAL_RAG_LITELLM_URL trống)
+  RAGPipeline._generate(...) → QwenGateway.generate(...)           # giữ nguyên 100% code Dev 3
 ```
-RAGPipeline._generate(prompt, …)
-  → ModelRouter.generate(prompt, query_id, run_mode, prompt_version, structured_output, schema, max_evidence_index, allowed_missing_facts)
-      for tier in tiers (primary, fallback, local_offline):          # bỏ tầng bị tắt / hết ngân sách / fallback_locked
-          for attempt in 1..tier.max_attempts:
-              if còn_thời_gian(total_deadline) is False: break ra ngoài
-              try:
-                  resp = tier.provider.generate(...)                  # trả LLMResponse như QwenGateway
-                  resp.fallback_status = tier.status_label            # "none" | "fallback" | "local_offline"
-                  ghi attempts, cost → trả resp
-              except GatewayExecutionError as e:
-                  if e.error_code not in tier.fallback_on: raise      # lỗi không phải vận chuyển → không fallback
-                  ghi lỗi, thử lại hoặc sang tầng sau
-      tất cả tầng lỗi → raise GatewayExecutionError(<mã lỗi của tầng cuối>, retryable=True)   # FR6.4: LLM_UNAVAILABLE / LLM_TIMEOUT
-```
 
-- Chỉ lỗi vận chuyển chuyển tầng: `LLM_UNAVAILABLE`, `LLM_TIMEOUT` (theo `GatewayExecutionError.error_code`, `model_gateway/llm_gateway.py`). Lỗi nội dung (JSON hỏng, cắt cụt, câu trả lời không phải tiếng Việt) **không** chuyển tầng: Gate xử lý theo FR5.2, sinh lại theo FR5.6. Lý do: đổi model vì nội dung làm kết quả khó kiểm soát và che lỗi prompt.
-- `INTERNAL_ERROR` (HTTP 4xx của provider, sai cấu hình) không chuyển tầng và không thử lại.
-- Sinh lại (FR5.6) gọi `ModelRouter.generate` lần hai; lần này bắt đầu lại từ tầng đầu.
-
-### 3.2. Provider
-
-| Provider | Giao thức | Dùng cho | Đầu ra có cấu trúc |
-| --- | --- | --- | --- |
-| `OllamaNativeProvider` | bọc nguyên `QwenGateway` (`/api/generate`, `format` = JSON schema) | Primary và Local Offline mặc định | như hiện nay |
-| `OpenAICompatibleProvider` | `POST /v1/chat/completions`, `messages=[{"role":"user","content":prompt}]`, `temperature`, `max_tokens = num_predict`, `response_format = {"type":"json_schema","json_schema":{"name":"structured_rag_output","schema":<schema>,"strict":true}}`; header `Authorization: Bearer <key>` lấy từ biến môi trường do cấu hình chỉ định | Fallback; provider ngoài; LiteLLM Proxy | dùng chung hàm phân tích đầu ra với `QwenGateway` (tách hàm parse hiện có trong `llm_gateway.py` thành hàm dùng chung, không viết parser thứ hai); provider không hỗ trợ `json_schema` → cấu hình `structured_output_mode: json_object`, kiểm schema sau khi nhận |
-
-- Cả hai trả `schemas.models.LLMResponse` (không model mới), điền `model` = tên model thực, `done_reason`, `token_usage`, `latency_ms`, `truncated`, `parse_status` như hiện nay.
-- Dùng `requests` (đã có trong `requirements.txt`) như `QwenGateway`; không thêm dependency.
-
-### 3.3. Ma trận fallback (`model_gateway/config/model_router.yaml`, mới)
+### 3.2. Cấu hình LiteLLM Proxy (`configs/litellm_config.yaml` + `docker-compose.yml`)
 
 ```yaml
-config_version: model_router_v1
-total_timeout_seconds: 240          # trần cho cả chuỗi thử; quá thì LLM_TIMEOUT
-tiers:
-  - name: primary
-    provider: ollama_native
-    config: model_gateway/config/local_qwen.yaml      # qwen2.5:7b, giữ nguyên
-    max_attempts: 2                                    # = 1 + max_retries hiện tại
-    fallback_on: [LLM_UNAVAILABLE, LLM_TIMEOUT]
-    status_label: none
-  - name: fallback
-    provider: ollama_native
-    config: model_gateway/config/local_qwen_3b.yaml   # qwen2.5:3b, cùng tham số sinh
-    max_attempts: 1
-    fallback_on: [LLM_UNAVAILABLE, LLM_TIMEOUT]
-    status_label: fallback
-  - name: external_paid                                # tắt mặc định
-    enabled: false
-    provider: openai_compatible
-    base_url: https://<provider>/v1
-    model: <tên model>
-    api_key_env: LEGAL_RAG_EXTERNAL_LLM_KEY
-    external: true                                     # bật che PII prompt, tính chi phí
-    price_per_1k_input_usd: <số>
-    price_per_1k_output_usd: <số>
-    daily_budget_usd: 2.0
-    status_label: fallback
+model_list:
+  - model_name: legal-rag-primary
+    litellm_params:
+      model: ollama/qwen2.5:7b
+      api_base: os.environ/OLLAMA_BASE_URL          # mặc định http://host.docker.internal:11434
+      timeout: 120
+  - model_name: legal-rag-fallback
+    litellm_params:
+      model: ollama/qwen2.5:3b
+      api_base: os.environ/OLLAMA_BASE_URL
+      timeout: 90
+  # Ví dụ tầng cloud (chỉ kích hoạt khi cung cấp key qua env; khi bật thì đặt external_fallback_enabled=true ở app):
+  # - model_name: legal-rag-cloud
+  #   litellm_params:
+  #     model: gemini/gemini-2.5-flash
+  #     api_key: os.environ/GEMINI_API_KEY
+  #     timeout: 30
+
+router_settings:
+  routing_strategy: simple-shuffle
+  num_retries: 1
+  timeout: 120
+  allowed_fails: 2
+  cooldown_time: 60
+  fallbacks:
+    - legal-rag-primary: ["legal-rag-fallback"]
 ```
 
-- **Local Offline** của sơ đồ = tầng chạy hoàn toàn trên máy (Ollama). Primary hiện tại đã là local, nên tầng `fallback` (`qwen2.5:3b` cùng Ollama) vừa là Fallback vừa là Local Offline. Nếu Ollama tiến trình sập thì cả hai tầng cùng lỗi: đây là giới hạn đã biết (mục 8); tầng `external_paid` là đường duy nhất khi Ollama sập.
-- Thứ tự tầng = thứ tự trong file. `enabled: false` hoặc thiếu biến môi trường key → tầng bị bỏ qua, ghi `skipped_reason`.
-- `fallback_locked = true` (manifest official, `local_qwen.yaml`) → `ModelRouter` chỉ dùng tầng đầu, như hiện nay (FR6.7, NFR4.1). `scripts/run_rag_batch.py` official kiểm điều này trước khi chạy.
+- **Tránh double-retry:** `OpenAICompatibleGateway` chỉ gọi HTTP **1 lần** (`max_retries = 0` ở client Python) vì LiteLLM Proxy đã điều phối `num_retries` và `fallbacks` nội bộ.
+- **Lỗi nội dung không kích hoạt fallback:** JSON hỏng (`parse_status = invalid_json`), bị cắt (`done_reason = length`), hay lẫn ký tự Hán vẫn trả HTTP 200 từ LiteLLM → Grounding Gate xử lý theo FR5.2 và Regeneration theo FR5.6. Chỉ lỗi vận chuyển/provider (HTTP 429, 502, 503, 504, timeout, mất kết nối) mới kích hoạt fallback trên LiteLLM Proxy.
+- **Tương thích `response_format`:** Mặc định gửi `{"type": "json_schema", "json_schema": {"name": <schema_name>, "schema": <schema>, "strict": true}}`; cho phép cấu hình `structured_output_mode: json_object` với provider không hỗ trợ `json_schema` (client vẫn validate JSON sau khi nhận bằng `StructuredRAGOutput`).
 
-### 3.4. Che PII cho provider bên ngoài
+### 3.3. Che PII khi có provider bên ngoài (FR6.7, NFR3.4)
 
-Tầng có `external: true`: trước khi gửi, `prompt = PIIMasker(secret_values=…).mask_text(prompt)` (`monitoring/pii_masker.py`). Câu trả lời trả về không bỏ che. Ghi `llm.pii_masked = true` trong trace. Tầng local không che (dữ liệu không rời máy).
+- Do LiteLLM Proxy tự điều phối chuyển tầng phía sau một alias, `OpenAICompatibleGateway` có cờ cấu hình `external_fallback_enabled` (mặc định `false` khi tất cả tầng trong `litellm_config.yaml` là Ollama local; bắt buộc đặt `true` khi khai báo bất kỳ tầng cloud nào).
+- Khi `external_fallback_enabled = true`: **luôn** chạy `prompt = PIIMasker(secret_values=…).mask_text(prompt)` trước khi gửi tới LiteLLM Proxy và ghi `llm.pii_masked = true` trong trace. Câu trả lời pháp lý không cần email/SĐT/CCCD thật của người hỏi nên vừa đơn giản vừa bảo đảm 0 rò rỉ PII.
 
-### 3.5. Chi phí và ngân sách (NFR8.1)
+### 3.4. Chi phí và log (NFR8.1, FR6.6)
 
-- Chi phí một lời gọi = `input_tokens/1000 × price_in + output_tokens/1000 × price_out` của **tầng đã trả lời** (cộng cả các lần thử thất bại nếu provider tính phí lần lỗi: không, chỉ tính lần có `token_usage`). Tầng local: 0.
-- Ghi `retrieval_trace.llm.cost_usd`, `retrieval_trace.llm.tier`, `retrieval_trace.llm.attempts` (danh sách `{tier, model, error_code|null, latency_ms}`); log stage `llm` sự kiện `generation_finished` thêm `llm_tier`, `llm_model`, `llm_attempts`, `cost_usd`.
-- Ngân sách: bộ đếm theo ngày (UTC+7) trong bộ nhớ tiến trình (và Redis nếu backend cache là Redis, spec FR2.9); vượt `daily_budget_usd` → tầng đó bị bỏ qua tới hết ngày, log `budget_exceeded`.
-- Báo cáo BO-07: `scripts/run_rag_batch.py` tổng hợp `cost_usd` trung bình mỗi câu theo model thực dùng.
+- `OpenAICompatibleGateway` đọc chi phí thực từ header `x-litellm-response-cost` của LiteLLM Proxy (nếu có); nếu không có thì tính theo `token_usage` × đơn giá cấu hình (tầng local = `0.0`).
+- Ghi `retrieval_trace.llm.cost_usd`, `retrieval_trace.llm.provider = "litellm"`, `retrieval_trace.llm.pii_masked`, `retrieval_trace.llm.fallback_status`; log stage `llm` sự kiện `generation_finished` thêm `cost_usd`, `fallback_status` (thêm vào `SAFE_METADATA_KEYS`).
+- Giới hạn ngân sách ngày (`NFR8.1`) khi dùng provider trả phí được cấu hình trực tiếp trên LiteLLM Proxy (`max_budget` / `budget_duration: 1d` trong `litellm_config.yaml`), không tự code bộ đếm phân tán trên Redis trong Python.
 
 ## 4. Tham số
 
-| Tham số | Giá trị mặc định | File cấu hình | Lý do chọn |
+| Tham số | Giá trị mặc định | File / Biến môi trường | Lý do chọn |
 | --- | --- | --- | --- |
-| `total_timeout_seconds` | 240 | `model_gateway/config/model_router.yaml` | 2 × `timeout_seconds` (120) của primary; p95 hiện tại 103 s |
-| Tầng `primary` | `qwen2.5:7b`, `max_attempts: 2` | như trên + `local_qwen.yaml` | Giữ hành vi hiện tại (`max_retries: 1`) |
-| Tầng `fallback` | `qwen2.5:3b`, `max_attempts: 1`, `timeout_seconds: 90` | `model_gateway/config/local_qwen_3b.yaml` (mới) | D-19; vừa GPU 4 GB, nhanh hơn 7B |
-| Tầng `external_paid` | tắt | như trên | Không có ngân sách/khóa trong đồ án; bật khi TL duyệt |
-| `daily_budget_usd` | 2.0 | như trên | NFR8.1 |
+| `LEGAL_RAG_LITELLM_URL` | trống (dùng `QwenGateway` trực tiếp) | biến môi trường | Không buộc 4 dev khác phải bật Docker LiteLLM khi dev local |
+| `LEGAL_RAG_LITELLM_API_KEY` | trống (gửi `Bearer` nếu có) | biến môi trường | NFR3.3: không hardcode key |
+| `model_alias` | `legal-rag-primary` | `configs/litellm_client.yaml` (mới) | Khớp `model_name` trong `configs/litellm_config.yaml` |
+| `primary_model_name` | `qwen2.5:7b` | như trên | So với `resp["model"]` để gán `fallback_status = "none" \| "fallback"` |
+| `timeout_seconds` | 180 | như trên | Đủ cho 1 lượt primary + fallback trên LiteLLM Proxy |
+| `structured_output_mode` | `json_schema` | như trên | Có thể chuyển sang `json_object` tùy provider |
+| `external_fallback_enabled` | `false` | như trên | Bật `PIIMasker` trước khi gọi LiteLLM khi có tầng cloud |
 
 ## 5. Tiêu chí chấp nhận
 
-- **FR6.1-AC2** Given `OpenAICompatibleProvider` với máy chủ giả trả JSON đúng chuẩn `/v1/chat/completions`, When `generate` với `structured_output = True`, Then request có `response_format.type = json_schema` với schema `StructuredRAGOutput` của `schema_version` hiện hành, và trả `LLMResponse` với `answer`, `evidence_indices`, `token_usage`, `model`, `done_reason` đúng; ngoài `model_gateway/` không module nào gọi HTTP tới provider (FR6.1-AC1 vẫn đạt, `test/model_gateway/test_provider_isolation.py`).
-- **FR6.3-AC1** Given primary ném `LLM_UNAVAILABLE` ở cả 2 lần thử và fallback trả lời được, Then `LLMResponse.model = qwen2.5:3b`, `fallback_status = "fallback"`, `retrieval_trace.llm.attempts` có 3 phần tử theo thứ tự (primary lỗi, primary lỗi, fallback ok), phản hồi đi qua Gate như bình thường.
-- **FR6.3-AC2** Given primary trả JSON hỏng (`parse_status = invalid_json`), Then **không** chuyển tầng; Gate kết luận theo FR5.2.
-- **FR6.3-AC3** Given primary ném `INTERNAL_ERROR`, Then không thử lại, không chuyển tầng, lỗi lên `AskService` như FR6.4.
-- **FR6.3-AC4** Given mọi tầng lỗi `LLM_TIMEOUT`/`LLM_UNAVAILABLE`, Then `status = ERROR`, `error_code` = mã của tầng cuối, `error.retryable = true`, HTTP 503/504 (FR6.4-AC1), thông báo cho người dùng là thông báo cố định hiện có (không lộ tên tầng/model); log có đủ các lần thử.
-- **FR6.3-AC5** Given tổng thời gian đã dùng vượt `total_timeout_seconds` giữa chừng, Then không thử tầng tiếp theo, trả `LLM_TIMEOUT` (đồng hồ giả).
-- **FR6.3-AC6** Given `fallback_locked = true` (official), Then chỉ tầng `primary` được gọi, kể cả khi lỗi; manifest ghi `fallback_locked = true`, `model_router.config_version`.
-- **FR6.7-AC2** Given tầng `external: true` và câu hỏi chứa email + số điện thoại, Then prompt gửi đi (máy chủ giả ghi lại) chứa `[REDACTED_EMAIL]`, `[REDACTED_PHONE]` và không chứa giá trị gốc; tầng local nhận prompt nguyên văn.
-- **NFR3.5-AC1** Given Ollama primary không phản hồi (máy chủ giả đóng kết nối) và fallback hoạt động, When gọi `/api/v1/ask`, Then HTTP 200, `status` theo Gate (SUCCESS/ABSTAIN), không phải ERROR.
-- **NFR3.5-AC2** Given mọi tầng lỗi, Then người dùng nhận `error.message` cố định tiếng Việt của FR6.4 và `error.retryable = true`.
-- **NFR8.1-AC1** Given tầng external trả `token_usage = {input: 2000, output: 500}` với giá 0,5 / 1,5 USD mỗi 1.000 token, Then `cost_usd = 1.75`; tầng local cho `cost_usd = 0`.
-- **NFR8.1-AC2** Given tổng chi phí trong ngày đã đạt `daily_budget_usd`, Then tầng external bị bỏ qua (`skipped_reason = "budget_exceeded"`), các tầng còn lại vẫn chạy.
+- **FR6.1-AC2** Given `OpenAICompatibleGateway` với máy chủ giả trả JSON chuẩn `/v1/chat/completions`, When `generate` với `structured_output = True`, Then request có `response_format.type = json_schema` với schema `StructuredRAGOutput` của `schema_version` hiện hành, trả `LLMResponse` với `answer`, `evidence_indices`, `token_usage`, `model`, `done_reason` đúng, các mốc thời gian Ollama không có để `None` (FR6.6-AC2); ngoài `model_gateway/` không module nào gọi HTTP tới provider (FR6.1-AC1 vẫn đạt, `test/model_gateway/test_provider_isolation.py`).
+- **FR6.3-AC1** Given máy chủ LiteLLM giả trả `model = "qwen2.5:3b"` (khác `primary_model_name = "qwen2.5:7b"`), Then `LLMResponse.model = "qwen2.5:3b"`, `fallback_status = "fallback"`, phản hồi vẫn đi qua Grounding Gate như bình thường và **không** được ghi vào Answer Cache (spec FR2.9-AC4).
+- **FR6.3-AC2** Given máy chủ giả trả HTTP 200 nhưng nội dung JSON hỏng (`parse_status = invalid_json`), Then client không retry HTTP, Gate kết luận `FAIL` (`JSON_INVALID`) theo FR5.2.
+- **FR6.3-AC3** Given máy chủ giả trả HTTP 400/401 (lỗi cấu hình/xác thực), Then ném `GatewayExecutionError(error_code="INTERNAL_ERROR", retryable=False)`; Given HTTP 429/502/503 hoặc lỗi kết nối, Then ném `GatewayExecutionError(error_code="LLM_UNAVAILABLE", retryable=True)`; Given timeout hoặc HTTP 504, Then ném `GatewayExecutionError(error_code="LLM_TIMEOUT", retryable=True)`.
+- **FR6.3-AC4** Given mọi tầng lỗi trên LiteLLM Proxy và API nhận `LLM_UNAVAILABLE`/`LLM_TIMEOUT`, Then `status = ERROR`, `error.retryable = true`, HTTP 503/504 (FR6.4-AC1), thông báo cố định tiếng Việt (không lộ URL/key/tên tầng).
+- **FR6.3-AC5** Given `scripts/run_rag_batch.py` chạy chế độ official (`official=True` hoặc `--allow-test-split`), Then luôn dùng `QwenGateway` native với `fallback_locked = true` kể cả khi môi trường có đặt `LEGAL_RAG_LITELLM_URL` (FR6.7, NFR4.1).
+- **FR6.7-AC2** Given `external_fallback_enabled = true` và câu hỏi chứa email + số điện thoại, Then prompt gửi tới máy chủ LiteLLM giả chứa `[REDACTED_EMAIL]`, `[REDACTED_PHONE]` và không chứa giá trị gốc; với `external_fallback_enabled = false`, prompt gửi nguyên văn.
+- **NFR3.5-AC1** Given bài test live (`@pytest.mark.live`) với LiteLLM Proxy Docker trỏ primary sang cổng lỗi và fallback sang `ollama/qwen2.5:3b` (hoặc cloud), When gọi `/api/v1/ask`, Then HTTP 200, `status` theo Gate (SUCCESS/ABSTAIN), không phải ERROR.
+- **NFR8.1-AC1** Given máy chủ LiteLLM giả trả header `x-litellm-response-cost: 0.00175`, Then `retrieval_trace.llm.cost_usd == 0.00175`; khi không có header và tầng local, `cost_usd == 0.0`.
 
 ## 6. Cách đo
 
 | Chỉ số | Tập dữ liệu | Cách tính | Ngưỡng đạt |
 | --- | --- | --- | --- |
-| NFR3.5 thực | 10 câu Dev30, live, tắt dịch vụ primary bằng cách trỏ `local_qwen.yaml` của primary sang cổng không có Ollama | số câu trả lời (không ERROR) | 10/10 qua tầng fallback |
-| Chất lượng tầng fallback | Dev-45 với `qwen2.5:3b` (Run B, precomputed) | Gate PASS rate, câu không phải tiếng Việt, Citation Precision | ghi lại; nếu Gate PASS < 60% hoặc có câu chữ Hán → báo TL trước khi bật tầng |
-| Latency tầng fallback | như trên | p50/p95 | ghi lại (D-10) |
-
-Báo cáo `reports/sprint14/model_router_dev.md`. Pull `qwen2.5:3b` là bước triển khai (`ollama pull qwen2.5:3b`, ghi digest vào báo cáo), không chạy trong test.
+| NFR3.5 thực (`@pytest.mark.live`) | 10 câu Dev30 qua LiteLLM Proxy Docker (tắt primary bằng cách trỏ primary sang cổng đóng) | số câu trả lời (không ERROR) qua tầng fallback | 10/10 |
+| Chất lượng tầng fallback | Dev-45 với `qwen2.5:3b` hoặc tầng cloud | Gate PASS rate, câu không phải tiếng Việt, Citation Precision | ghi lại trong `reports/sprint14/litellm_dev.md` |
 
 ## 7. Ảnh hưởng tới phần đã có
 
-- KPI: BO-02/BO-03 không đổi khi primary hoạt động; câu đi qua fallback có chất lượng khác (ghi `fallback_status` để tách khi báo cáo).
-- Chạy lại: FR6.1-AC1, FR6.2, FR6.4, FR6.6, FR6.7, NFR4.1, NFR4.2 (manifest thêm `model_router`), `test/model_gateway/`, `test/api/test_error_mapping.py`.
-- `orchestration/wiring.py::build_ask_service` và `orchestration/rag_pipeline.py::build_pipeline`: generator mặc định là `ModelRouter` khi `model_router.yaml` tồn tại và không official; chạy lô official vẫn dùng `QwenGateway` trực tiếp (hoặc `ModelRouter` với `fallback_locked`), manifest như cũ.
-- Cache prompt (spec FR2.9): khóa gồm `model` thực dùng; đầu ra từ tầng fallback được cache với `model = qwen2.5:3b`, không lẫn với primary.
+- `model_gateway/llm_gateway.py` (Dev 3): chỉ tách hàm parse JSON `StructuredRAGOutput` hiện có thành helper công khai để `openai_compatible.py` tái sử dụng; không thay đổi chữ ký hay hành vi `QwenGateway`.
+- `docker-compose.yml`: thêm service `litellm` tùy chọn (hoặc profile `litellm`) cạnh `elasticsearch`.
+- Chạy lại: FR6.1-AC1, FR6.2, FR6.4, FR6.6, FR6.7, NFR4.1, NFR4.2, `test/model_gateway/`, `test/api/test_error_mapping.py`.
 
 ## 8. Rủi ro
 
 | Rủi ro | Biện pháp |
 | --- | --- |
-| Primary và fallback cùng một tiến trình Ollama → sập cùng nhau | Ghi rõ trong báo cáo; NFR3.5 chỉ đạt đầy đủ khi bật tầng external hoặc Ollama thứ hai (cấu hình được: `base_url` riêng cho tầng fallback) |
-| GPU 4 GB không giữ cả 7B và 3B → nạp model mỗi lần chuyển tầng (chậm) | Đo latency tầng fallback; `keep_alive` mặc định của Ollama; chấp nhận vì chỉ dùng khi primary lỗi |
-| Model 3B trả lời kém, lẫn chữ Hán | Gate chặn câu không phải tiếng Việt (FR5.2-AC2); đo trước khi bật (mục 6) |
-| Provider OpenAI-compatible khác nhau về `json_schema` | `structured_output_mode` theo tầng; kiểm schema sau khi nhận |
-| Lộ API key provider | Key chỉ từ biến môi trường; `PIIMasker(secret_values=…)` che key trong log như API key hiện nay |
+| Primary và fallback cùng dùng một tiến trình Ollama trên máy dev → sập cùng nhau | Ghi rõ trong báo cáo; NFR3.5 đầy đủ khi bật tầng cloud (kèm `external_fallback_enabled = true`) hoặc tiến trình Ollama thứ hai |
+| Lộ API key trong log hoặc lỗi | Key chỉ truyền qua biến môi trường; `PIIMasker(secret_values=…)` che key; `_sanitize_error_message` lọc credentials |
+| Khác biệt `json_schema` giữa các provider sau LiteLLM | Cấu hình `structured_output_mode: json_object` khi cần; client luôn kiểm schema bằng `StructuredRAGOutput` |
 
-## 9. Quyết định cần chốt
+## 9. Quyết định đã chốt
 
-| Câu hỏi | Phương án đề xuất | Kết quả |
+| Câu hỏi | Phương án chốt | Kết quả |
 | --- | --- | --- |
-| D-19 model dự phòng | `qwen2.5:3b` local; external tắt | |
-| Chuyển tầng khi lỗi nội dung | Không (chỉ lỗi vận chuyển) | |
-| LiteLLM | Không đưa vào repo; dùng giao thức OpenAI để trỏ tới LiteLLM Proxy nếu có | |
+| D-19: Kiến trúc Model Router | **LiteLLM Proxy gốc (Docker)** + `model_gateway/openai_compatible.py` (~100 dòng); không cài `litellm` Python SDK vào `requirements.txt` | **Đã chốt** |
+| Official Run | Giữ nguyên `QwenGateway` (Ollama native) để bảo toàn `model_digest`, `ollama_version`, 4 mốc duration | **Đã chốt** |
+| Che PII với LiteLLM | Luôn che bằng `PIIMasker` khi `external_fallback_enabled = true` | **Đã chốt** |
 
 ## 10. Bằng chứng khi xong
 
-> Điền khi khối hoàn thành: `test/model_gateway/test_model_router.py`, `test/model_gateway/test_openai_compatible.py`, `test/api/test_fallback_e2e.py`, báo cáo `reports/sprint14/model_router_dev.md`, commit, dòng ma trận FR6.1, FR6.3, NFR3.5, NFR8.1.
+> Điền khi khối hoàn thành: `model_gateway/openai_compatible.py`, `configs/litellm_config.yaml`, `configs/litellm_client.yaml`, `docker-compose.yml`, `test/model_gateway/test_openai_compatible.py`, `test/api/test_fallback_e2e.py`, báo cáo `reports/sprint14/litellm_dev.md`, commit, dòng ma trận FR6.1, FR6.3, NFR3.5, NFR8.1.

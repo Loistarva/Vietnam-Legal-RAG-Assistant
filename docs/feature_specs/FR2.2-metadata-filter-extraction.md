@@ -6,8 +6,8 @@
 | Khối trên sơ đồ | SuperRouter (Intent Routing · HyDE · **Metadata Filters Extraction**) → **Metadata & Temporal Pre-filter** → BM25 ∥ Dense (phần Retrieval, chuẩn bắt buộc) |
 | Người viết | Dev 5 |
 | Người duyệt | Tech Lead |
-| Trạng thái | Draft |
-| Sprint dự kiến | Sprint 14, đợt 1 (01–04/12/2026) |
+| Trạng thái | Ready (đã rà soát cho Corpus v3 580+ văn bản) |
+| Sprint dự kiến | Sprint 14, đợt 1 (02–04/12/2026) |
 | Owner code | Trích bộ lọc: `agent/router/` (Dev 4). Áp bộ lọc xuống ES/Qdrant: `retrieval/`, `embedding/` (Dev 4). Contract `MetadataFilters`: Dev 3. Nối vào pipeline: Dev 5. Đợt gấp: Dev 5 hiện thực, mời Dev 3/Dev 4 review |
 
 ## 1. Mục tiêu
@@ -60,7 +60,7 @@ Quy tắc (theo thứ tự; dừng ở quy tắc đầu tiên áp dụng đượ
 | 1 | Đúng một mention `resolved` (hoặc nhiều mention cùng một `document_id`) | `document_ids = [id]` |
 | 2 | Một mention `ambiguous` (ví dụ "Luật hôn nhân và gia đình") và không có mention khác | `document_ids = candidates` (để bộ lọc hiệu lực chọn bản có hiệu lực tại `as_of_date`) |
 | 3 | Hai văn bản khác nhau trở lên (câu so sánh) | không lọc văn bản; `extraction_trace.skipped = "multiple_documents"` |
-| 4 | Không có mention nhưng có loại văn bản cụ thể ("nghị định", "thông tư", "thông tư liên tịch", "nghị quyết") và/hoặc cơ quan ban hành ("Chính phủ", "Bộ Tư pháp", "Tòa án nhân dân tối cao", "Hội đồng Thẩm phán", "Quốc hội") và/hoặc "năm YYYY" gắn với văn bản ("nghị định năm 2015") | `document_ids` = các văn bản trong danh mục khớp **tất cả** tín hiệu có mặt; rỗng thì không lọc, `skipped = "no_catalog_match"` |
+| 4 | Không có mention nhưng có loại văn bản cụ thể ("thông tư liên tịch", "nghị định", "thông tư", "nghị quyết") và/hoặc cơ quan ban hành ("Hội đồng Thẩm phán", "Tòa án nhân dân tối cao", "Viện kiểm sát nhân dân tối cao", "Chính phủ", "Bộ Tư pháp", "Bộ Y tế", "Quốc hội") và/hoặc "năm YYYY" gắn với văn bản ("nghị định năm 2015"). **Khớp theo thứ tự cụm dài trước + ranh giới từ (longest-match-first)** để `"thông tư liên tịch"` không bị khớp đè với `"thông tư"`, và `"hội đồng thẩm phán"` không bị giao nhầm với `"tòa án nhân dân tối cao"` | `document_ids` = các văn bản trong danh mục khớp **tất cả** tín hiệu có mặt; rỗng thì không lọc (`skipped = "no_catalog_match"`); nếu số văn bản khớp vượt `max_ids_per_field` (mặc định 30, rất hay gặp trên Corpus v3 580+ văn bản) thì **không lọc** và ghi `skipped = "filter_too_broad"` thay vì báo lỗi |
 | 5 | Chỉ có chữ "luật"/"pháp luật"/"theo quy định" chung chung | không lọc |
 
 Điều và Khoản chỉ được lọc khi phần văn bản cho **đúng một** `document_id` (quy tắc 1, hoặc quy tắc 4 khi danh mục chỉ khớp một văn bản). Với quy tắc 2 (tên mơ hồ, nhiều phiên bản) không lọc Điều: số Điều giữa các phiên bản luật khác nhau không tương ứng nội dung (Điều 8 Luật 2014 khác Điều 8 Luật 1986).
@@ -69,17 +69,17 @@ Quy tắc (theo thứ tự; dừng ở quy tắc đầu tiên áp dụng đượ
 - "Khoản M Điều N" → thêm `clause_ids = [clause_id]` nếu tồn tại.
 - "Điều N" mà không xác định được một văn bản → không lọc Điều (cùng số Điều có ở mọi văn bản).
 
-Năm ở quy tắc 4 chỉ được hiểu là năm ban hành khi đứng ngay sau loại văn bản hoặc sau "ban hành năm"; "năm 2010 kết hôn" là ngày áp dụng (FR2.1), không phải năm ban hành. Bộ trích không đọc năm nếu `extract_question_as_of_date` đã dùng chính cụm đó (so vị trí).
+Năm ở quy tắc 4 chỉ được hiểu là năm ban hành khi đứng ngay sau loại văn bản hoặc sau "ban hành năm"; "năm 2010 kết hôn" là ngày áp dụng (FR2.1), không phải năm ban hành. Bộ trích không đọc năm nếu `extract_question_as_of_date` đã dùng chính cụm đó (so vị trí theo từng đoạn gốc / đoạn trả lời bổ sung khi là câu ghép nhiều dòng từ spec FR7 §4.5).
 
 ### 3.3. Contract: `MetadataFilters` (`week14_v1.0`)
 
-`schemas/models.py::MetadataFilters` hiện chỉ có 6 trường so khớp một giá trị. Năm ban hành và cơ quan ban hành không có trường, và lọc theo một tên văn bản mơ hồ cần nhiều giá trị. Đề xuất (owner contract duyệt):
+`schemas/models.py::MetadataFilters` hiện chỉ có 6 trường so khớp một giá trị. Năm ban hành và cơ quan ban hành không có trường, và lọc theo một tên văn bản mơ hồ cần nhiều giá trị. Chốt trong `week14_v1.0`:
 
 | Trường mới | Kiểu | Nghĩa |
 | --- | --- | --- |
-| `document_ids` | `list[str] \| None`, 1–20 phần tử, không trùng | chunk có `document_id` thuộc danh sách |
-| `article_ids` | `list[str] \| None`, 1–20 phần tử | chunk có `article_id` thuộc danh sách |
-| `clause_ids` | `list[str] \| None`, 1–20 phần tử | chunk có `clause_id` thuộc danh sách |
+| `document_ids` | `list[str] \| None`, 1–30 phần tử, không trùng | chunk có `document_id` thuộc danh sách |
+| `article_ids` | `list[str] \| None`, 1–30 phần tử | chunk có `article_id` thuộc danh sách |
+| `clause_ids` | `list[str] \| None`, 1–30 phần tử | chunk có `clause_id` thuộc danh sách |
 
 - Trường cũ (`document_id`, `article_id`, …) giữ nguyên để bản ghi cũ hợp lệ; bộ trích chỉ ghi trường mới. Một filter không được có cả `document_id` và `document_ids` (validator báo lỗi).
 - Cơ quan ban hành và năm ban hành được quy về `document_ids` bằng danh mục ở bước trích, nên không cần trường riêng và không cần đánh chỉ mục `issue_date`. Ghi chú này vào SRS FR2.2 (SRS 2.3.0) để câu "cơ quan ban hành, năm ban hành" có nghĩa kiểm chứng được.
@@ -117,7 +117,7 @@ Artifact precomputed được truy xuất **không** có bộ lọc metadata. Kh
 | --- | --- | --- | --- |
 | `enabled` | `true` cho API/CLI sau khi đạt mục 6; `false` trong PR đầu | `configs/metadata_extraction.yaml` (mới; không đặt trong `retrieval/config.yaml` vì file đó nằm trong freeze Test) | Bật khi đo không làm giảm |
 | `extraction_version` | `metadata_extraction_v1` | như trên | Truy vết |
-| `max_ids_per_field` | 20 | như trên | Giới hạn `terms`/`MatchAny`; danh mục hiện 28 văn bản |
+| `max_ids_per_field` | 30 | như trên | Giới hạn `terms`/`MatchAny`; nếu quy tắc 4 khớp > 30 văn bản (Corpus v3 580+ văn bản) thì bỏ lọc (`skipped = "filter_too_broad"`) |
 | `document_type_keywords` | map cụm → giá trị `document_type` của danh mục: "nghị định" → `Nghị định`, "thông tư liên tịch" → `Thông tư liên tịch`, "thông tư" → `Thông tư`, "nghị quyết" → `Nghị quyết` | như trên | Giá trị phải khớp `document_type` trong `document_versions.json`; test kiểm mọi giá trị đích có trong danh mục |
 | `issuing_body_keywords` | map cụm trong câu hỏi → tên cơ quan chuẩn: "chính phủ" → `Chính phủ`; "bộ tư pháp" → `Bộ Tư pháp`; "bộ y tế" → `Bộ Y tế`; "quốc hội" → `Quốc hội`; "hội đồng thẩm phán" → `Hội đồng Thẩm phán Tòa án nhân dân tối cao`; "tòa án nhân dân tối cao", "tandtc" → `Tòa án nhân dân tối cao`; "viện kiểm sát nhân dân tối cao", "vksndtc" → `Viện kiểm sát nhân dân tối cao` | như trên | Một văn bản khớp khi tên cơ quan chuẩn **nằm trong** `issuing_body` của danh mục (sau chuẩn hóa NFC + casefold), vì thông tư liên tịch có `issuing_body` gộp nhiều cơ quan ("Tòa án nhân dân tối cao, Viện kiểm sát nhân dân tối cao, Bộ Tư pháp"). Giá trị hiện có trong danh mục (30/11): `Bộ Tư pháp`, `Bộ Y tế`, `Chính phủ`, `Hội đồng Thẩm phán Tòa án nhân dân tối cao`, `Quốc hội`, chuỗi gộp TTLT. Lưu ý "Tòa án nhân dân tối cao" cũng nằm trong tên Hội đồng Thẩm phán: đó là khớp chấp nhận được (cùng hệ thống ban hành) |
 | `fallback_on_empty` | `true` | như trên | FR2.2 |
@@ -135,6 +135,7 @@ Artifact precomputed được truy xuất **không** có bộ lọc metadata. Kh
 - **FR2.2-AC9** Given `MetadataFilters(document_id="x", document_ids=["y"])` hoặc danh sách > `max_ids_per_field`, Then lỗi validation nêu trường.
 - **FR2.2-AC10** Given câu xã giao hoặc ngoài phạm vi, Then extractor không chạy (không có sự kiện `metadata_filters_extracted`).
 - **FR2.2-AC11** `retrieval_trace.filters` có `metadata_filters`, `filter_mode`, `metadata_filter_fallback`, `extraction.version`; log không chứa nguyên văn câu hỏi (NFR7.2).
+- **FR2.2-AC12** Given "Thông tư liên tịch của Bộ Tư pháp..." (test longest-match-first) → chỉ khớp `Thông tư liên tịch`, không bị giao nhầm với `Thông tư`; Given danh mục fixture có 40 Nghị định của Chính phủ và câu hỏi "Nghị định của Chính phủ quy định gì?" (`max_ids_per_field = 30`), Then không tạo bộ lọc và `extraction.skipped = "filter_too_broad"` (không ném lỗi validation).
 
 ## 6. Cách đo
 
@@ -167,10 +168,10 @@ Không đọc Test. Số đo ghi ở `reports/sprint14/metadata_extraction_dev.m
 
 | Câu hỏi | Phương án đề xuất | Kết quả |
 | --- | --- | --- |
-| Thêm trường danh sách vào `MetadataFilters` | Có (`document_ids`, `article_ids`, `clause_ids`), `week14_v1.0` | |
-| Năm và cơ quan ban hành | Quy về `document_ids` qua danh mục; sửa câu FR2.2 trong SRS 2.3.0 cho khớp | |
-| Vị trí bộ trích | `agent/router/metadata_extraction.py` (khối SuperRouter), gọi từ `AskService` sau khi route | |
-| Bật trong chạy lô | Tắt cho official; có cờ cho đo Dev | |
+| Thêm trường danh sách vào `MetadataFilters` | Có (`document_ids`, `article_ids`, `clause_ids`, tối đa 30), `week14_v1.0` | **Đã chốt** |
+| Năm và cơ quan ban hành | Quy về `document_ids` qua danh mục; bỏ lọc khi > 30 (`filter_too_broad`); sửa FR2.2 trong SRS 2.3.0 | **Đã chốt** |
+| Vị trí bộ trích | `agent/router/metadata_extraction.py` (khối SuperRouter), gọi từ `AskService` sau khi route | **Đã chốt** |
+| Bật trong chạy lô | Tắt cho official; có cờ cho đo Dev | **Đã chốt** |
 
 ## 10. Bằng chứng khi xong
 

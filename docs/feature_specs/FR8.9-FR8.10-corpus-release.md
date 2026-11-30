@@ -6,8 +6,8 @@
 | Khối trên sơ đồ | Knowledge Base: Raw Data Sources → Vision-LLM Parser → NLP Pipeline → Parent-child Chunking → Elasticsearch / Qdrant (chuẩn bắt buộc) |
 | Người viết | Dev 5 |
 | Người duyệt | Tech Lead |
-| Trạng thái | Draft |
-| Sprint dự kiến | Sprint 14, đợt 3 (08–11/12/2026) |
+| Trạng thái | Ready (bản thực dụng phục vụ nạp Corpus v3 580+ văn bản và Test v2 freeze) |
+| Sprint dự kiến | Sprint 14, đợt 3 (08–10/12/2026) |
 | Owner code | Knowledge Base (Dev 1 dữ liệu, Dev 4 index); đợt gấp: Dev 5 viết công cụ `scripts/corpus_release.py`, mời Dev 1 và Dev 4 review. Dữ liệu và quyết định kho vẫn thuộc Dev 1 / TL |
 
 ## 1. Mục tiêu
@@ -46,7 +46,7 @@ Danh sách, chỉ thêm, mỗi phần tử:
   "source": {"git_sha": "...", "chunking_report_sha256": "...", "document_versions_sha256": "...", "provision_periods_sha256": "..."},
   "diff": {"documents_added": [], "documents_removed": [], "documents_changed": [], "children_added": 0, "children_removed": 0, "children_changed": 0, "metadata_changed_fields": {"validity_status": 0, "effective_to": 0}},
   "index": {"es_index": "bm25-<sha12>", "qdrant_collection": "vietnam_legal_chunks_<sha12>", "es_count": 0, "qdrant_count": 0, "dense_model": "BAAI/bge-m3", "built_at": "..."},
-  "regression": {"status": "pass|fail", "report": "reports/corpus_releases/<release_id>.md", "pytest": {...}, "gold_anchor": {...}, "retrieval_dev": {...}},
+  "regression": {"status": "pass|fail|fail_test_anchor", "report": "reports/corpus_releases/<release_id>.md", "pytest": {...}, "gold_anchor": {...}, "retrieval_dev": {...}},
   "review": {"status": "approved|rejected|pending", "legal_reviewer": "<tên>", "reviewed_at": "YYYY-MM-DD", "scope": "...", "notes": "..."},
   "status": "staged|indexed|regressed|approved|active|superseded|rejected",
   "history": [{"step": "stage", "at": "...", "by": "<git user>", "result": "ok"}]
@@ -60,10 +60,10 @@ Bản ghi đầu tiên (`stage --baseline`) mô tả kho hiện hành `7105c484�
 | Lệnh | Việc làm | Điều kiện | Ghi |
 | --- | --- | --- | --- |
 | `stage --chunks <path> [--parents <path>]` | Tính `chunk_file_sha256`; so với bản `active`: văn bản thêm/bớt/đổi (theo `document_id`), child thêm/bớt/đổi (theo `chunk_id` + hash nội dung), số thay đổi theo trường metadata hiệu lực; kiểm FR8.1-AC1 (mọi `document_id` có trong danh mục, có `source_url`), FR8.5-AC1, FR8.6-AC1 trên kho mới | hash khác mọi bản đã có | bản ghi `staged`; `reports/corpus_releases/<release_id>.md` phần "Thay đổi" |
-| `index` | Build ES vào index **mới** `bm25-<sha12>` (`retrieval/build_bm25_index.py --chunks … --index … --expected-corpus-sha256 …`) và Qdrant collection **mới** `vietnam_legal_chunks_<sha12>` (`scripts/build_index.py`); kiểm FR8.8-AC1 (số tài liệu ES = số điểm Qdrant = số child; metadata index có hash corpus, model, số chiều) | `staged`; ES/Qdrant chạy | `index.*`, `indexed` |
-| `regress` | (1) `pytest -q` toàn bộ (hoặc `--fast`: `test/test_chunking.py`, `test/schema_test.py`, `test/test_provision_periods.py`, `test/test_corpus_scope.py`); (2) **Gold anchor**: mọi `chunk_id`/`clause_id`/`article_id` Gold trong `data/benchmark/` (Dev và Test) tồn tại trong kho mới và còn trỏ tới cùng `document_id`; (3) retrieval Dev: `retrieval/run_dev_retrieval.py` hybrid + reranker trên index mới với Dev-45 → Recall@5, MRR@5 so với bản `active` | `indexed` | `regression.*`; `pass` khi (1) xanh, (2) 0 anchor hỏng, (3) Recall@5 không giảm quá `max_recall_drop` |
-| `approve --reviewer "<tên>" --scope "<phạm vi>" [--reject] [--notes …]` | Ghi xác nhận của người duyệt pháp lý (FR8.10) | `regressed` với `pass` (hoặc `--allow-failed-regression` kèm `--notes` giải thích, chỉ TL) | `review.*`, `approved`/`rejected` |
-| `activate` | **Không tự sửa config.** In ra (và ghi vào báo cáo) bản vá cho `retrieval/config.yaml` (`bm25.index`, `dense.collection`, `retrieval.corpus_path` nếu khác) để mở PR; sau khi PR merge, `activate --confirm` đối chiếu config trên HEAD trỏ đúng index/collection của bản này rồi mới đổi trạng thái, chuyển bản cũ `superseded`, gọi `scripts/cache_admin.py flush --corpus-version <cũ>` (spec FR2.9) | `approved`; config trên HEAD khớp | `active` |
+| `index` | Build ES vào index **mới** `bm25-<sha12>` (`retrieval/build_bm25_index.py --chunks <path> --index bm25-<sha12> --expected-corpus-sha256 <sha>`) và Qdrant collection **mới** `vietnam_legal_chunks_<sha12>` (`scripts/build_index.py --input <path> --collection vietnam_legal_chunks_<sha12> --expected-corpus-sha256 <sha>`, lưu ý cờ là `--input` và dùng `--index-dir` local trừ khi bổ sung `--qdrant-url`); kiểm FR8.8-AC1 (số tài liệu ES = số điểm Qdrant = số child; metadata index có hash corpus, model, số chiều) | `staged`; ES/Qdrant chạy | `index.*`, `indexed` |
+| `regress` | (1) `pytest -q` toàn bộ (hoặc `--fast`: `test/test_chunking.py`, `test/schema_test.py`, `test/test_provision_periods.py`, `test/test_corpus_scope.py`); (2) **Gold anchor**: mọi `chunk_id`/`clause_id`/`article_id` Gold trong `data/benchmark/` (Dev và Test) tồn tại trong kho mới và còn trỏ tới cùng `document_id`; (3) retrieval Dev-45: trích tạm file 45 câu Dev-45 rồi chạy **hai bước** Hybrid (`retrieval/run_dev_retrieval.py --queries <dev45> --elasticsearch-index … --collection …`) tiếp nối Cross-Encoder + MMR (`scripts/run_reranker_dev.py`) → tính Recall@5, MRR@5 so với bản `active` | `indexed` | `regression.*`; `pass` khi (1) xanh, (2) 0 anchor Dev hỏng, (3) Recall@5 không giảm quá `max_recall_drop` (nếu chỉ anchor Test v1 hỏng thì ghi `fail_test_anchor` và nhắc khóa Test v2) |
+| `approve --reviewer "<tên>" --scope "<phạm vi>" [--reject] [--notes …]` | Ghi xác nhận của người duyệt pháp lý (FR8.10) | `regressed` với `pass` hoặc `fail_test_anchor` (hoặc `--allow-failed-regression` kèm `--notes` giải thích) | `review.*`, `approved`/`rejected` |
+| `activate` | **Không tự sửa config.** In ra (và ghi vào báo cáo) bản vá cho `retrieval/config.yaml` (`bm25.index`, `dense.collection`, `retrieval.corpus_path`) và nhắc cập nhật `docs/test_run_config_freeze.json` (sau khi lưu bản freeze cũ vào `docs/freezes/`) khi lên Corpus v3 / Test v2; sau khi PR merge, `activate --confirm` đối chiếu config trên HEAD trỏ đúng index/collection của bản này rồi mới đổi trạng thái, chuyển bản cũ `superseded`, gọi `scripts/cache_admin.py flush --corpus-version <cũ>` (spec FR2.9-AC9) | `approved`; config trên HEAD khớp | `active` |
 
 - Mọi bước ghi `history` với `git config user.name` và thời điểm UTC.
 - Không bước nào xóa index cũ; dọn index là việc tay có xác nhận (`scripts/corpus_release.py prune --release-id … --yes`), chỉ cho bản `superseded`/`rejected`.
@@ -125,9 +125,9 @@ Không có KPI riêng. Bằng chứng thực tế: chạy `stage → index → r
 
 | Câu hỏi | Phương án đề xuất | Kết quả |
 | --- | --- | --- |
-| Kích hoạt qua PR (không tự sửa config) | Có | |
-| Người duyệt pháp lý | TL chỉ định (NFR7.3, D-09) | |
-| `max_recall_drop` | 0.02 | |
+| Kích hoạt qua PR (không tự sửa config) | Có (kèm cập nhật `docs/test_run_config_freeze.json` khi lên Test v2) | **Đã chốt** |
+| Người duyệt pháp lý | TL chỉ định (NFR7.3, D-09) | **Đã chốt** |
+| `max_recall_drop` | 0.02 | **Đã chốt** |
 
 ## 10. Bằng chứng khi xong
 

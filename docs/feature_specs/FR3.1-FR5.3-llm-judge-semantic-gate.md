@@ -6,9 +6,11 @@
 | Khối trên sơ đồ | Confidence Threshold Filter (**LLM Judge** + MMR) → Parent-Context Resolver (Retrieval, chuẩn bắt buộc); **Grounding Gate** (Grounding & Faithfulness Rate) |
 | Người viết | Dev 5 |
 | Người duyệt | Tech Lead |
-| Trạng thái | Draft |
-| Sprint dự kiến | Sprint 14, đợt 3 (08–11/12/2026), **tầng B** (cờ tắt mặc định) |
-| Owner code | Judge: `reranking/judge.py` (Dev 5). Kiểm tra ngữ nghĩa: `grounding/semantic_check.py` (Dev 1), gọi từ Gate ở `orchestration/rag_pipeline.py` (Dev 5). Prompt: `generation/prompts/` (Dev 3). Schema đầu ra model: `schemas/models.py` (Dev 3). Đợt gấp: Dev 5 hiện thực, mời owner review |
+| Trạng thái | **Deferred (SRS 2.3.0 — D-20)** |
+| Sprint dự kiến | Sau 13/12/2026 (chỉ cân nhắc lại `FR3.1` LLM Judge sau khi có số đo Corpus v3) |
+| Owner code | Judge: `reranking/judge.py` (Dev 5). Kiểm tra ngữ nghĩa: `grounding/semantic_check.py` (Dev 1). Prompt & schema: Dev 3 |
+
+> **Ghi chú hoãn (SRS 2.3.0):** Hoãn cả `FR3.1` (LLM Judge) và `FR5.3` (Semantic Gate, "nên") để giữ kiến trúc **1 LLM call/câu** ổn định trên GPU 4 GB (tránh +20–40 s/câu, self-bias của Qwen 7B và gán nhãn tay từng claim), đồng thời không xâm lấn vào `grounding/` (Dev 1) và `QwenGateway` (Dev 3). **Lưu ý kỹ thuật nếu mở lại sau này:** `model_gateway/llm_gateway.py::QwenGateway.generate()` hiện luôn ép validate `StructuredRAGOutput` khi `structured_output=True` và chưa nhận per-call `num_predict`/`timeout_seconds`, nên phải thêm đường `generate_json` / `parse_mode="raw_json"` trước khi triển khai `JudgeVerdict` hay `ClaimVerdicts`. Nội dung dưới đây giữ làm đặc tả tham khảo.
 
 ## 1. Mục tiêu
 

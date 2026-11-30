@@ -6,8 +6,8 @@
 | Khối trên sơ đồ | Cross-Encoder Neural Reranker → **Top-10** → Confidence Threshold Filter (LLM Judge + **MMR**) → Parent-Context Resolver (phần Retrieval, chuẩn bắt buộc) |
 | Người viết | Dev 5 |
 | Người duyệt | Tech Lead |
-| Trạng thái | Draft |
-| Sprint dự kiến | Sprint 14, đợt 1 (01–04/12/2026) |
+| Trạng thái | Ready (đã rà soát P0-1) |
+| Sprint dự kiến | Sprint 14, đợt 1 (02–04/12/2026) |
 | Owner code | Dev 5 (`reranking/`, `orchestration/rag_pipeline.py`) |
 
 ## 1. Mục tiêu
@@ -22,7 +22,7 @@ Hiện reranker giữ Top-5 và cả 5 đi thẳng vào prompt (`rerank_top_k = 
   - Chuyển Parent-Context Resolver ở đường live ra sau bước chọn (đúng thứ tự sơ đồ).
   - Ghi trace, log, manifest cho bước chọn; script đo offline trên Dev-45.
 - **Không làm:**
-  - LLM Judge (spec FR3.1-FR5.3, tầng B).
+  - LLM Judge (`FR3.1` phần GĐ3 đã hoãn ở SRS 2.3.0).
   - Thay đổi reranker, model, `candidate_text`, `retrieval_top_k = 50`, `rrf_k = 60`.
   - Đổi giới hạn contract `EvidenceItem.evidence_index ≤ 5` và `MAX_EVIDENCE_ITEMS = 5` (`reranking/context_builder.py`): `max_evidence` không được vượt 5.
   - Chạy lại Test 30.
@@ -77,9 +77,10 @@ lặp khi |S| < max_evidence và còn ứng viên:
 | `reranking/mmr.py` (mới) | `MMRConfig`, `select_evidence(rows, config, *, max_evidence) -> MMRSelection`, hàm `similarity(a, b, config)` công khai để test |
 | `reranking/confidence.yaml` | Thêm mục `mmr` (mục 4); tăng `threshold_config_version` lên `conf_v2_<ngày chọn λ>` |
 | `reranking/confidence.py` | `load_confidence_config` đọc mục `confidence` như cũ; thêm `load_mmr_config(path)` đọc mục `mmr`, từ chối khóa lạ, kiểm miền giá trị. `ConfidenceConfig.describe()` không đổi |
-| `reranking/config.yaml` | Thêm `rerank_output_k: 10`; giữ `rerank_top_k` làm bí danh đọc ngược: nếu file có `rerank_top_k` mà không có `rerank_output_k` thì `rerank_output_k = rerank_top_k` (để đọc được cấu hình lịch sử); file mới chỉ ghi `rerank_output_k` và `max_evidence` |
-| `reranking/reranker.py` | `RerankerConfig` thêm `rerank_output_k`, `max_evidence`; kiểm `1 ≤ max_evidence ≤ MAX_EVIDENCE_ITEMS`, `max_evidence ≤ rerank_output_k ≤ max_candidates`. `Reranker` trả `rerank_output_k` hàng |
+| `reranking/config.yaml` | Thêm `rerank_output_k: 10` và `max_evidence: 5`; giữ `rerank_top_k` làm bí danh đọc ngược trong `load_reranker_config` (nếu file lịch sử chỉ có `rerank_top_k` thì `rerank_output_k = max_evidence = rerank_top_k`). Cập nhật `docs/test_run_config_freeze.json` sau khi sao lưu bản v1 sang `docs/freezes/v1_28docs/` để CI `test/test_run_final_test.py` luôn xanh |
+| `reranking/reranker.py` | `RerankerConfig` thêm `rerank_output_k`, `max_evidence` và `@property def rerank_top_k -> int: return self.max_evidence` (tương thích ngược); kiểm `1 ≤ max_evidence ≤ MAX_EVIDENCE_ITEMS`, `max_evidence ≤ rerank_output_k ≤ max_candidates`. `Reranker` trả `rerank_output_k` hàng |
 | `reranking/pipeline.py` | `RetrievalPipeline.default_top_k` = `rerank_output_k` |
+| `scripts/evaluate_topk_cutoff.py`, `scripts/precompute_dev30_retrieval.py`, `scripts/precompute_test30_retrieval.py`, `scripts/verify_qwen_live.py` | Đọc cấu hình qua `load_reranker_config()` thay vì truy cập trực tiếp khóa dict `config["reranker"]["rerank_top_k"]` |
 | `orchestration/rag_pipeline.py` | `RAGPipeline.__init__` nhận `rerank_output_k`, `max_evidence`, `mmr: MMRConfig \| None` (bỏ kiểm `rerank_top_k ≤ 5`, thay bằng kiểm `max_evidence ≤ MAX_EVIDENCE_ITEMS`). `_rows` cắt `rerank_output_k`. Sau `apply_confidence_threshold` gọi `select_evidence` rồi mới resolver và `context_aggregator(max_items=max_evidence)`. `build_pipeline` **không** truyền `parent_resolver` vào `RetrievalPipeline` nữa, chỉ truyền vào `RAGPipeline` (resolver chạy sau MMR cho cả hai đường) |
 | `orchestration/fakes.py` | `build_mock_pipeline` truyền giá trị mới; fixture mock có ít nhất 7 hàng để test được nhánh MMR |
 | `orchestration/events.py`, `monitoring/structured_logger.py` | Thêm khóa an toàn: `rerank_output_k`, `max_evidence`, `mmr_applied`, `mmr_lambda`, `mmr_selected_count`, `mmr_replaced_count` |
@@ -97,7 +98,7 @@ lặp khi |S| < max_evidence và còn ứng viên:
 
 - Không đổi `schemas/models.py`. `EvidenceItem.evidence_index ≤ 5` vẫn đúng vì `max_evidence ≤ 5`.
 - Interface SRS 5.5 không đổi chữ ký công khai; `RAGPipeline` là chi tiết của orchestrator.
-- `PrecomputedRerankedSource` (`orchestration/rag_pipeline.py`) kiểm `expected_settings`; thêm `rerank_output_k` vào phần so khớp để artifact Top-5 cũ không bị dùng nhầm cho cấu hình Top-10 (artifact phải có ít nhất `rerank_output_k` hàng, nếu ít hơn mà không phải do retrieval rỗng thì lỗi nêu `query_id`).
+- `PrecomputedRerankedSource` (`orchestration/rag_pipeline.py`) kiểm `expected_settings` như cũ (`model`, `max_candidates`, `candidate_text`), và **không** ép so khớp khóa `reranker.rerank_output_k` (vì artifact lịch sử như `retrieval/results/dev_hybrid_reranker.json` 10 hàng và `evaluation/results/precompute/test30_s12_001/reranked.json` 50 hàng chỉ lưu metadata `rerank_top_k: 5`). Thay vào đó, kiểm tra số hàng thực tế: mỗi câu phải có `len(envelope["results"]) >= rerank_output_k` (trừ khi pool retrieval gốc có ít hơn `rerank_output_k` ứng viên); nếu thiếu (ví dụ artifact Top-5 cũ dùng cho cấu hình Top-10) thì báo `ValueError` nêu `query_id` và `rerank_output_k`.
 
 ## 4. Tham số
 
@@ -146,7 +147,7 @@ Ngưỡng `min_top1_score = 0.5`, `min_evidence_score = 0.1` giữ nguyên. Khi 
 
 - KPI có thể bị ảnh hưởng: BO-01 (Recall@5 evidence), BO-03 (Citation Precision/Recall). Số đo Test 30 hiện hành gắn với cấu hình Top-5 và không đổi; kết luận mới chờ Test v2.
 - Yêu cầu GĐ1–GĐ2 cần chạy lại kiểm tra: FR2.8, FR2.10 (precomputed), FR2.11 (trace), FR3.1, FR3.3, FR4.1 (parent sau MMR), FR4.2 (đánh số evidence), FR5.2 (Gate với chỉ số evidence ≤ 5), NFR4.3 (hash cấu hình). Toàn bộ `test/orchestration/`, `test/test_reranker.py`, `test/test_confidence.py`, `test/test_pipeline_context.py` phải xanh.
-- `docs/test_run_config_freeze.json` không đổi; sau thay đổi, `verify_test_run` sẽ từ chối chạy lại Test 30 trên HEAD mới (đúng D-12). Artifact precompute Test 30 (`test30_s12_001`, 50 hàng) dùng lại được cho Test v2 nếu TL cho phép, vì đã có đủ Top-10.
+- Bản freeze cũ của Test 30 (28 văn bản) được sao lưu chỉ đọc tại `docs/freezes/v1_28docs/` ở Đợt 0; khi đổi `reranking/config.yaml`, cập nhật `docs/test_run_config_freeze.json` trong commit cấu hình để `test/test_run_final_test.py::test_committed_freeze_manifests_match_current_test_inputs` luôn xanh (và sẽ cập nhật lại cùng `corpus`/`retrieval_config` khi lên Corpus v3 / Test v2). Artifact precompute Test 30 (`test30_s12_001`, 50 hàng) vẫn dùng lại được trước khi chuyển Corpus v3 nhờ kiểm tra theo số hàng thực tế thay vì khóa `rerank_output_k`.
 - Cần xóa cache hoặc đánh chỉ mục lại: không đánh chỉ mục lại; cache (spec FR2.9) có khóa chứa `threshold_config_version` và hash `reranking/config.yaml` nên tự miss.
 
 ## 8. Rủi ro
@@ -163,10 +164,10 @@ Ngưỡng `min_top1_score = 0.5`, `min_evidence_score = 0.1` giữ nguyên. Khi 
 
 | Câu hỏi | Phương án đề xuất | Kết quả |
 | --- | --- | --- |
-| D-18: độ tương đồng | `struct_jaccard_v1` (không cần model). Phương án khác: cosine BGE-M3 lấy vector từ Qdrant theo `chunk_id` (chỉ đường live; precomputed không có vector, phải tính lại → cần thêm vector vào artifact) | |
-| Thứ tự evidence trong prompt | Theo rank gốc (giữ quy ước evidence `[i]`) | |
-| Bật MMR mặc định | Chỉ khi đạt mục 6 | |
-| Tên khóa | `rerank_output_k`, `max_evidence` trong `reranking/config.yaml`; giữ đọc ngược `rerank_top_k` | |
+| D-18: độ tương đồng | `struct_jaccard_v1` (không cần model) | **Đã chốt** |
+| Thứ tự evidence trong prompt | Theo rank gốc (giữ quy ước evidence `[i]`) | **Đã chốt** |
+| Bật MMR mặc định | Chỉ khi đạt mục 6 | **Đã chốt** |
+| Tên khóa & freeze | `rerank_output_k`, `max_evidence` trong `reranking/config.yaml`; giữ property `rerank_top_k`; lưu freeze v1 sang `docs/freezes/v1_28docs/` và cập nhật `docs/test_run_config_freeze.json` | **Đã chốt** |
 
 ## 10. Bằng chứng khi xong
 

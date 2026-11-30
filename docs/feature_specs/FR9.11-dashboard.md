@@ -6,9 +6,11 @@
 | Khối trên sơ đồ | Evaluation & Logging (Grounding & Faithfulness Rate, Latency & Token Cost Metrics) |
 | Người viết | Dev 5 |
 | Người duyệt | Tech Lead |
-| Trạng thái | Draft |
-| Sprint dự kiến | Sprint 14, đợt 1 (01–04/12/2026) |
-| Owner code | Evaluation (Dev 2); đợt gấp: Dev 5 hiện thực, mời Dev 2 review |
+| Trạng thái | **Deferred (SRS 2.3.0 — D-20)** |
+| Sprint dự kiến | Sau 13/12/2026 (tùy chọn nếu dư thời gian trình diễn) |
+| Owner code | Evaluation (Dev 2) |
+
+> **Ghi chú hoãn (SRS 2.3.0):** `FR9.11` là yêu cầu "nên", không ảnh hưởng chất lượng lõi RAG; báo cáo Markdown + metrics JSON hiện có đủ cho nghiệm thu. **Lưu ý kỹ thuật nếu triển khai sau:** `build_index(root)` không được bắt buộc chạy `git ls-files` khi `root` là thư mục fixture `tmp_path`, và adapter manifest phải chuẩn hóa cả 2 lược đồ (`run_rag_batch.py` phẳng vs `run_metadata.py` có `config_hashes.*` và tiền tố `sha256:`). Nội dung dưới đây giữ làm đặc tả tham khảo.
 
 ## 1. Mục tiêu
 

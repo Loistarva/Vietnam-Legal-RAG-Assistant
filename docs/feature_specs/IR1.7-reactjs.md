@@ -6,9 +6,11 @@
 | Khối trên sơ đồ | Chatbot Interface (ReactJS), Citations & Evidence Panel |
 | Người viết | Dev 5 |
 | Người duyệt | Tech Lead |
-| Trạng thái | Draft — **cần quyết định D-20 trước khi làm** |
-| Sprint dự kiến | Theo D-20 |
+| Trạng thái | **Deferred — chốt D-20 Phương án A (SRS 2.3.0)** |
+| Sprint dự kiến | Sau 13/12/2026 |
 | Owner code | UI (Dev 2) |
+
+> **Kết quả chốt D-20:** Chọn **Phương án A** — giữ Streamlit (`frontend/`) làm giao diện duy nhất của đợt nghiệm thu, không tạo thêm toolchain Node/TypeScript song song với code Dev 2. Nội dung dưới đây giữ làm đặc tả tham khảo cho giai đoạn sau.
 
 ## 1. Bối cảnh và câu hỏi cần quyết định
 

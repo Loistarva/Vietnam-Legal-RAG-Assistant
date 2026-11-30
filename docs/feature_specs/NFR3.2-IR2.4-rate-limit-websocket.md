@@ -1,163 +1,142 @@
-# Feature spec: Rate Limiter và kênh WebSocket
+# Feature spec: Rate Limiter (`NFR3.2`) — và quyết định hoãn WebSocket (`IR2.4`)
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Yêu cầu SRS | NFR3.2; IR2.4 (phần GĐ3: WebSocket); ràng buộc FR5.1, IR2.2, IR2.5, FR9.9 |
-| Khối trên sơ đồ | Security & API Key Guard → **Rate Limiter (Redis)** → Session & History Manager; **Fast API Gateway (SSE Streaming / WebSocket Controller)** |
+| Yêu cầu SRS | **NFR3.2** (triển khai); **IR2.4 (WebSocket): Deferred (SRS 2.3.0)** — giữ SSE `sse_v2` làm kênh streaming chuẩn; ràng buộc IR2.2, IR2.5, FR9.9 |
+| Khối trên sơ đồ | Security & API Key Guard → **Rate Limiter** → Session & History Manager; Fast API Gateway (SSE Streaming Controller) |
 | Người viết | Dev 5 |
 | Người duyệt | Tech Lead |
-| Trạng thái | Draft |
-| Sprint dự kiến | Sprint 14, đợt 1 (01–04/12/2026) |
-| Owner code | Dev 5 (`api/`) |
+| Trạng thái | Ready (đã sửa P0-3 `ApiError.details` và P1-6) |
+| Sprint dự kiến | Sprint 14, đợt 2 (05–07/12/2026) |
+| Owner code | Dev 5 (`api/rate_limit.py`, `api/routes/`, `api/errors.py`, `frontend/api_client.py` phần thông báo 429) |
 
 ## 1. Mục tiêu
 
-- **Rate limit (NFR3.2).** API hiện chỉ có API Key Guard và hàng đợi `LEGAL_RAG_MAX_CONCURRENCY` (mặc định 1 câu xử lý cùng lúc, `api/settings.py`). Một client có key có thể gửi liên tục và chiếm GPU của mọi người. NFR3.2 yêu cầu giới hạn theo IP và theo phiên, có cấu hình, vượt thì 429 `RATE_LIMITED`.
-- **WebSocket (IR2.4).** SSE (`POST /api/v1/ask/stream`, `sse_v2`, `docs/api/sse_events.md`) đã có. IR2.4 cho phép WebSocket là phương án thay thế "với cùng loại event". Spec này thêm `GET /api/v1/ask/ws` (WebSocket) phát đúng các event `status`/`final`/`error` của SSE, cho client không đọc được SSE qua POST (ví dụ front-end ReactJS ở spec IR1.7).
+- **Rate limit (NFR3.2):** API hiện chỉ có API Key Guard và hàng đợi `LEGAL_RAG_MAX_CONCURRENCY` (mặc định 1 câu xử lý cùng lúc, `api/settings.py`). Một client có key có thể gửi liên tục và chiếm GPU của mọi người. NFR3.2 yêu cầu giới hạn theo IP và theo phiên, có cấu hình, vượt thì trả HTTP 429 `RATE_LIMITED`.
+- **WebSocket (`IR2.4` phần GĐ3 — `Deferred`):** Hệ thống đã có SSE (`POST /api/v1/ask/stream`, `sse_v2`, `docs/api/sse_events.md`) hoạt động ổn định và được Streamlit sử dụng. SRS `IR2.4` ghi WebSocket chỉ là *"phương án thay thế với cùng loại event"*, không bắt buộc có song song. Vì vậy **hoãn WebSocket** trong SRS 2.3.0 để tránh thêm handshake xác thực, kiểm `Origin` và khung đóng 1008 không có client sử dụng.
 
 ## 2. Phạm vi
 
-- **Làm:** dependency rate limit cho `/ask`, `/ask/stream`, `/ask/ws`, `/sessions/*`; backend bộ nhớ (mặc định) và Redis (tùy chọn, D-16); endpoint WebSocket; contract `RATE_LIMITED`; OpenAPI và tài liệu event.
-- **Không làm:** rate limit theo API key riêng từng tenant; chặn IP vĩnh viễn; nhiều câu hỏi song song trên một kết nối WebSocket; stream token câu trả lời (cấm theo FR5.1).
+- **Làm:** dependency rate limit cho `/api/v1/ask`, `/api/v1/ask/stream`, `/api/v1/sessions/*`; backend bộ nhớ in-memory (mặc định, D-16) kèm Protocol `RateLimitBackend` sạch để cắm Redis sau; contract `RATE_LIMITED` (HTTP 429); cập nhật OpenAPI và xử lý thông báo 429 trên `frontend/api_client.py`.
+- **Không làm:** WebSocket `GET /api/v1/ask/ws` (`Deferred`); rate limit theo từng API key/tenant; chặn IP vĩnh viễn; cài dependency `redis` trong Sprint 14 (D-16).
 
-## 3. Thiết kế: Rate Limiter
+## 3. Thiết kế: Rate Limiter (`api/rate_limit.py`, mới)
 
-### 3.1. Vị trí và thứ tự
+### 3.1. Vị trí và thứ tự dependency trong FastAPI
 
-Theo sơ đồ: API Key Guard → Rate Limiter → Session Manager. Cụ thể ở FastAPI:
+Theo sơ đồ: API Key Guard → Validation → Rate Limiter → Session Manager.
 
+```text
+/ask, /ask/stream:
+  request → CORS → route dependency: require_api_key (401)
+          → parameter dependency: validated_ask_request (422)
+          → parameter dependency: enforce_ask_rate_limit(request, body=Depends(validated_ask_request)) (429)
+          → handler
+
+/sessions/*:
+  request → CORS → route dependency: require_api_key (401)
+          → body validation (422)
+          → parameter dependency: enforce_session_rate_limit(request) (429, chỉ giới hạn theo IP)
+          → handler
 ```
-request → CORS → (dependency) require_api_key → (dependency) validated_ask_request → (dependency) enforce_rate_limit → handler
-```
 
-- Đặt **sau** API Key Guard: request không có key/sai key bị 401 và không tốn hạn mức (không cho kẻ lạ làm hết hạn mức của client thật theo IP chung).
-- Đặt **sau** validation body: cần `session_id` để đếm theo phiên. Request 422 không tốn hạn mức.
-- `GET /api/v1/health` không giới hạn.
+- **Bắt buộc** đặt `enforce_ask_rate_limit` phụ thuộc vào `validated_ask_request` (không đặt chung danh sách route `dependencies=[...]` với `require_api_key`): bảo đảm FastAPI kiểm 401 và 422 **trước** khi kiểm hạn mức, để request 401/422 không bao giờ tốn hạn mức (`NFR3.2-AC3`).
+- `GET /api/v1/health` không giới hạn (`NFR3.2-AC5`).
 
-### 3.2. Thuật toán
+### 3.2. Thuật toán (check-before-increment)
 
-Cửa sổ trượt xấp xỉ bằng hai cửa sổ cố định (sliding window counter): với mỗi khóa và cửa sổ `W` giây, `count = curr + prev × (1 − elapsed/W)`; vượt `limit` thì từ chối. Hai phạm vi kiểm độc lập, request phải qua cả hai:
+Cửa sổ trượt xấp xỉ bằng hai cửa sổ cố định (sliding window counter) trong cùng một khóa đồng bộ (`threading.Lock`):
+
+- Với mỗi khóa và cửa sổ `W` giây, tính `elapsed = now - window_start` (`0 <= elapsed < W`), trọng số cửa sổ trước `w = 1 - elapsed / W`, và `estimated = curr + prev * w`.
+- **Kiểm trước khi tăng (check-before-increment):**
+  - Nếu `estimated >= limit`: **từ chối ngay (429), KHÔNG tăng `curr`** (tránh client retry sớm tự kéo dài thời gian bị chặn mãi mãi).
+  - Nếu qua cả 2 phạm vi (IP và Phiên): mới tăng `curr += 1` cho cả 2 khóa.
+- **Công thức `Retry-After` (số nguyên dương `≥ 1`):**
+  - Nếu `curr >= limit`: `retry_after = max(1, math.ceil(W - elapsed))` (chờ sang cửa sổ mới).
+  - Nếu `curr < limit` nhưng `curr + prev * w >= limit` (vượt do `prev > 0`): giải `curr + prev * (1 - t/W) < limit` → `t_need = W * (1 - (limit - curr) / prev)` → `retry_after = max(1, math.ceil(t_need - elapsed))`.
+  - Khi cả IP và Phiên cùng vượt: lấy `max(retry_after_ip, retry_after_session)` và báo `scope` có `retry_after` lớn hơn.
 
 | Phạm vi | Khóa | Mặc định |
 | --- | --- | --- |
 | IP | `ip:<địa chỉ client>` | `/ask*`: 20 request / 60 s; `/sessions/*`: 120 / 60 s |
 | Phiên | `session:<session_hash>` (spec FR7; nếu phiên tắt thì dùng `session_id` request gửi) | `/ask*`: 10 / 60 s |
 
-- Địa chỉ client: `request.client.host`. Chỉ đọc `X-Forwarded-For` khi IP kết nối nằm trong `trusted_proxies` (cấu hình); không thì bỏ qua header (chống giả IP).
+- Địa chỉ client: `request.client.host`. Chỉ đọc `X-Forwarded-For` (phần tử đầu) khi IP kết nối nằm trong `trusted_proxies`; không thì bỏ qua header (chống giả IP).
 - Request không có `session_id` chỉ bị giới hạn theo IP.
-- `Retry-After` = số giây (làm tròn lên) tới khi `count` xuống dưới `limit`.
 
-### 3.3. Phản hồi khi vượt
+### 3.3. Phản hồi HTTP 429 (khớp `api/errors.py::ApiError` và `ValidationDetail`)
 
-- HTTP 429, body `ApiError` (5.3.4): `schema_version`, `query_id` (header `X-Query-ID` như 401/422), `error_code = RATE_LIMITED`, `message = "Bạn gửi quá nhiều yêu cầu. Vui lòng thử lại sau ít phút."`, `details = [{"type": "rate_limited", "scope": "ip"|"session", "retry_after_seconds": n}]`; header `Retry-After: n`.
-- `/ask/stream`: kiểm trước khi mở stream → 429 JSON như trên (giống 401/422 hiện nay). WebSocket: mục 4.4.
-- Không chạy pipeline, không tạo phiên, không lưu lượt (spec FR7, FR7.2-AC6).
-- Log stage `api`: `events.emit("api", "rate_limited", "rejected", error_code="RATE_LIMITED", rate_limit_scope=…, http_status=429)`. Không ghi IP gốc: ghi `client_hash` (HMAC như `session_hash`, khóa `LEGAL_RAG_SESSION_HASH_KEY`; nếu phiên tắt thì SHA-256 + muối khởi tạo ngẫu nhiên mỗi lần chạy).
+- HTTP **429**, header **`Retry-After: <n>`** (số nguyên dương), header `X-Query-ID`.
+- Body **`ApiError`** giữ nguyên `details: list[ValidationDetail]` hiện hành (`extra="forbid"`, 3 trường `loc`, `msg`, `type` trong `api/errors.py`, không phá schema `ValidationDetail`):
+  - `schema_version`: `SCHEMA_VERSION`
+  - `query_id`: `request.state.query_id`
+  - `error_code`: `"RATE_LIMITED"`
+  - `message`: `"Bạn gửi quá nhiều yêu cầu. Vui lòng thử lại sau ít phút."`
+  - `details`: `[ValidationDetail(loc=["rate_limit", scope], msg=f"Vượt giới hạn theo {scope}; thử lại sau {n} giây", type="rate_limited")]` (với `scope` ∈ `{"ip", "session"}`).
+- `/ask/stream`: kiểm trước khi mở stream → trả 429 JSON như trên (giống 401/422 hiện nay).
+- Không chạy pipeline, không tạo phiên, không lưu lượt (`FR7.2-AC6`).
+- Log stage `api`: `events.emit("api", "rate_limited", "rejected", error_code="RATE_LIMITED", rate_limit_scope=scope, retry_after_seconds=n, client_hash=client_hash, http_status=429)`. Không ghi IP gốc hay `session_id` gốc (`client_hash` dùng HMAC với `LEGAL_RAG_SESSION_HASH_KEY`, hoặc SHA-256 + muối ngẫu nhiên khởi tạo mỗi lần chạy nếu phiên tắt).
 
 ### 3.4. Backend (D-16)
 
-- `RateLimitBackend` Protocol (`api/rate_limit.py`): `hit(key, window_seconds, now) -> (curr, prev, window_start)`.
-- `MemoryRateLimitBackend`: dict + khóa, dọn khóa cũ mỗi 1.000 lượt gọi; đúng cho API một tiến trình.
-- `RedisRateLimitBackend` (khối sơ đồ): `INCR` + `EXPIRE` theo khóa `legal_rag:rl:<scope>:<id>:<window_start>`; chỉ khi TL duyệt dependency `redis` (chung với spec FR2.9). Redis không kết nối được → **cho qua** (fail-open) và log `rate_limit_backend_unavailable` mỗi phút một lần; lý do: rate limit bảo vệ tài nguyên, không phải kiểm soát truy cập (đã có API key). Ghi rõ lựa chọn này trong chính sách.
+- `RateLimitBackend` Protocol (`api/rate_limit.py`): `check_and_hit(keys: Sequence[tuple[str, int, int]], *, now: float) -> RateLimitDecision` (nhận danh sách `(key, limit, window_seconds)` để kiểm nguyên tử tất cả phạm vi trước khi tăng).
+- `MemoryRateLimitBackend`: dict + `threading.Lock`, dọn khóa hết hạn mỗi 1.000 lượt gọi; mặc định cho API một tiến trình.
+- Backend ngoài (Redis, mở rộng sau khi duyệt dependency `redis`): lỗi kết nối → **fail-open** (cho request đi qua) và log `rate_limit_backend_unavailable` tối đa mỗi phút 1 lần.
 
-## 4. Thiết kế: WebSocket
+## 4. Contract (`week14_v1.0`)
 
-### 4.1. Endpoint và xác thực
+- `ErrorCode` thêm `"RATE_LIMITED"`; SRS 5.3.4 thêm dòng: `RATE_LIMITED` → HTTP 429, body `ApiError` + header `Retry-After`.
+- `api/openapi.json`: thêm response `429` (`ApiError`) cho `/api/v1/ask`, `/api/v1/ask/stream`, `/api/v1/sessions/*`.
 
-- `GET /api/v1/ask/ws` (nâng cấp WebSocket). Mỗi kết nối xử lý **đúng một** câu hỏi rồi đóng.
-- Xác thực, theo thứ tự:
-  1. Header `X-API-Key` lúc bắt tay (client không phải trình duyệt: Python, CLI, test).
-  2. Nếu không có header: tin nhắn đầu tiên của client phải là `{"type": "auth", "api_key": "<key>"}` trong 5 giây.
-  - Không nhận key qua query string (key lộ trong log của proxy/trình duyệt).
-  - Sai/thiếu key: server gửi event `error` với body `ApiError` `AUTH_REQUIRED` rồi đóng mã 1008; không chạy pipeline (IR2.2-AC1 tương đương).
-- Kiểm `Origin` theo `LEGAL_RAG_CORS_ORIGINS` như CORS hiện tại (WebSocket không qua CORS middleware): Origin không nằm trong danh sách (khi danh sách khác rỗng) → đóng 1008 trước khi nhận tin.
-
-### 4.2. Tin nhắn
-
-Client → server (sau xác thực): `{"type": "ask", "request": <AskRequest JSON>}`. `AskRequest` validate bằng đúng model (`extra="forbid"`); sai → event `error` với `ApiError` `INVALID_REQUEST` (giống 422) rồi đóng 1008. Giới hạn 2.000 ký tự (FR1.7) áp như HTTP.
-
-Server → client: mỗi tin là một JSON `{"event": "status"|"final"|"error", "id": <seq>, "data": <payload>}`, trong đó `event`, `id`, `data` **trùng từng trường** với khung SSE tương ứng (`format_sse` ở `api/routes/ask_stream.py`): cùng `sse_version`, cùng `phase` (`accepted`, `routing`, `retrieving`, `reranking`, `generating`, `validating`), cùng payload `final` (= `AskResponse` JSON) và `error`.
-
-### 4.3. Hiện thực
-
-- Tách phần sinh chuỗi event của `ask_stream` (hàng đợi `_QueueSink`, ánh xạ `PHASES`, dựng payload `final`/`error`) thành một async generator dùng chung `stream_events(body, service, query_id, log) -> AsyncIterator[tuple[event, seq, data]]` trong `api/routes/ask_stream.py`; SSE bọc bằng `format_sse`, WebSocket bọc bằng `websocket.send_json`. Không viết logic thứ hai.
-- Pipeline chạy trong executor như SSE (`loop.run_in_executor`), dùng chung `slots` (`LEGAL_RAG_MAX_CONCURRENCY`).
-- Client ngắt kết nối giữa chừng: log `client_disconnected` như SSE; không lưu lượt (spec FR7).
-- Sau `final`/`error`: đóng mã 1000.
-
-### 4.4. Rate limit trên WebSocket
-
-Kiểm khi nhận tin `ask` (sau xác thực và validate). Vượt → event `error` với `ApiError` `RATE_LIMITED` (body như 3.3, `details[0].retry_after_seconds`) rồi đóng 1008.
-
-## 5. Contract (`week14_v1.0`)
-
-- `ErrorCode` thêm `RATE_LIMITED`; SRS 5.3.4 thêm dòng: `RATE_LIMITED` → HTTP 429, không có `AskResponse`, body `ApiError`.
-- `api/openapi.json`: 429 trong `responses` của `/ask`, `/ask/stream`, `/sessions/*`. OpenAPI không mô tả WebSocket; mô tả trong `docs/api/sse_events.md` (đổi tên mục thành "Sự kiện SSE và WebSocket") và một dòng trong `info.description`.
-- Không đổi `sse_version` (`sse_v2`): payload không đổi.
-
-## 6. Tham số
+## 5. Tham số
 
 | Tham số | Giá trị mặc định | File cấu hình | Lý do chọn |
 | --- | --- | --- | --- |
 | `rate_limit.enabled` | `true` | `configs/api_limits.yaml` (mới) | |
 | `rate_limit.backend` | `memory` | như trên | D-16 |
-| `rate_limit.ask_per_ip` | 20 / 60 s | như trên | Mỗi câu live 20–100 s; 20/phút đã vượt năng lực một GPU, chặn được lặp vòng |
+| `rate_limit.ask_per_ip` | 20 / 60 s | như trên | Mỗi câu live 30–100 s; 20/phút chặn được lặp vòng |
 | `rate_limit.ask_per_session` | 10 / 60 s | như trên | Một người gõ tay không quá 10 câu/phút |
 | `rate_limit.sessions_per_ip` | 120 / 60 s | như trên | Endpoint đọc rẻ |
 | `rate_limit.trusted_proxies` | `[]` | như trên | Không tin `X-Forwarded-For` mặc định |
-| `websocket.enabled` | `true` | như trên | |
-| `websocket.auth_timeout_seconds` | 5 | như trên | |
-| `websocket.max_message_bytes` | 16384 | như trên | Câu hỏi ≤ 2.000 ký tự (≤ ~8 KB UTF-8) + trường khác |
 
-## 7. Tiêu chí chấp nhận
+## 6. Tiêu chí chấp nhận
 
-- **NFR3.2-AC1** Given `ask_per_ip = 3/60 s` (cấu hình test, đồng hồ giả), When cùng IP gửi 4 request hợp lệ trong 60 s, Then 3 request đầu 200 và request thứ 4 là 429 với body `ApiError` `error_code = RATE_LIMITED`, `details[0].scope = "ip"`, header `Retry-After` là số nguyên dương, và pipeline được gọi đúng 3 lần.
-- **NFR3.2-AC2** Given `ask_per_session = 2`, When một phiên gửi 3 request từ hai IP khác nhau, Then request thứ 3 là 429 `scope = "session"`.
-- **NFR3.2-AC3** Given request sai/thiếu API key hoặc body 422, Then không tính vào hạn mức (sau 10 request 401, request hợp lệ đầu tiên vẫn 200).
+- **NFR3.2-AC1** Given `ask_per_ip = 3/60 s` (cấu hình test, đồng hồ giả), When cùng IP gửi 4 request hợp lệ trong 60 s, Then 3 request đầu 200 và request thứ 4 là 429 với body `ApiError` `error_code = RATE_LIMITED`, `details[0].type == "rate_limited"`, `details[0].loc == ["rate_limit", "ip"]`, header `Retry-After` là số nguyên dương (`>= 1`), và pipeline được gọi đúng 3 lần. Gửi thêm 2 request bị 429 nữa không làm tăng bộ đếm (khi qua hết `Retry-After`, request tiếp theo được 200).
+- **NFR3.2-AC2** Given `ask_per_session = 2`, When một phiên gửi 3 request từ hai IP khác nhau, Then request thứ 3 là 429 với `details[0].loc == ["rate_limit", "session"]`.
+- **NFR3.2-AC3** Given request sai/thiếu API key (401) hoặc body không hợp lệ (422), Then không tính vào hạn mức (sau 10 request 401 hoặc 422, request hợp lệ đầu tiên vẫn 200).
 - **NFR3.2-AC4** Given `X-Forwarded-For: 1.2.3.4` từ IP không thuộc `trusted_proxies`, Then khóa đếm dùng IP kết nối, không dùng 1.2.3.4.
 - **NFR3.2-AC5** Given `/api/v1/health`, Then không bao giờ 429.
-- **NFR3.2-AC6** Given backend Redis giả ném lỗi kết nối, Then request được cho qua và log có `rate_limit_backend_unavailable`.
-- **NFR3.2-AC7** Log sự kiện `rate_limited` không chứa IP gốc hay `session_id` gốc.
-- **IR2.4-AC4** Given WebSocket với header `X-API-Key` hợp lệ và tin `ask` hợp lệ, Then server gửi ≥ 1 event `status` rồi đúng 1 event `final`, không event `status` nào chứa nội dung câu trả lời, rồi đóng 1000; `data` của `final` bằng phản hồi JSON của `/ask` cho cùng request (trừ `query_id`, `timings`), giống IR2.4-AC2.
-- **IR2.4-AC5** Given cùng request qua SSE và WebSocket, Then danh sách `(event, data.phase)` của hai kênh trùng nhau.
-- **IR2.4-AC6** Given không có header và tin đầu là `{"type": "auth", "api_key": <đúng>}`, Then được phục vụ như AC4; Given key sai hoặc quá 5 s không gửi auth, Then event `error` `AUTH_REQUIRED`, đóng 1008, pipeline không chạy.
-- **IR2.4-AC7** Given Gate Ungrounded (fixture `[mock:gate_fail]`), Then event `final` chứa thông báo từ chối, không chứa bản nháp (IR2.4-AC3, FR5.1-AC1).
-- **IR2.4-AC8** Given tin `ask` có trường lạ hoặc `query` 2.001 ký tự, Then event `error` với `ApiError` `INVALID_REQUEST`, đóng 1008.
-- **IR2.4-AC9** Given `Origin` không nằm trong `LEGAL_RAG_CORS_ORIGINS` (danh sách khác rỗng), Then kết nối bị đóng 1008 trước khi xử lý tin.
+- **NFR3.2-AC6** Given backend giả ném lỗi kết nối, Then request được cho qua (fail-open) và log có `rate_limit_backend_unavailable`.
+- **NFR3.2-AC7** Log sự kiện `rate_limited` không chứa IP gốc hay `session_id` gốc (chỉ có `client_hash` / `session_hash`).
 
-Test dùng `fastapi.testclient.TestClient.websocket_connect` với pipeline giả (`LEGAL_RAG_PIPELINE_MODE=mock`), không cần dịch vụ thật.
-
-## 8. Cách đo
+## 7. Cách đo
 
 | Chỉ số | Cách đo | Ngưỡng đạt |
 | --- | --- | --- |
 | Độ trễ thêm của rate limiter | 1.000 request mock qua `TestClient`, so bật/tắt | p95 thêm < 2 ms |
-| NFR2.1 qua WebSocket | `scripts/measure_sse_ttfb.py` thêm chế độ `--transport ws`, Dev30 live, máy dev | p95 tới event `status` đầu < 2 s (như SSE) |
 
-## 9. Ảnh hưởng tới phần đã có
+## 8. Ảnh hưởng tới phần đã có
 
-- Chạy lại: IR2.1, IR2.2, IR2.4, IR2.5 (bảng 5.3.4 có dòng mới → thêm test), NFR3.1, FR9.9 (sự kiện `api` mới), `test/api/`, `test/test_measure_sse_ttfb.py`.
-- `test/api/test_openapi_contract.py::test_paths_methods_and_security` đang khẳng định tập mã HTTP của `/ask` là `{200, 401, 422, 500, 503, 504}`: cập nhật thêm `429` cùng snapshot mới.
-- Streamlit (`frontend/api_client.py`): xử lý 429 bằng thông báo thân thiện (IR1.3-AC2), đọc `Retry-After`.
+- Chạy lại: IR2.1, IR2.2, IR2.4 (SSE), IR2.5, NFR3.1, FR9.9, `test/api/`.
+- `test/api/test_openapi_contract.py::test_paths_methods_and_security`: cập nhật tập mã HTTP của `/ask` thêm `429` cùng snapshot `api/openapi.json` mới.
+- Streamlit (`frontend/api_client.py`): xử lý 429 bằng thông báo thân thiện đọc `Retry-After` (IR1.3-AC2).
 
-## 10. Rủi ro
+## 9. Rủi ro
 
 | Rủi ro | Biện pháp |
 | --- | --- |
-| Nhiều người sau cùng một NAT bị chặn chung | Giới hạn theo IP đủ rộng (20/phút); giới hạn chính theo phiên |
-| Backend bộ nhớ không chia sẻ giữa nhiều worker uvicorn | Hiện chạy một worker; nhiều worker thì cần Redis (ghi trong README triển khai) |
-| WebSocket qua proxy bị cắt do chờ lâu (câu trả lời > 60 s) | Event `status` theo từng giai đoạn giữ kết nối hoạt động; thêm ping/pong của Starlette mặc định |
-| Lộ key qua tin `auth` trong log | Không log nội dung tin client; `PIIMasker(secret_values=keys)` vẫn che nếu có |
+| Nhiều người sau cùng một NAT bị chặn chung | Giới hạn theo IP đủ rộng (20/phút); giới hạn chính theo phiên (10/phút) |
+| Backend bộ nhớ không chia sẻ giữa nhiều worker uvicorn | Hiện chạy một worker; nhiều worker thì cắm Redis qua `RateLimitBackend` |
 
-## 11. Quyết định cần chốt
+## 10. Quyết định đã chốt
 
-| Câu hỏi | Phương án đề xuất | Kết quả |
+| Câu hỏi | Phương án chốt | Kết quả |
 | --- | --- | --- |
-| D-16 (rate limit) | Bộ nhớ; Redis khi duyệt dependency | |
-| Fail-open khi Redis lỗi | Có | |
-| Xác thực WebSocket | Header hoặc tin `auth` đầu tiên; không query string | |
-| Hạn mức mặc định | 20/phút/IP, 10/phút/phiên cho `/ask*` | |
+| D-16 (rate limit) | Bộ nhớ in-memory trong Sprint 14; Redis mở rộng sau | **Đã chốt** |
+| Body 429 `ApiError.details` | Dùng `ValidationDetail(loc=["rate_limit", scope], msg=..., type="rate_limited")` + header `Retry-After` | **Đã chốt** |
+| `IR2.4` WebSocket | **Hoãn (`Deferred` trong SRS 2.3.0)** — giữ SSE `sse_v2` | **Đã chốt** |
+| Fail-open khi backend lỗi | Có | **Đã chốt** |
 
-## 12. Bằng chứng khi xong
+## 11. Bằng chứng khi xong
 
-> Điền khi khối hoàn thành: `test/api/test_rate_limit.py`, `test/api/test_ask_ws.py`, `docs/api/sse_events.md`, `api/openapi.json`, commit, dòng ma trận NFR3.2, IR2.4.
+> Điền khi khối hoàn thành: `api/rate_limit.py`, `configs/api_limits.yaml`, `test/api/test_rate_limit.py`, `api/openapi.json`, commit, dòng ma trận NFR3.2 (và IR2.4 ghi rõ giữ SSE, hoãn WebSocket).

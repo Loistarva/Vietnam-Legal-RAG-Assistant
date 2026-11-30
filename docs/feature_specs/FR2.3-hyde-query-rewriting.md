@@ -6,9 +6,11 @@
 | Khối trên sơ đồ | SuperRouter (Intent Routing · **HyDE Query Rewriting** · Metadata Filters Extraction) → Metadata & Temporal Pre-filter → BM25 ∥ Dense (phần Retrieval, chuẩn bắt buộc) |
 | Người viết | Dev 5 |
 | Người duyệt | Tech Lead |
-| Trạng thái | Draft |
-| Sprint dự kiến | Sprint 14, đợt 3 (08–11/12/2026), **tầng B** (cờ tắt mặc định) |
-| Owner code | `agent/router/hyde.py` (Dev 4), nhánh Dense nhận truy vấn riêng ở `retrieval/hybrid_retriever.py` (Dev 4), prompt HyDE ở `generation/prompts/` (Dev 3), nối pipeline (Dev 5). Đợt gấp: Dev 5 hiện thực, mời owner review |
+| Trạng thái | **Deferred (SRS 2.3.0 — D-20)** |
+| Sprint dự kiến | Sau 13/12/2026 (đánh giá lại sau khi có LiteLLM Proxy + số đo Corpus v3) |
+| Owner code | `agent/router/hyde.py` (Dev 4), `retrieval/hybrid_retriever.py` (Dev 4), `generation/prompts/` (Dev 3) |
+
+> **Ghi chú hoãn (SRS 2.3.0):** Giữ kiến trúc **1 LLM call/câu** cho đường Q&A chính để ổn định trên GPU 4 GB (tránh swap VRAM giữa Qwen 7B ↔ BGE-M3/Reranker) và không xâm lấn sâu vào module của Dev 3/Dev 4 cho tính năng tắt mặc định (`FR2.3` là "nên"). Nếu sau này kích hoạt lại qua LiteLLM Proxy (cloud/model nhẹ), cần mở rộng `ModelGateway.generate` nhận per-call options (`num_predict`, `temperature`, `timeout_seconds`) và đưa cờ `hyde.*` vào cả khóa Answer Cache lẫn Retrieval Cache. Nội dung dưới đây giữ làm đặc tả tham khảo.
 
 ## 1. Mục tiêu
 
