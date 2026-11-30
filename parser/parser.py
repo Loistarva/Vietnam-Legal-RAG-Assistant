@@ -13,6 +13,9 @@ MAX_TITLE_WORDS = 80
 MAX_TITLE_CHARS = 450
 
 UP = "A-ZĐÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴ"
+# Text after "Điều N.": a title/body starting with a capital, or (untitled article)
+# Khoản 1 directly, e.g. Hiến pháp 2013 "Điều 2.\n1. Nhà nước ...".
+ARTICLE_TEXT_START = rf"(?=[{UP}]|1\.\s*(?:[“‘\"«]\s*)?[{UP}])"
 
 
 class ChunkSchema(BaseModel):
@@ -181,12 +184,19 @@ def update_headings(fragment: str, state: Dict[str, Optional[str]]):
             state["section"] = f"{label} {title}".strip()
 
 
+def article_marker_pattern(number: str) -> str:
+    # "Điều 14 ." (space before the dot) occurs in older source texts, e.g. NĐ 53/2001.
+    marker = rf"Điều\s+{number}[^\S\r\n]?\."
+    line_start = rf"(?m:^[^\S\r\n]*{marker}[^\S\r\n]*(?:\r?\n[^\S\r\n]*)?(?=\S))"
+    return rf"{line_start}|(?<!\S){marker}\s+{ARTICLE_TEXT_START}"
+
+
 def find_articles(text: str) -> List[Tuple[int, int, int]]:
     markers = []
     pos = 0
     n = 1
     while True:
-        m = re.compile(rf"(?<!\S)Điều\s+{n}\.\s+(?=[{UP}])").search(text, pos)
+        m = re.compile(article_marker_pattern(str(n))).search(text, pos)
         if not m:
             break
         markers.append((n, m.start(), m.end()))
@@ -775,7 +785,7 @@ def build_clauses(art_id: str, body: str, has_clauses: bool) -> List[ClauseSchem
 
 
 ARTICLE_MARKER_ANY_RE = re.compile(
-    r"(?<!\S)Điều\s+\d+[a-z]?\.\s+(?=[" + UP + r"])",
+    article_marker_pattern(r"\d+[a-z]?"),
     re.IGNORECASE,
 )
 
@@ -797,7 +807,9 @@ TERMINAL_MARKER_PATTERNS = (
             r"CHÁNH\s+ÁN|VIỆN\s+TRƯỞNG|BỘ\s+TRƯỞNG|GIÁM\s+ĐỐC))"
         ),
     ),
-    ("CHỦ TỊCH QUỐC HỘI", re.compile(r"(?i)(?<!\S)CHỦ\s+TỊCH\s+QUỐC\s+HỘI")),
+    # Upper case only: the signer title. "Chủ tịch Quốc hội" in the body (Hiến pháp,
+    # Luật Tổ chức Quốc hội) must not end the document.
+    ("CHỦ TỊCH QUỐC HỘI", re.compile(r"(?<!\S)CHỦ\s+TỊCH\s+QUỐC\s+HỘI")),
     ("(Đã ký)", re.compile(r"(?i)\(\s*Đã\s+ký\s*\)")),
     # Chức danh ký đứng riêng một dòng, viết hoa (TM. CHÍNH PHỦ / THỦ TƯỚNG / PHÓ THỦ TƯỚNG).
     # Phân biệt hoa/thường để không cắt nhầm "Thủ tướng Chính phủ" trong nội dung.
@@ -931,6 +943,16 @@ def parse_text_to_articles(raw_text: str, doc_id: str):
         if title_candidate and uppercase_ratio(title_candidate) >= 0.80:
             m0 = candidate
             break
+    # Văn bản chia theo Phần: Phần thứ nhất có thể có Điều 1… trước "Chương I" đầu tiên
+    # (thuộc Phần thứ hai, ví dụ Luật XLVPHC 15/2012/QH13). Khi số Điều chạy tiếp qua mốc
+    # (Điều sau "Chương I" không phải Điều 1) thì không cắt. Văn bản kèm theo Quy chế đánh số lại
+    # từ Điều 1 sau "Chương I" nên vẫn cắt như cũ.
+    if m0:
+        first_article = re.search(article_marker_pattern("1"), text)
+        after = ARTICLE_MARKER_ANY_RE.search(text, m0.end())
+        if (first_article and first_article.start() < m0.start() and after
+                and not re.match(r"Điều\s+1\.", after.group(0).strip())):
+            m0 = None
     if m0:
         text = text[m0.start():]
     else:
