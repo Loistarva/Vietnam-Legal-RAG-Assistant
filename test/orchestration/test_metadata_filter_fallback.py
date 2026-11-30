@@ -102,7 +102,7 @@ class _FilteringRetriever:
 class _IdentityReranker(Reranker):
     def __init__(self):
         super().__init__(
-            RerankerConfig(enabled=True, backend="mock", model="identity", rerank_top_k=5, max_candidates=50)
+            RerankerConfig(enabled=True, backend="mock", model="identity", rerank_output_k=10, max_evidence=5, max_candidates=50)
         )
 
     def rerank(self, query: str, candidates: list[dict[str, Any]], top_k: int | None = None) -> list[dict[str, Any]]:
