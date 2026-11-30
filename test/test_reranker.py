@@ -58,8 +58,9 @@ class RerankerConfigTest(unittest.TestCase):
         config = load_reranker_config()
         self.assertEqual(config, RerankerConfig(
             enabled=True, backend="cross_encoder", model="BAAI/bge-reranker-v2-m3",
-            rerank_top_k=5, max_candidates=50, batch_size=16, max_length=512, device=None, dtype="auto",
-            candidate_text="document_breadcrumb_chunk_text"))
+            rerank_output_k=10, max_evidence=5, max_candidates=50, batch_size=16, max_length=512,
+            device=None, dtype="auto", candidate_text="document_breadcrumb_chunk_text"))
+        self.assertEqual(config.rerank_top_k, 5)
 
     def test_overrides_win_and_none_overrides_are_ignored(self):
         config = load_reranker_config(rerank_top_k=3, max_candidates=20, backend=None)
@@ -76,10 +77,12 @@ class RerankerConfigTest(unittest.TestCase):
 
     def test_invalid_values_are_rejected(self):
         cases = [
-            ({"rerank_top_k": 0}, "rerank_top_k"),
-            ({"rerank_top_k": True}, "rerank_top_k"),
+            ({"rerank_output_k": 0}, "rerank_output_k"),
+            ({"rerank_output_k": True}, "rerank_output_k"),
+            ({"max_evidence": 6}, "max_evidence"),
+            ({"max_evidence": 5, "rerank_output_k": 4}, "max_evidence"),
             ({"max_candidates": 2.5}, "max_candidates"),
-            ({"rerank_top_k": 10, "max_candidates": 5}, "không được lớn hơn max_candidates"),
+            ({"rerank_output_k": 10, "max_candidates": 5}, "rerank_output_k"),
             ({"backend": "colbert"}, "backend"),
             ({"enabled": "yes"}, "enabled"),
         ]
@@ -256,7 +259,7 @@ class BuildRerankerTest(unittest.TestCase):
         self.assertIsNone(build_reranker(RerankerConfig(enabled=False)))
 
     def test_mock_backend(self):
-        reranker = build_reranker(RerankerConfig(rerank_top_k=3, max_candidates=10))
+        reranker = build_reranker(RerankerConfig(rerank_output_k=3, max_evidence=3, max_candidates=10))
         self.assertIsInstance(reranker.scorer, MockScorer)
         self.assertEqual(reranker.describe(), {"backend": "mock", "model": None,
                                                "rerank_top_k": 3, "max_candidates": 10,

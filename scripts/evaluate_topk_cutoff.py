@@ -23,6 +23,7 @@ if str(ROOT) not in sys.path:
 
 from embedding.vector_store import chunk_file_sha256
 from evaluation.metrics import evaluate
+from reranking.reranker import load_reranker_config
 from scripts.precompute_dev30_retrieval import normalized_file_sha256
 
 SOURCE_RESULTS = ROOT / "retrieval" / "results" / "dev_hybrid_reranker.json"
@@ -95,10 +96,10 @@ def main() -> None:
         raise SystemExit("Rerank config hiện tại không khớp precompute manifest.")
 
     retrieval_config = yaml.safe_load((ROOT / "retrieval" / "config.yaml").read_text(encoding="utf-8"))
-    rerank_config = yaml.safe_load((ROOT / "reranking" / "config.yaml").read_text(encoding="utf-8"))
+    rerank_config = load_reranker_config(ROOT / "reranking" / "config.yaml")
     retrieval_top_k = retrieval_config["retrieval"]["retrieval_top_k"]
     result_top_k_configured = retrieval_config["retrieval"]["result_top_k"]
-    rerank_top_k_configured = rerank_config["reranker"]["rerank_top_k"]
+    rerank_top_k_configured = rerank_config.rerank_top_k
 
     query_by_id = {row["id"]: row for row in queries if isinstance(row, dict) and isinstance(row.get("id"), str)}
     gold_by_id = {row["id"]: row for row in gold_rows if isinstance(row, dict) and isinstance(row.get("id"), str)}

@@ -3,7 +3,7 @@
 One question goes through::
 
     candidates (live Hybrid + Cross-Encoder, or a precomputed reranked artifact)
-      -> Top rerank_top_k -> Confidence Threshold Filter -> Parent-Context Resolver
+      -> Top rerank_output_k -> Confidence Threshold Filter -> MMR -> Parent-Context Resolver
       -> ContextPayload [1]..[n] -> Prompt B -> Qwen Gateway (structured JSON)
       -> evidence_index -> citation mapping -> Grounding Gate -> RAGOutputRecord
 
@@ -56,8 +56,10 @@ from reranking.confidence import (
     ConfidenceConfig,
     apply_confidence_threshold,
     load_confidence_config,
+    load_mmr_config,
 )
 from reranking.context_builder import MAX_EVIDENCE_ITEMS, build_context_payload
+from reranking.mmr import MMRConfig, select_evidence
 from reranking.parent_context import ParentContextResolver, load_parent_context_config
 from retrieval.temporal import normalize_as_of_date
 from schemas.models import (
@@ -182,6 +184,7 @@ class PrecomputedRerankedSource:
     def __init__(self, envelopes: Sequence[Mapping[str, Any]], *, expected_corpus_sha256: str,
                  expected_candidate_text: str,
                  expected_settings: Mapping[str, Mapping[str, Any]] | None = None,
+                 rerank_output_k: int | None = None,
                  source_path: str = "in-memory"):
         if not envelopes:
             raise ValueError("Artifact precomputed không có câu hỏi nào")
@@ -208,10 +211,26 @@ class PrecomputedRerankedSource:
             sections = {"retriever": facts["retriever"], "reranker": reranker}
             for section, expected in (expected_settings or {}).items():
                 for key, value in expected.items():
+                    if section == "reranker" and key == "rerank_output_k":
+                        continue
                     saved = sections[section].get(key)
                     if saved != value:
                         raise ValueError(f"{query_id}: artifact có {section}.{key}={saved!r}, cấu hình hiện tại "
                                          f"{value!r}; hãy chạy lại retrieval/rerank")
+            output_k = rerank_output_k
+            if output_k is None:
+                output_k = (expected_settings or {}).get("reranker", {}).get("rerank_output_k")
+            if output_k is not None:
+                stats = envelope.get("stats") or {}
+                pool_size = next(
+                    (v for v in (stats.get("scored_candidates"), stats.get("retrieved_candidates"),
+                                 envelope.get("retrieval_candidate_pool"))
+                     if type(v) is int and v >= 0),
+                    None,
+                )
+                required = output_k if pool_size is None else min(output_k, pool_size)
+                if len(envelope["results"]) < required:
+                    raise ValueError(f"{query_id}: insufficient results for rerank_output_k={output_k}")
             self.envelopes[query_id] = envelope
 
     @classmethod
@@ -238,14 +257,14 @@ class PrecomputedRerankedSource:
 
 
 class LivePipelineSource:
-    """Live Hybrid + Cross-Encoder + Parent-Context through ``reranking.pipeline.RetrievalPipeline``."""
+    """Fetch ranked candidates from the live Hybrid + Cross-Encoder pipeline."""
 
     name = "live"
-    measures_retrieval = True  # fetch() = Hybrid retrieval + Cross-Encoder rerank + parent context
+    measures_retrieval = True
 
     def __init__(self, pipeline: Any):
         if getattr(pipeline, "reranker", None) is None:
-            raise ValueError("Pipeline live phải có reranker (Top-50 -> Top-5)")
+            raise ValueError("Live retrieval requires a reranker")
         self.pipeline = pipeline
 
     def fetch(self, *, query_id: str, query: str, as_of_date: str) -> Mapping[str, Any]:
@@ -413,15 +432,20 @@ class RAGPipeline:
     ``C_production_rag`` for the CLI/API; prompt, threshold and Gate are the same."""
 
     def __init__(self, source: CandidateSource, generator: Generator, *, versions: RunVersions,
-                 confidence: ConfidenceConfig, rerank_top_k: int, max_context_chars: int,
+                 confidence: ConfidenceConfig, max_context_chars: int, rerank_output_k: int = 10,
+                 max_evidence: int = 5, mmr: MMRConfig | None = None, rerank_top_k: int | None = None,
                  parent_resolver: ParentContextResolver | None = None, run_mode: str = RUN_MODE,
                  context_aggregator: ContextAggregator = build_context_payload,
                  prompt_builder: PromptBuilder = build_controlled_rag_prompt,
                  gate: GroundingGate = apply_grounding_gate,
                  validator: Callable[..., GroundingResult] | None = None,
                  regeneration: RegenerationPolicy | None = None):
-        if not 1 <= rerank_top_k <= MAX_EVIDENCE_ITEMS:
-            raise ValueError(f"rerank_top_k phải trong [1, {MAX_EVIDENCE_ITEMS}]")
+        if rerank_top_k is not None:
+            rerank_output_k = max_evidence = rerank_top_k
+        if type(max_evidence) is not int or not 1 <= max_evidence <= MAX_EVIDENCE_ITEMS:
+            raise ValueError(f"max_evidence must be in [1, {MAX_EVIDENCE_ITEMS}]")
+        if type(rerank_output_k) is not int or rerank_output_k < max_evidence:
+            raise ValueError("rerank_output_k must be an integer >= max_evidence")
         if run_mode not in RAG_RUN_MODES:
             raise ValueError(f"run_mode {run_mode!r} không hợp lệ, cần một trong {sorted(RAG_RUN_MODES)}")
         self.run_mode = run_mode
@@ -432,7 +456,9 @@ class RAGPipeline:
         self.generator = generator
         self.versions = versions
         self.confidence = confidence
-        self.rerank_top_k = rerank_top_k
+        self.rerank_output_k = rerank_output_k
+        self.max_evidence = max_evidence
+        self.mmr = mmr or MMRConfig()
         self.max_context_chars = max_context_chars
         self.parent_resolver = parent_resolver
         # SRS 5.5 seams; the defaults are the real modules, tests inject fakes (IR4.1-AC1).
@@ -446,6 +472,10 @@ class RAGPipeline:
         if versions.threshold_config_version != confidence.threshold_config_version:
             raise ValueError("threshold_config_version của versions khác cấu hình confidence")
 
+    @property
+    def rerank_top_k(self) -> int:
+        return self.max_evidence
+
     def _model_meta(self) -> dict[str, Any]:
         config = self.generator.config
         return {"model": config.model, "num_ctx": config.num_ctx, "num_predict": config.num_predict}
@@ -457,7 +487,7 @@ class RAGPipeline:
         ranks = [row.get("rank") for row in rows]
         if any(type(r) is not int for r in ranks) or any(b <= a for a, b in zip(ranks, ranks[1:])):
             raise ValueError(f"{query_id}: results phải có rank nguyên tăng dần")
-        return rows[:self.rerank_top_k]
+        return rows[:self.rerank_output_k]
 
     def run(self, *, query_id: str, query: str, as_of_date: str, as_of_date_source: str,
             events: StageEmitter | None = None) -> RAGRunResult:
@@ -485,7 +515,7 @@ class RAGPipeline:
                     corpus_version=self.versions.corpus_version, corpus_hash=self.versions.corpus_version,
                     retrieval_config_version=self.versions.retrieval_config_version)
         events.emit("rerank", "rerank_selected", "ok", candidate_count=len(rows),
-                    rerank_top_k=self.rerank_top_k)
+                    rerank_top_k=self.max_evidence, rerank_output_k=self.rerank_output_k)
         decision = apply_confidence_threshold(rows, self.confidence)
         described = decision.describe()
         events.emit("confidence", "confidence_checked", decision.status, kept_count=len(decision.kept),
@@ -498,7 +528,12 @@ class RAGPipeline:
             "corpus_version": self.versions.corpus_version,
             "retrieval_config_version": self.versions.retrieval_config_version,
             "as_of_date_source": as_of_date_source,
-            "rerank_top_k": self.rerank_top_k,
+            "rerank_top_k": self.max_evidence,
+            "rerank_output_k": self.rerank_output_k,
+            "max_evidence": self.max_evidence,
+            "threshold_config_version": self.versions.threshold_config_version,
+            "mmr": {**self.mmr.describe(), "config_version": self.versions.threshold_config_version,
+                    "applied": False},
             "candidates": [
                 {field: row.get(field) for field in (
                     "chunk_id", "document_id", "article_id", "clause_id", "rank", "score", "reranker_score",
@@ -526,8 +561,20 @@ class RAGPipeline:
                                 grounding=grounding, payload=None, llm=None, prompt=None, llm_calls=0,
                                 retrieval_ms=retrieval_ms, events=events)
 
-        kept = decision.kept
-        if self.parent_resolver is not None and any("parent_text" not in row for row in kept):
+        selection = select_evidence(decision.kept, self.mmr, max_evidence=self.max_evidence)
+        kept = selection.selected
+        prefix = decision.kept[:self.max_evidence]
+        prefix_ids = {row["chunk_id"] for row in prefix}
+        dropped = [row for row in prefix if row["chunk_id"] not in selection.order]
+        added = [row for row in kept if row["chunk_id"] not in prefix_ids]
+        replaced = [{"dropped_chunk_id": old["chunk_id"], "dropped_rank": old["rank"],
+                     "added_chunk_id": new["chunk_id"], "added_rank": new["rank"]}
+                    for old, new in zip(dropped, added, strict=True)]
+        trace["mmr"].update(applied=selection.applied, selected_chunk_ids=selection.order, replaced=replaced)
+        events.emit("confidence", "evidence_selected", "ok", mmr_applied=selection.applied,
+                    mmr_lambda=self.mmr.lambda_, mmr_selected_count=len(kept),
+                    mmr_replaced_count=len(replaced), max_evidence=self.max_evidence)
+        if self.parent_resolver is not None:
             if hasattr(self.parent_resolver, "resolve_with_stats"):
                 kept, parent_summary = self.parent_resolver.resolve_with_stats(kept)
             else:
@@ -537,7 +584,7 @@ class RAGPipeline:
                 trace["parent_context"] = dict(parent_summary)
         payload, context_trace = self.context_aggregator(
             kept, query_id=query_id, query=query, as_of_date=as_of_date, as_of_date_source=as_of_date_source,
-            max_context_chars=self.max_context_chars, max_items=self.rerank_top_k)
+            max_context_chars=self.max_context_chars, max_items=self.max_evidence)
         trace["context"] = context_trace
         events.emit("context", "context_built", "ok", evidence_count=len(payload.evidence_items),
                     total_chars=payload.total_chars)
@@ -692,6 +739,7 @@ def build_pipeline(*, precomputed: str | Path | None = None, generator: Generato
         source: CandidateSource = PrecomputedRerankedSource.from_file(
             precomputed, expected_corpus_sha256=versions.corpus_version.removeprefix("sha256:"),
             expected_candidate_text=reranker_config.candidate_text,
+            rerank_output_k=reranker_config.rerank_output_k,
             expected_settings={
                 "retriever": {"retrieval_top_k": settings["retrieval_top_k"], "rrf_k": settings["rrf_k"],
                               "dense_model": settings["dense_model"]},
@@ -706,14 +754,15 @@ def build_pipeline(*, precomputed: str | Path | None = None, generator: Generato
         retriever = build_hybrid_retriever(settings, elasticsearch_url=elasticsearch_url, qdrant_path=qdrant_path,
                                            qdrant_url=qdrant_url)
         live = RetrievalPipeline(retriever, build_reranker(reranker_config),
-                                 retrieval_top_k=settings["retrieval_top_k"], parent_resolver=resolver)
+                                 retrieval_top_k=settings["retrieval_top_k"])
         source = LivePipelineSource(live)
     if generator is None:
         from model_gateway.llm_gateway import QwenGateway
 
         generator = QwenGateway()
     return RAGPipeline(source, generator, versions=versions, confidence=confidence,
-                       rerank_top_k=reranker_config.rerank_top_k,
+                       rerank_output_k=reranker_config.rerank_output_k, max_evidence=reranker_config.max_evidence,
+                       mmr=load_mmr_config(confidence_config),
                        max_context_chars=parent_config.max_context_chars, parent_resolver=resolver,
                        run_mode=run_mode, regeneration=regeneration)
 

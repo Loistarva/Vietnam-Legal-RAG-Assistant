@@ -169,7 +169,10 @@ def test_ollama_preflight_records_runtime_and_generation_provenance(monkeypatch)
     assert runtime["timeout_seconds"] == 120
     assert runtime["max_retries"] == 1
     assert runtime["prompt_version"]
-    assert runtime["threshold_config_version"] == "conf_v1_20261109"
+    assert runtime["threshold_config_version"] == "conf_v2_20261201"
+    assert runtime["rerank_output_k"] == 10
+    assert runtime["max_evidence"] == 5
+    assert runtime["mmr"]["enabled"] is False
 
 
 def test_ollama_preflight_fails_before_batch_when_service_unavailable(monkeypatch):

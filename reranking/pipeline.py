@@ -168,7 +168,7 @@ class RetrievalPipeline:
 
     @property
     def default_top_k(self) -> int:
-        return self.reranker.rerank_top_k if self.reranker else min(5, self.retrieval_top_k)
+        return self.reranker.rerank_output_k if self.reranker else min(5, self.retrieval_top_k)
 
     def run(self, query: str, top_k: int | None = None, *, query_id: str = "Q_CLI_001",
             as_of_date: str | None = None, metadata_filters: Mapping[str, Any] | None = None) -> dict[str, Any]:
