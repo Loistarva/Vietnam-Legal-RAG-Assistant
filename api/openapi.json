@@ -796,6 +796,16 @@
             },
             "description": "Body không đúng AskRequest (`INVALID_REQUEST`)."
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Vượt giới hạn yêu cầu (`RATE_LIMITED`)."
+          },
           "500": {
             "content": {
               "application/json": {
@@ -885,6 +895,16 @@
               }
             },
             "description": "Body không đúng AskRequest (`INVALID_REQUEST`)."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Vượt giới hạn yêu cầu (`RATE_LIMITED`)."
           }
         },
         "security": [

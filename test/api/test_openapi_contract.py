@@ -17,7 +17,7 @@ def test_snapshot_matches_app():
 
 @pytest.mark.req("IR2.3-AC2")
 def test_paths_methods_and_security():
-    spec = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    spec = build_spec()
     assert set(spec["paths"]) == {"/api/v1/ask", "/api/v1/ask/stream", "/api/v1/health"}
     assert spec["components"]["securitySchemes"]["APIKeyHeader"] == {
         "type": "apiKey", "in": "header", "name": "X-API-Key",
@@ -27,10 +27,10 @@ def test_paths_methods_and_security():
     stream = spec["paths"]["/api/v1/ask/stream"]["post"]
     assert set(stream["responses"]["200"]["content"]) == {"text/event-stream"}
     for operation in [stream, ask]:
-        for status in ["401", "422"]:
+        for status in ["401", "422", "429"]:
             assert operation["responses"][status]["content"]["application/json"]["schema"]["$ref"].endswith("/ApiError")
     assert "security" not in spec["paths"]["/api/v1/health"]["get"]
-    assert {"200", "401", "422", "500", "503", "504"} == set(ask["responses"])
+    assert {"200", "401", "422", "429", "500", "503", "504"} == set(ask["responses"])
 
 
 @pytest.mark.req("IR2.3-AC2")

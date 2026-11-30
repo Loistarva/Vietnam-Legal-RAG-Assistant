@@ -31,6 +31,7 @@ from fastapi.responses import StreamingResponse
 
 from api.dependencies import get_service, get_slots, validated_ask_request
 from api.errors import ApiError, router_input_details
+from api.rate_limit import enforce_ask_rate_limit
 from api.routes.ask import ASK_RESPONSES
 from api.security.api_key_guard import require_api_key
 from orchestration.ask_service import AskService, InvalidAskRequest
@@ -66,9 +67,10 @@ class _QueueSink:
              response_class=StreamingResponse, response_model=None,
              responses={200: {"content": {"text/event-stream": {}},
                               "description": "Chuỗi SSE `sse_v2` (docs/api/sse_events.md)."},
-                        **{k: v for k, v in ASK_RESPONSES.items() if k in (401, 422)}},
+                        **{k: v for k, v in ASK_RESPONSES.items() if k in (401, 422, 429)}},
              summary="Hỏi đáp qua SSE: trạng thái trước, câu trả lời sau Grounding Gate")
 async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_request),
+                     _: None = Depends(enforce_ask_rate_limit),
                      service: AskService = Depends(get_service),
                      slots: threading.BoundedSemaphore = Depends(get_slots)) -> StreamingResponse:
     query_id = request.state.query_id

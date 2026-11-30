@@ -29,6 +29,13 @@ class ValidationDetail(BaseModel):
     type: str
 
 
+class RateLimitExceededError(Exception):
+    def __init__(self, scope: str, retry_after_seconds: int):
+        super().__init__(scope, retry_after_seconds)
+        self.scope = scope
+        self.retry_after_seconds = retry_after_seconds
+
+
 class ApiError(BaseModel):
     model_config = ConfigDict(extra="forbid")
     schema_version: SchemaVersionType = SCHEMA_VERSION
@@ -71,6 +78,16 @@ def _rejection(request: Request, status_code: int, code: ErrorCode, message: str
 
 
 def install_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(RateLimitExceededError)
+    async def _limited(request: Request, exc: RateLimitExceededError) -> JSONResponse:
+        scope, retry = exc.scope, exc.retry_after_seconds
+        query_id = request.state.query_id
+        detail = ValidationDetail(loc=["rate_limit", scope], type="rate_limited",
+                                  msg=f"Vượt giới hạn theo {scope}; thử lại sau {retry} giây")
+        return error_response(429, "RATE_LIMITED", "Bạn gửi quá nhiều yêu cầu. Vui lòng thử lại sau ít phút.",
+                              query_id=query_id, details=[detail],
+                              headers={"Retry-After": str(retry), "X-Query-ID": quote(query_id, safe="")})
+
     @app.exception_handler(AuthError)
     async def _auth(request: Request, exc: AuthError) -> JSONResponse:
         return _rejection(request, exc.status_code, "AUTH_REQUIRED", exc.message)
