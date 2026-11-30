@@ -1,0 +1,96 @@
+import json
+
+import pytest
+
+from caching.backend import MemoryCacheBackend
+from caching.layers import AnswerCache
+from orchestration.ask_service import AskService, RuleRouterAdapter
+from orchestration.fakes import build_mock_pipeline
+from orchestration.wiring import ServiceSettings, build_ask_service
+from schemas.models import AskRequest
+
+LEGAL = "Nam phải đủ bao nhiêu tuổi để kết hôn?"
+
+
+def service():
+    return AskService(RuleRouterAdapter(), build_mock_pipeline(), answer_cache=AnswerCache(MemoryCacheBackend()))
+
+
+@pytest.mark.req("FR2.9-AC1")
+def test_hit_reuses_verified_display_only():
+    app = service()
+    first = app.run(AskRequest(query=LEGAL, request_id="first", session_id="old"))
+    hit = app.run(AskRequest(query=LEGAL.lower().replace(" ", "  ").rstrip("?"), request_id="next", session_id="new"))
+    assert first.response.status == hit.response.status == "SUCCESS"
+    assert (app.pipeline.source.calls, app.pipeline.generator.calls) == (1, 1)
+    assert hit.response.query_id != first.response.query_id
+    assert (hit.response.request_id, hit.response.session_id) == ("next", "new")
+    assert hit.versions == first.versions and hit.versions["gate_version"]
+    assert hit.retrieval_trace["cache"]["served_from_query_id"] == first.response.query_id
+    for name in ("answer", "citations", "evidence", "grounding_status"):
+        assert getattr(hit.response, name) == getattr(first.response, name)
+    event, = [e for e in hit.events if e.stage == "cache"]
+    assert (event.event_type, event.status) == ("answer_cache_lookup", "hit")
+    assert len(event.masked_metadata["cache_key_prefix"]) == 12
+    assert hit.response.timings.cache_lookup_ms is not None
+
+
+@pytest.mark.req("FR2.9-AC2")
+def test_different_effective_date_reaches_retrieval_and_gate():
+    app = build_ask_service(ServiceSettings(mode="mock"))
+    for date in ("2024-01-01", "2025-01-01"):
+        outcome = app.run(AskRequest(query=LEGAL, as_of_date=date))
+        assert outcome.response.as_of_date == date
+        assert outcome.response.grounding_status == "PASS"
+        assert outcome.rag.trace["cache"] == dict(answer="miss", retrieval="miss", prompt="miss")
+    assert app.pipeline.source.calls == app.pipeline.generator.calls == 2
+
+
+@pytest.mark.req("FR2.9-AC4")
+@pytest.mark.parametrize("marker", ["empty", "low", "clarify", "timeout", "gate_fail", "fallback"])
+def test_ineligible_results_are_never_written(marker, monkeypatch):
+    app = service()
+    if marker == "fallback":
+        generate = app.pipeline.generator.generate
+
+        def fallback(*args, **kwargs):
+            return generate(*args, **kwargs).model_copy(update={"fallback_status": "fallback"})
+
+        monkeypatch.setattr(app.pipeline.generator, "generate", fallback)
+    request = AskRequest(query=f"{LEGAL} [mock:{marker}]")
+    app.run(request)
+    app.run(request)
+    assert app.answer_cache.backend.stats()["entries"] == 0
+    assert app.pipeline.source.calls == 2
+
+
+@pytest.mark.req("FR2.9-AC7")
+def test_followup_skips_lookup_and_write():
+    app = service()
+    request = AskRequest(query=LEGAL)
+    app.run(request, skip_answer_cache=True)
+    assert app.answer_cache.backend.stats() == dict(entries=0, hits=0, misses=0)
+    app.run(request)
+    stats = app.answer_cache.backend.stats()
+    followup = app.run(request, skip_answer_cache=True)
+    assert app.answer_cache.backend.stats() == stats
+    assert followup.rag.trace["cache"]["answer"] == "disabled"
+    assert app.pipeline.source.calls == 3
+
+
+@pytest.mark.req("FR2.9-AC8")
+def test_values_exclude_raw_questions_and_mask_external_pii():
+    app = build_ask_service(ServiceSettings(mode="mock"))
+    app.answer_cache.external_backend = True
+    queries = [f"{LEGAL} Trường hợp số {i}?" for i in range(10)]
+    for query in queries:
+        result = app.run(AskRequest(query=query))
+        assert result.response.status == "SUCCESS"
+    for layer in (app.answer_cache, app.pipeline.source.layer, app.pipeline.generator.layer):
+        assert layer.backend.stats()["entries"] == 10
+        for key, (_, data) in layer.backend._entries.items():
+            assert all(q not in key and q not in data.decode() for q in queries)
+    display = result.response.model_copy(update={"answer": "Liên hệ person@example.com hoặc 0901234567."})
+    app.answer_cache.store("masked", display, query=query, versions=result.versions, fallback_status="none", trace={})
+    answer = json.loads(app.answer_cache.backend.get("masked"))["display"]["answer"]
+    assert answer == "Liên hệ [EMAIL] hoặc [PHONE]."
