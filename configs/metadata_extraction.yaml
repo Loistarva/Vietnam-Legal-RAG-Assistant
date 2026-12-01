@@ -1,4 +1,4 @@
-enabled: false
+enabled: true
 extraction_version: metadata_extraction_v1
 max_ids_per_field: 30
 fallback_on_empty: true

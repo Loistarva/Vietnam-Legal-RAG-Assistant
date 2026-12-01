@@ -38,7 +38,7 @@ def _fold(text: str) -> str:
 @pytest.mark.req("FR2.2-AC12")
 def test_config_defaults_and_catalog_keyword_targets():
     config = load_metadata_extraction_config(DEFAULT_CONFIG)
-    assert config.enabled is False
+    assert config.enabled is True
     assert config.extraction_version == "metadata_extraction_v1"
     assert config.max_ids_per_field == MAX_METADATA_FILTER_IDS
     assert config.fallback_on_empty is True

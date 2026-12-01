@@ -507,17 +507,17 @@ def test_precomputed_post_filter_reranks_and_falls_back_cleanly():
 @pytest.mark.req("FR2.2-AC11")
 def test_wiring_respects_config_enabled_and_batch_forbids_official_metadata_flag(tmp_path, capsys):
     default_service = build_ask_service(ServiceSettings(mode="mock"))
-    assert default_service.metadata_extractor is None
+    assert isinstance(default_service.metadata_extractor, MetadataFilterExtractor)
+    assert default_service.metadata_extractor.config.enabled is True
 
     cfg_dict = load_metadata_extraction_config().model_dump()
-    cfg_dict["enabled"] = True
-    enabled_cfg_path = tmp_path / "metadata_enabled.yaml"
-    enabled_cfg_path.write_text(yaml.safe_dump(cfg_dict, allow_unicode=True), encoding="utf-8")
-    enabled_service = build_ask_service(
-        ServiceSettings(mode="mock", metadata_extraction_config=str(enabled_cfg_path))
+    cfg_dict["enabled"] = False
+    disabled_cfg_path = tmp_path / "metadata_disabled.yaml"
+    disabled_cfg_path.write_text(yaml.safe_dump(cfg_dict, allow_unicode=True), encoding="utf-8")
+    disabled_service = build_ask_service(
+        ServiceSettings(mode="mock", metadata_extraction_config=str(disabled_cfg_path))
     )
-    assert isinstance(enabled_service.metadata_extractor, MetadataFilterExtractor)
-    assert enabled_service.metadata_extractor.config.enabled is True
+    assert disabled_service.metadata_extractor is None
 
     ids_file = tmp_path / "ids.txt"
     ids_file.write_text("HN_001\n", encoding="utf-8")

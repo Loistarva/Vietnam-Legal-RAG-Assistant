@@ -100,6 +100,7 @@ def test_unknown_and_store_fault_preserve_answer(api, manager, monkeypatch):
 @pytest.mark.req("FR7.2-AC6")
 def test_rejections_precede_session_work(api, manager, monkeypatch):
     limiter = api.client.app.state.rate_limiter
+    limiter.clock = lambda: 100.0
     limiter.config = limiter.config.model_copy(update={"ask_per_ip": RateLimitRule(limit=1, window_seconds=60)})
     assert api.client.post(ASK, headers=api.auth, json={"query": LEGAL}).status_code == 200
     begin = Mock(wraps=manager.begin_turn)
