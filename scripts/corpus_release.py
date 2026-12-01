@@ -59,6 +59,22 @@ def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT).decode("utf-8").strip()
 
 
+def git_user() -> str:
+    try:
+        name = git("config", "user.name")
+        if name:
+            return name
+    except (OSError, subprocess.CalledProcessError):
+        pass
+    return (
+        os.getenv("GIT_AUTHOR_NAME")
+        or os.getenv("GITHUB_ACTOR")
+        or os.getenv("USER")
+        or os.getenv("USERNAME")
+        or "unknown"
+    )
+
+
 def location(path):
     path = path.resolve()
     return path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else str(path)
@@ -506,7 +522,7 @@ def execute(args, argv):
         records = read(registry) if registry.exists() else []
         releases = {r["release_id"]: r for r in records}
         active = next((r for r in records if r["status"] == "active"), None)
-        entry = dict(step=args.command, at=now(), by=git("config", "user.name"), command=argv, result="ok")
+        entry = dict(step=args.command, at=now(), by=git_user(), command=argv, result="ok")
         if args.command == "stage":
             record = stage(args, config, active, records)
             directory = args.reports_dir or ROOT / config["reports_dir"]
