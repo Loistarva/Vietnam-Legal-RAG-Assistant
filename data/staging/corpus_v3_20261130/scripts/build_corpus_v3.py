@@ -19,7 +19,10 @@ import pyarrow.parquet as pq
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
-INPUT = ROOT.parent / "corpus_crawl_2026-11-29"
+INPUT = next(
+    (p for p in (ROOT.parent / "corpus_crawl_2026-11-29", ROOT.parents[3] / "corpus_crawl_2026-11-29") if p.exists()),
+    ROOT.parent / "corpus_crawl_2026-11-29",
+)
 VB = INPUT / "hf_th1nhng0/data"
 TV = INPUT / "hf_nhn309261"
 TXT = ROOT / "txt"
@@ -663,6 +666,59 @@ SCOPE_DROPS = {
     "vbpl:15659": "out_of_scope (10362006nqubtvqh11): Nghị quyết số 1036/2006/NQ-UBTVQH11 Về việc giao thẩm quyền xét xử các vụ án hình sự quy đ",
     "vbpl:177707": "out_of_scope (1102022ndcp): Nghị định số 110/2022/NĐ-CP bãi bỏ 16 văn bản về bộ máy, giống cây trồng, lương hưu (topic check 30/11)",
     "vbpl:10002": "out_of_scope (142qdqlta): Quyết định số 142/QĐ-QLTA (1994) ủy quyền quản lý tổ chức Tòa án nhân dân tỉnh (topic check 30/11)",
+    # Full fidelity & scope audit 01/12 (unrecoverable wrong-identity, parallel dupes, misfiled local, clearly off-topic, internal admin).
+    "vbpl:123083": "wrong_identity (162007ttltbldtbxhbtc): VBPL mislabelled VBHN NĐ 110/2013 as TTLT 16/2007/TTLT-BLĐTBXH-BTC (actual TTLT 16/2007 is labor export brokerage fee, out of scope; VBHN NĐ 110/2013 already exists as 462vbhnbtp)",
+    "tvpl:272587": "duplicate_of:6770vbhnbtp (6670vbhnbtp: TVPL typo for 6770/VBHN-BTP, body names 6770/VBHN-BTP; superseded by 1449vbhnbtp)",
+    # Parallel duplicate copies in staging: keep the properly numbered record and drop the unnumbered vbpl:* / redundant tvpl copy.
+    "vbpl:887": "duplicate_of:2sl (Luật HNGĐ 1959; keep numbered 2sl, validity dates transferred to metadata_fixes.json)",
+    "vbpl:9683": "duplicate_of:44lctn (Bộ luật Dân sự 1995; keep numbered 44lctn, validity dates transferred to metadata_fixes.json)",
+    "vbpl:10799": "duplicate_of:28lctn (Pháp lệnh HNGĐ có yếu tố nước ngoài 1993; keep numbered 28lctn, dates transferred)",
+    "vbpl:1553": "duplicate_of:160lct (Pháp lệnh bảo vệ, chăm sóc và giáo dục trẻ em 1979; keep numbered 160lct, dates transferred)",
+    "vbpl:11596": "duplicate_of:57lcthdnn8 (Luật Bảo vệ, chăm sóc và giáo dục trẻ em 1991; keep numbered 57lcthdnn8, dates transferred)",
+    "vbpl:9732": "duplicate_of:33ttlb (Thông tư 33/TT-LB 24/04/1995 lệ phí kết hôn/nuôi con nuôi; keep 33ttlb with correct expired status)",
+    "tvpl:42185": "duplicate_of:5ttbnv13 (Thông tư 05-TT/BNV(13) 04/06/1988; keep vbpl record 5ttbnv13)",
+    "tvpl:37242": "duplicate_of:06ttln (Thông tư liên ngành 06-TT/LN 30/12/1986; keep vbpl record 06ttln)",
+    "tvpl:10257": "duplicate_of:09ttln (Thông tư liên tịch 09-TT/LN 10/12/1989; keep vbpl record 09ttln)",
+    # Local / district-level decisions misfiled in the national corpus.
+    "tvpl:533375": "local (2560qdubnd): Quyết định 2560/QĐ-UBND huyện Hóc Môn, TP.HCM",
+    "tvpl:106702": "local (032010qdubnd): Quyết định 03/2010/QĐ-UBND Quận 12, TP.HCM",
+    "vbpl:31045": "local (01qduban): Quyết định 01/QĐ-UB-AN (1977) UBND TP.HCM về xét thường trú",
+    # Clearly off-topic sector regulations outside HNGĐ & Hành chính tư pháp (G1+G2+G3).
+    "vbpl:60567": "out_of_scope (052015ttbqp): Thông tư 05/2015/TT-BQP trang bị nhà ăn, nhà bếp, dụng cụ cấp dưỡng lực lượng cơ yếu",
+    "vbpl:8417": "out_of_scope (452tctcnh): Quyết định 452/TC-TCNH biểu phí bảo hiểm nhân thọ (second vbpl record of dropped vbpl:108923)",
+    "vbpl:87973": "out_of_scope (5qdbnv): Quyết định 5-QĐ/BNV điều lệ quản lý nghề chứa trọ",
+    "vbpl:183121": "out_of_scope (172025ttbkhcn): Thông tư 17/2025/TT-BKHCN yêu cầu kỹ thuật liên thông Trung tâm Chứng thực điện tử QG (chữ ký số)",
+    "vbpl:119091": "out_of_scope (222017ndcp): Nghị định 22/2017/NĐ-CP về hòa giải thương mại",
+    "vbpl:30574": "out_of_scope (222007ttbldtbxh): Thông tư 22/2007/TT-BLĐTBXH hội đồng hòa giải lao động cơ sở",
+    "vbpl:8554": "out_of_scope (10ldtbxhtt): Thông tư 10/LĐTBXH-TT hội đồng hòa giải lao động",
+    "vbpl:129295": "out_of_scope (072018ttltbtpvksndtctandtc): Thông tư liên tịch 07/2018 phối hợp thi hành quyết định giải quyết phá sản",
+    "vbpl:95259": "out_of_scope (642015qdttg): Quyết định 64/2015/QĐ-TTg hỗ trợ đơn vị sử dụng lao động dân tộc thiểu số",
+    "vbpl:5503": "out_of_scope (788ttg): Quyết định 788-TTg Việt kiều tham gia đoàn thể thao Việt Nam",
+    "vbpl:1015": "out_of_scope (33sl): Sắc lệnh 33/SL (1957) ủy nhiệm Thủ tướng khi Chủ tịch nước đi vắng",
+    "vbpl:362": "out_of_scope (139sl): Sắc lệnh 139/SL (1948) cổ động ủng hộ tặng phẩm cấp dưỡng bộ đội",
+    "tvpl:22377": "out_of_scope (415ds): Thông tư 415-DS (1960) tranh chấp hợp đồng kinh tế giữa xí nghiệp quốc doanh",
+    "vbpl:804": "out_of_scope (29): Sắc lệnh 29 (1945) sai áp hành chính tài sản tư nhân nước ngoài",
+    # Internal administration, draft-law resolutions, campaigns, surveys, locality-award criteria (no citizen legal rules).
+    "vbpl:2803": "out_of_scope_internal (vbpl:2803): Nghị quyết không số (1986) về dự thảo Luật HNGĐ",
+    "vbpl:948": "out_of_scope_internal (vbpl:948): Nghị quyết không số (1958) về vấn đề luật HNGĐ",
+    "vbpl:924": "out_of_scope_internal (vbpl:924): Nghị quyết không số (1959) về dự luật HNGĐ",
+    "tvpl:99468": "out_of_scope_internal (3845qdbvhttdl): Quyết định 3845/QĐ-BVHTTDL tổ chức khảo sát 1 năm thực hiện Luật PCBLGĐ",
+    "tvpl:304936": "out_of_scope_internal (363qdttg): Quyết định 363/QĐ-TTg Tháng hành động quốc gia về PCBLGĐ",
+    "tvpl:316859": "out_of_scope_internal (2366qdbvhttdl): Quyết định 2366/QĐ-BVHTTDL thực hiện pháp điển Đề mục PCBLGĐ",
+    "tvpl:135255": "out_of_scope_internal (288qdbtp): Quyết định 288/QĐ-BTP quy chế Tổ công tác liên ngành kết hôn có yếu tố nước ngoài",
+    "tvpl:201564": "out_of_scope_internal (1836qdbtp): Quyết định 1836/QĐ-BTP quy chế Tổ công tác liên ngành Công ước Lahay 33",
+    "tvpl:99195": "out_of_scope_internal (3924qdbtp): Quyết định 3924/QĐ-BTP phê duyệt Đề án cải cách TTHC đăng ký hộ tịch",
+    "tvpl:37439": "out_of_scope_internal (219hdbt): Nghị định 219-HĐBT (1987) chuyển giao công tác hộ tịch từ Bộ Nội vụ sang Bộ Tư pháp",
+    "vbpl:36975": "out_of_scope_internal (172014ttbtp): Thông tư 17/2014/TT-BTP lồng ghép bình đẳng giới trong xây dựng VBQPPL",
+    "vbpl:128739": "out_of_scope_internal (032018ttbtp): Thông tư 03/2018/TT-BTP bộ tiêu chí đánh giá công tác PBGDPL",
+    "tvpl:531370": "out_of_scope_internal (264qdvkstc): Quyết định 264/QĐ-VKSTC quy định nội bộ lập, quản lý hồ sơ kiểm sát VKSND",
+    "vbpl:25612": "out_of_scope_internal (222010ttbldtbxh): Thông tư 22/2010/TT-BLĐTBXH công nhận xã, phường phù hợp với trẻ em",
+    "vbpl:37388": "out_of_scope_internal (252014ttbldtbxh): Thông tư 25/2014/TT-BLĐTBXH công nhận xã, phường, thị trấn phù hợp với trẻ em",
+    "vbpl:36153": "out_of_scope_internal (342014qdttg): Quyết định 34/2014/QĐ-TTg tiêu chuẩn xã, phường, thị trấn phù hợp với trẻ em",
+    "vbpl:25306": "out_of_scope_internal (372010qdttg): Quyết định 37/2010/QĐ-TTg tiêu chuẩn xã, phường phù hợp với trẻ em",
+    "vbpl:25606": "out_of_scope_internal (1132010ttltbtcbldtbxh): TTLT 113/2010/TTLT-BTC-BLĐTBXH định mức chi ngân sách hỗ trợ nạn nhân buôn bán",
+    "vbpl:25711": "out_of_scope_internal (1162007ttltbtcbldtbxh): TTLT 116/2007/TTLT-BTC-BLĐTBXH định mức chi ngân sách hỗ trợ nạn nhân buôn bán",
+    "vbpl:573": "out_of_scope_internal (169): Sắc lệnh 169 (1946) nộp 100% thù lao công chứng vào công quỹ",
 }
 
 # Peripheral-scope drops (30/11, user-approved; review in scope_review_periph.csv, frozen here).

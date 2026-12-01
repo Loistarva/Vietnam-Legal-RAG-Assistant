@@ -1,51 +1,50 @@
 # CORPUS3 staging report
 
-576 documents. Total characters: 21,570,139.
+529 documents. Total characters: 20,548,046.
 
 | Group | Source | Status | Documents |
 |---|---|---|---:|
-| G1_hngd_hotich | tvpl | low_coverage | 33 |
-| G1_hngd_hotich | tvpl | no_articles | 24 |
-| G1_hngd_hotich | tvpl | ok | 36 |
+| G1_hngd_hotich | tvpl | low_coverage | 30 |
+| G1_hngd_hotich | tvpl | no_articles | 20 |
+| G1_hngd_hotich | tvpl | ok | 29 |
 | G1_hngd_hotich | vbpl | low_coverage | 5 |
-| G1_hngd_hotich | vbpl | no_articles | 24 |
+| G1_hngd_hotich | vbpl | no_articles | 19 |
 | G1_hngd_hotich | vbpl | no_content | 1 |
-| G1_hngd_hotich | vbpl | ok | 64 |
+| G1_hngd_hotich | vbpl | ok | 60 |
 | G2_hanh_chinh_tu_phap | tvpl | low_coverage | 1 |
 | G2_hanh_chinh_tu_phap | tvpl | no_articles | 1 |
-| G2_hanh_chinh_tu_phap | tvpl | ok | 24 |
+| G2_hanh_chinh_tu_phap | tvpl | ok | 23 |
 | G2_hanh_chinh_tu_phap | vbpl | low_coverage | 9 |
-| G2_hanh_chinh_tu_phap | vbpl | no_articles | 26 |
+| G2_hanh_chinh_tu_phap | vbpl | no_articles | 22 |
 | G2_hanh_chinh_tu_phap | vbpl | no_content | 2 |
-| G2_hanh_chinh_tu_phap | vbpl | ok | 149 |
+| G2_hanh_chinh_tu_phap | vbpl | ok | 144 |
 | G3_dan_su_lien_quan | tvpl | low_coverage | 1 |
 | G3_dan_su_lien_quan | tvpl | no_articles | 2 |
 | G3_dan_su_lien_quan | tvpl | ok | 13 |
-| G3_dan_su_lien_quan | vbpl | low_coverage | 5 |
-| G3_dan_su_lien_quan | vbpl | no_articles | 22 |
+| G3_dan_su_lien_quan | vbpl | low_coverage | 6 |
+| G3_dan_su_lien_quan | vbpl | no_articles | 21 |
 | G3_dan_su_lien_quan | vbpl | no_content | 1 |
-| G3_dan_su_lien_quan | vbpl | ok | 133 |
+| G3_dan_su_lien_quan | vbpl | ok | 119 |
 
 ## Legal status
 
 | Status | Documents |
 |---|---:|
-| Hết hiệu lực toàn bộ | 213 |
-| (empty) | 135 |
-| Còn hiệu lực | 132 |
+| Hết hiệu lực toàn bộ | 238 |
+| Còn hiệu lực | 153 |
 | Chưa xác định | 52 |
-| Hết hiệu lực một phần | 36 |
+| Hết hiệu lực một phần | 47 |
+| (empty) | 34 |
 | Chưa có hiệu lực | 3 |
-| Chưa xác minh | 3 |
 | Ngưng hiệu lực | 2 |
 
 ## Coverage among documents with parsed articles
 
 | Coverage | Documents |
 |---|---:|
-| <0.5 | 54 |
-| 0.5 to <0.8 | 97 |
-| ≥0.8 | 322 |
+| <0.5 | 52 |
+| 0.5 to <0.8 | 83 |
+| ≥0.8 | 305 |
 
 ## Low-coverage documents
 
@@ -78,12 +77,10 @@
 | 85qdbtp | 4.17% | Quyết định 85/QĐ-BTP năm 2025 công bố thủ tục hành chính mới/được sửa đổi, bổ sung trong lĩnh vực Hộ tịch thực hiện tại cơ quan đăng ký hộ tịch thuộc phạm vi chức năng quản lý của Bộ Tư pháp |
 | 3673qdbtp | 4.34% | Quyết định 3673/QĐ-BTP năm 2025 công bố thủ tục hành chính được sửa đổi, bổ sung trong lĩnh vực Hộ tịch thực hiện tại cơ quan đăng ký hộ tịch trong nước thuộc phạm vi chức năng quản lý của Bộ Tư pháp |
 | 7358qdbyt | 6.80% | Quyết định 7358/QĐ-BYT năm 2016 công bố thủ tục hành chính được quy định tại Nghị định 98/2016/NĐ-CP sửa đổi Nghị định 10/2015/NĐ-CP quy định về sinh con bằng kỹ thuật thụ tinh trong ống nghiệm và điều kiện mang thai hộ vì mục đích nhân đạo do Bộ trưởng Bộ Y tế ban hành |
-| 3845qdbvhttdl | 13.66% | Quyết định 3845/QĐ-BVHTTDL năm 2009 tổ chức khảo sát, đánh giá một năm thực hiện luật phòng, chống bạo lực gia đình do Bộ trưởng Bộ Văn hóa, Thể thao và Du lịch ban hành |
 | 361qdbtp | 13.92% | Quyết định 361/QĐ-BTP năm 2026 công bố thủ tục hành chính được sửa đổi, bổ sung trong lĩnh vực Nuôi con nuôi thuộc phạm vi chức năng quản lý của Bộ Tư pháp |
 | 1008qdbtp | 22.79% | Quyết định 1008/QĐ-BTP năm 2019 công bố thủ tục hành chính được sửa đổi, bổ sung; thay thế; bị bãi bỏ trong lĩnh vực nuôi con nuôi thuộc phạm vi chức năng quản lý của Bộ Tư pháp |
 | 292025ttltbtpbcabqpbtctandtcvksndtc | 24.69% | Thông tư liên tịch số 29/2025/TTLT-BTP-BCA-BQP-BTC-TANDTC-VKSNDTC Sửa đổi, bổ sung một số điều của Thông tư liên tịch số 10/2018/TTLT-BTP-BCA-BQP-BTC-TANDTC-VKSNDTC ngày 29 tháng 6 năm 2018 quy định về phối hợp thực hiện trợ giúp pháp lý trong hoạt động tố tụng |
 | 08nqcp | 27.45% | Nghị quyết 08/NQ-CP năm 2016 về chấm dứt hiệu lực của “Thỏa thuận hợp tác về nuôi con nuôi quốc tế giữa Việt Nam - Québec" do Chính phủ ban hành |
-| 3924qdbtp | 27.81% | Quyết định 3924/QĐ-BTP phê duyệt Đề án "Cải cách thủ tục hành chính trong đăng ký hộ tịch và phân cấp việc in, phát hành sổ, biểu mẫu hộ tịch" do Bộ trưởng Bộ Tư pháp ban hành |
 | 5960vbhnbtp | 28.04% | Văn bản hợp nhất số 5960/VBHN-BTP Về việc ban hành và hướng dẫn sử dụng biểu mẫu và mẫu sổ lý lịch tư pháp |
 | 1112017ttbtc | 28.84% | Thông tư số 111/2017/TT-BTC Sửa đổi, bổ sung một số điều của Thông tư số 257/2016/TT-BTC ngày 11 tháng 11 năm 2016 của Bộ trưởng Bộ Tài chính quy định mức thu, chế độ thu, nộp, quản lý, sử dụng phí công chứng; phí chứng thực; phí thẩm định tiêu chuẩn, điều kiện hành nghề công chứng; phí thẩm định điều kiện hoạt động Văn phòng công chứng; lệ phí cấp thẻ công chứng viên |
 | 152019ttbgddt | 29.21% | Thông tư số 15/2019/TT-BGDĐT Ban hành Quy định chuẩn quốc gia về chữ nổi Braille cho người khuyết tật |
@@ -101,10 +98,10 @@
 | 5798vbhnbtp | 42.28% | Văn bản hợp nhất số 5798/VBHN-BTP Hướng dẫn một số hoạt động nghiệp vụ trợ giúp pháp lý và quản lý chất lượng vụ việc trợ giúp pháp lý |
 | 3845vbhnbtp | 42.72% | Văn bản hợp nhất số 3845/VBHN-BTP Ban hành, hướng dẫn việc ghi chép, sử dụng, quản lý và lưu trữ Sổ, mẫu giấy tờ, hồ sơ nuôi con nuôi |
 | 3489vbhnbtp | 43.37% | Văn bản hợp nhất số 3489/VBHN về Quy định về phối hợp thực hiện trợ giúp pháp lý trong hoạt động tố tụng |
-| 2366qdbvhttdl | 43.88% | Quyết định 2366/QĐ-BVHTTDL năm 2016 thực hiện pháp điển quy phạm pháp luật Đề mục số 5 “Phòng, chống bạo lực gia đình” Chủ đề số 8 “Dân số, trẻ em, gia đình, bình đẳng giới” do Bộ trưởng Bộ Văn hóa, Thể thao và Du lịch ban hành |
 | 152003qdbtp | 44.97% | Quyết định số 15/2003/QĐ-BTP Về việc ban hành biểu mẫu, sổ Hộ tịch có yếu tố nước ngoài |
 | 42vbhnbca | 45.73% | Văn bản hợp nhất 42/VBHN-BCA năm 2025 hợp nhất Thông tư quy định về biểu mẫu trong đăng ký, quản lý cư trú do Bộ trưởng Bộ Công an ban hành |
 | 842014qh13 | 46.27% | Nghị quyết số 84/2014/QH13 Phê chuẩn Công ước của Liên hợp quốc về quyền của người khuyết tật do Quốc hội ban hành |
+| 022020nqhdtp | 49.25% | Nghị quyết số 02/2020/NQ-HĐTP Hướng dẫn áp dụng một số quy định về các biện pháp khẩn cấp tạm thời của Bộ luật Tố tụng dân sự |
 
 ## Largest documents
 
@@ -115,7 +112,6 @@
 | 504,946 | 11vbhnvpqh | Văn bản hợp nhất số 11/VBHN-VPQH Tố tụng dân sự |
 | 497,413 | 20vbhnvpqh | Văn bản hợp nhất 20/VBHN-VPQH năm 2019 hợp nhất Bộ luật Tố tụng dân sự do Văn phòng Quốc hội ban hành |
 | 403,875 | 44lctn | Bộ luật Dân sự 1995 |
-| 403,748 | vbpl:9683 | Bộ luật Dân sự số Không số |
 | 369,894 | 332005qh11 | Bộ luật Dân sự số 33/2005/QH11 |
 | 310,809 | 012017nqhdtp | Nghị quyết số 01/2017/NQ-HĐTP Ban hành một số biểu mẫu trong tố tụng dân sự |
 | 307,261 | 6545vbhnbtp | Văn bản hợp nhất số 6545/VBHN-BTP Quy định xử phạt vi phạm hành chính trong lĩnh vực bổ trợ tư pháp; hành chính tư pháp; hôn nhân và gia đình; thi hành án dân sự; phá sản doanh nghiệp, hợp tác xã |
@@ -130,29 +126,30 @@
 | 234,654 | 10vbhnvpqh | Văn bản hợp nhất 10/VBHN-VPQH năm 2025 hợp nhất Luật Thi hành án dân sự do Văn phòng Quốc hội ban hành |
 | 234,251 | 299qdbtp | Quyết định 299/QĐ-BTP năm 2016 công bố thủ tục hành chính mới trong lĩnh vực Hộ tịch thực hiện tại cơ quan đăng ký hộ tịch trong nước thuộc phạm vi chức năng quản lý của Bộ Tư pháp |
 | 220,885 | 822020ndcp | Nghị định số 82/2020/NĐ-CP Quy định xử phạt vi phạm hành chính trong lĩnh vực bổ trợ tư pháp; hành chính tư pháp; hôn nhân và gia đình; thi hành án dân sự; phá sản doanh nghiệp, hợp tác xã |
+| 219,788 | 1062025qh15 | Luật Thi hành án dân sự số 106/2025/QH15 |
 
 ## Sample of documents with no parsed articles
 
-- Thông tư số 04/2001/TT-BTP hướng dẫn thi hành một số quy định của Quy chế thực hiện Hiệp định hợp tác về nuôi con nuôi giữa nước Cộng hoà xã hội chủ nghĩa Việt Nam và nước Cộng hoà Pháp
-- Nghị quyết 02/2000/NQ-HĐTP về việc hướng dẫn áp dụng một số quy định của Luật Hôn nhân và gia đình năm 2000 do Hội đồng Thẩm phán - Toà án nhân dân tối cao ban hành
-- Thông tư liên tịch số 06-TT/LN Hướng dẫn về thẩm quyền và giải quyết thủ tục giải quyết những việc ly hôn của các công dân Việt Nam mà một bên ở nước chưa có Hiệp định tượng trợ tư pháp về các vấn đề hôn nhân và gia đình ở nước ta
-- Thông tư liên tịch số 05-TT-LB Về việc hướng dẫn việc phổ biến Điều lệ đăng ký hộ tịch trong các trường phổ thông
-- Thông tư số 337/TT-PLQT Hướng dẫn thi hành một số quy định của Thông tư số 503-TT/LB ngày 25/5/1995 của Liên Bộ Tư pháp - Ngoại giao - Nội vụ quy định chi tiết về thủ tục kết hôn, nhận con ngoài giá thú, nuôi con nuôi, nhận đỡ đầu giữa công dân Việt Nam và người nước ngoài
-- Thông tư 10-NV-1966 về việc đăng ký kết hôn cho cán bộ, công nhân, viên chức, bộ đội, học sinh, sinh viên và đồng bào là người miền Nam tập kết do Bộ Nội vụ ban hành
-- Thông tư liên tịch số 09-TT/LN Thông tư hướng dẫn việc xét và thi hành án đối với các khoản tiền bồi thường, bồi hoàn, thanh toán tài sản, cấp dưỡng trong các bản án hình sự và dân sự trong tình hình hiện nay
-- Thông tư 60/TATC năm 1978 hướng dẫn giải quyết tranh chấp về hôn nhân và gia đình của cán bộ, bộ đội đã có vợ, chồng trong Nam, tập kết ra Bắc lấy vợ, chồng khác do Tòa án nhân dân tối cao ban hành
-- Nghị quyết 02/2004/NQ-HĐTP về việc hướng dẫn áp dụng pháp luật trong việc giải quyết các vụ án dân sự, hôn nhân và gia đình do Hội đồng Thẩm phán - Toà án nhân dân tối cao ban hành
-- Thông tư liên tịch số 03/2005/TTLT/VKSNDTC-TANDTC Hướng dẫn thi hành một số quy định của Bộ luật tố tụng dân sự về kiểm sát việc tuân theo pháp luật trong tố tụng dân sự và sự tham gia của Viện kiểm sát nhân dân trong việc giải quyết các vụ việc dân sự
-- Thông tư số Không số Quy định chế độ thu, nộp quản lý và sử dụng lệ phí đăng ký kết hôn, công nhận việc kết hôn, nhận con ngoài giá thú, đăng ký nuôi con nuôi giữa công dân Việt Nam và người nước ngoài
-- Thông tư số 07/1998/TT-BTP Hướng dẫn về công tác quản lý và thực hiện trợ giúp pháp lý
+- Nghị định số 506/NĐ Về việc ban hành Thể lệ đăng ký cư trú của ngoại kiều
+- Thông tư 1326-HCTP năm 1956 thi hành điều lệ đăng ký hộ tịch mới do Bộ Tư pháp ban hành
+- Thông tư 30-NV-DC năm 1958 thi hành điều lệ đăng ký hộ tịch đơn giản tại vùng dân tộc ít người do Bộ Nội vụ ban hành
+- Thông tư liên tịch số 10/2007/TTLT-BTP-BCA-BQP-BTC-VKSNDTC-TANDTC Hướng dẫn áp dụng một số quy định về trợ giúp pháp lý trong hoạt động tố tụng
+- Thông tư số 01/2008/TT-BTP Hướng dẫn thực hiện một số quy định của Nghị định số 158/2005/NĐ-CP ngày 27/12/2005 của Chính phủ về đăng ký và quản lý hộ tịch
+- Thông tư 74-DC năm 1958 về tuổi để kết hôn và thủ tục đăng ký các việc kết hôn dưới 18 tuổi do Bộ Nội Vụ ban hành.
 - Thông tư liên tịch số 01/2001/TTLT-BTP-BCA-TANDTC-VKSNDTC Về việc hướng dẫn áp dụng các quy định tại Chương XV “Các tội xâm phạm chế độ hôn nhân và gia đình” của Bộ luật Hình sự năm 1999
+- Thông tư 47-VHH-DS năm 1957 giải quyết những vụ vợ chồng bỏ nhau trong giảm tô và cải cách ruộng đất do Bộ Tư pháp ban hành
+- Thông tư số 06/2007/TT-UBDT Hướng dẫn thực hiện mức Hỗ trợ các dịch vụ, cải thiện và nâng cao đời sống nhân dân, trợ giúp pháp lý, để nâng cao nhận thức pháp luật theo Quyết định 112/2007/QĐ-TTg
+- Thông tư số 07/2008/TT-BTC Hướng dẫn về lệ phí đăng ký cư trú
+- Thông tư 13-NV/DC năm 1959 về việc xét các đơn xin cải chính tuổi do Bộ Nội vụ ban hành
+- Nghị quyết số 01/2005/NQ-HĐTP Hướng dẫn thi hành một số quy định trong Phần thứ nhất "Những quy định chung" của Bộ luật Tố tụng dân sự năm 2004
+- Thông tư 60/TATC năm 1978 hướng dẫn giải quyết tranh chấp về hôn nhân và gia đình của cán bộ, bộ đội đã có vợ, chồng trong Nam, tập kết ra Bắc lấy vợ, chồng khác do Tòa án nhân dân tối cao ban hành
+- Văn bản hợp nhất số 8026/VBHN-BTP Hướng dẫn thực hiện quy định của Nghị định số 158/2005/NĐ-CP ngày 27/12/2005 của Chính phủ về đăng ký và quản lý hộ tịch tại các Cơ quan đại diện ngoại giao, Cơ quan lãnh sự của Việt Nam ở nước ngoài
 - Nghị quyết số 32/2004/QH11 Về việc thi hành Bộ luật Tố tụng dân sự
-- Văn bản hợp nhất số 8023/VBHN-BTP Hướng dẫn thi hành một số điều của Nghị định số 79/2007/NĐ-CP ngày 18 tháng 5 năm 2007 của Chính phủ về cấp bản sao từ sổ gốc, chứng thực bản sao từ bản chính, chứng thực chữ ký
 - Thông tư 69-TC năm 1958 sửa đổi thẩm quyền Tòa án nhân dân và thủ tục về ly hôn do Bộ Tư pháp và Toà án nhân dân tối cao ban hành.
-- Thông tư liên tịch số 93/2001/TTLT-BTC-BTP Hướng dẫn chế độ thu, nộp và quản lý sử dụng phí, lệ phí công chứng, chứng thực
-- Thông tư 415-DS năm 1960 cải chính Thông tư 244-DS về việc giải quyết những tranh chấp về hợp đồng kinh tế giữa các xí nghiệp quốc doanh, các cơ quan Nhà nước với nhau do Tòa án Nhân dân Tối cao ban hành
-- Nghị quyết số 45/2005/QH11 Về việc thi hành Bộ luật Dân sự
-- Sắc lệnh số 169 tăng lên 100 % phần thù lao mà các công chứng và hỗ giá viên phải nộp vào công quỹ
+- Công ước về quyền của người khuyết tật
+- Thông tư số 1411/TT-CC Hướng dẫn thực hiện Nghị định số 31/CP ngày 18/5/1996 của Chính phủ về tổ chức và hoạt động của Công chứng Nhà nước
+- Văn bản hợp nhất số 8023/VBHN-BTP Hướng dẫn thi hành một số điều của Nghị định số 79/2007/NĐ-CP ngày 18 tháng 5 năm 2007 của Chính phủ về cấp bản sao từ sổ gốc, chứng thực bản sao từ bản chính, chứng thực chữ ký
+- Thông tư 1507-HCTP năm 1956 bổ sung Thông tư 1869-VHC về vấn đề công nhận thuận tình ly hôn do Bộ Tư pháp ban hành
 
 ## Extra selections
 
@@ -190,7 +187,6 @@
 | 5183vbhnbtp | Văn bản hợp nhất 5183/VBHN-BTP năm 2014 hợp nhất Nghị định hướng dẫn Luật Quốc tịch Việt Nam do Bộ Tư pháp ban hành | ok | 32 | 69.58% |
 | 20vbhnvpqh | Văn bản hợp nhất 20/VBHN-VPQH năm 2019 hợp nhất Bộ luật Tố tụng dân sự do Văn phòng Quốc hội ban hành | ok | 517 | 97.31% |
 | 108vbhnvpqh | Văn bản hợp nhất 108/VBHN-VPQH năm 2025 hợp nhất Luật Trẻ em do Văn phòng Quốc hội ban hành | ok | 106 | 96.75% |
-| 6670vbhnbtp | Văn bản hợp nhất 6670/VBHN-BTP năm 2013 về hướng dẫn thi hành nghị định số 78/2009/NĐ-CP ngày 22 tháng 9 năm 2009 của Chính phủ quy định chi tiết và hướng dẫn thi hành một số điều của luật quốc tịch Việt Nam do Bộ Tư pháp ban hành | ok | 16 | 65.55% |
 | 2436vbhnbtp | Văn bản hợp nhất 2436/VBHN-BTP năm 2021 hợp nhất Thông tư về hướng dẫn hoạt động nghiệp vụ trợ giúp pháp lý và quản lý chất lượng vụ việc trợ giúp pháp lý do Bộ trưởng Bộ Tư pháp ban hành | ok | 19 | 68.96% |
 | 115vbhnvpqh | Văn bản hợp nhất 115/VBHN-VPQH năm 2025 hợp nhất Luật Thi hành án dân sự do Văn phòng Quốc hội ban hành | ok | 183 | 83.37% |
 | 302vbhnbtp | Văn bản hợp nhất 302/VBHN-BTP năm 2023 hợp nhất Thông tư hướng dẫn hoạt động nghiệp vụ trợ giúp pháp lý và quản lý chất lượng vụ việc trợ giúp pháp lý do Bộ trưởng Bộ Tư pháp ban hành | ok | 19 | 61.47% |

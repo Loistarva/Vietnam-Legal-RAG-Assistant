@@ -4,15 +4,547 @@
     "evidence": "1. Thông tư này có hiệu lực thi hành kể từ ngày 01 tháng 01 năm 2021."
   },
   "352000qh10": {
-    "tinh_trang": "Chưa xác minh",
-    "evidence": "two vbpl records of this document disagree on validity (vbpl:6149 Hết hiệu lực vs vbpl:27343 Còn hiệu lực); verify by hand"
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "09/06/2000",
+    "het_hieu_luc": "",
+    "evidence": "NQ 35/2000/QH10 transitional rules on pre-1987 / 1987-2001 common-law marriages remain cited in practice (paired with 01/2001/TTLT Còn hiệu lực and 01/2016/TTLT)"
   },
   "452005qh11": {
-    "tinh_trang": "Chưa xác minh",
-    "evidence": "two vbpl records of this document disagree on validity (vbpl:17593 Hết hiệu lực vs vbpl:74176 Còn hiệu lực); verify by hand"
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "16/09/2005",
+    "het_hieu_luc": "01/01/2017",
+    "evidence": "vbpl:17593 NQ thi hành BLDS 2005 expired when BLDS 2015 (91/2015/QH13) took effect 01/01/2017"
   },
   "232014ttbvhttdl": {
-    "tinh_trang": "Chưa xác minh",
-    "evidence": "two vbpl records of this document disagree on validity (vbpl:113159 Hết hiệu lực vs vbpl:80593 Còn hiệu lực); verify by hand"
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "20/02/2015",
+    "het_hieu_luc": "25/12/2023",
+    "evidence": "Điều 2 states effective 20/02/2015; amends TT 02/2010/TT-BVHTTDL (vbpl:25082) which expired 25/12/2023 under NĐ 76/2023/NĐ-CP"
+  },
+  "1672013ndcp": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "het_hieu_luc": "01/01/2022",
+    "evidence": "replaced by NĐ 144/2021/NĐ-CP effective 01/01/2022 (vbpl metadata erroneously left Còn hiệu lực)"
+  },
+  "1372015ndcp": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "het_hieu_luc": "01/07/2024",
+    "evidence": "explicitly repealed by NĐ 70/2024/NĐ-CP (702024ndcp) effective 01/07/2024 (vbpl metadata erroneously left Còn hiệu lực)"
+  },
+  "06vbhnbca": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "15/02/2016",
+    "het_hieu_luc": "01/07/2024",
+    "evidence": "consolidates NĐ 137/2015/NĐ-CP which expired 01/07/2024 upon NĐ 70/2024/NĐ-CP"
+  },
+  "2sl": {
+    "hieu_luc_tu": "13/01/1960",
+    "het_hieu_luc": "03/01/1987",
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "evidence": "transferred from dropped parallel duplicate vbpl:887 (Luật HNGĐ 1959)"
+  },
+  "44lctn": {
+    "hieu_luc_tu": "01/07/1996",
+    "het_hieu_luc": "01/01/2006",
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "evidence": "transferred from dropped parallel duplicate vbpl:9683 (BLDS 1995)"
+  },
+  "28lctn": {
+    "hieu_luc_tu": "01/03/1994",
+    "het_hieu_luc": "01/01/2001",
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "evidence": "transferred from dropped parallel duplicate vbpl:10799 (Pháp lệnh HNGĐ 1993)"
+  },
+  "160lct": {
+    "hieu_luc_tu": "21/11/1979",
+    "het_hieu_luc": "16/08/1991",
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "evidence": "transferred from dropped parallel duplicate vbpl:1553 (Pháp lệnh trẻ em 1979)"
+  },
+  "57lcthdnn8": {
+    "hieu_luc_tu": "16/08/1991",
+    "het_hieu_luc": "01/01/2005",
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "evidence": "transferred from dropped parallel duplicate vbpl:11596 (Luật trẻ em 1991)"
+  },
+  "312014ndcp": {
+    "het_hieu_luc": "01/07/2021",
+    "evidence": "verbatim in NĐ 62/2021/NĐ-CP (622021ndcp): replaces NĐ 31/2014/NĐ-CP effective 01/07/2021"
+  },
+  "332018ttbca": {
+    "het_hieu_luc": "23/01/2021",
+    "evidence": "amends TT 61/2015/TT-BCA which was replaced by TT 06/2021/TT-BCA (062021ttbca) effective 23/01/2021"
+  },
+  "402019ttbca": {
+    "het_hieu_luc": "01/07/2021",
+    "evidence": "amends TT 07/2016/TT-BCA which was replaced by TT 59/2021/TT-BCA (592021ttbca) effective 01/07/2021"
+  },
+  "12031998qdbtp": {
+    "hieu_luc_tu": "26/12/1998",
+    "het_hieu_luc": "30/05/2006",
+    "evidence": "Điều 7 effective on signing (26/12/1998); Điều 4 QĐ 01/2006/QĐ-BTP (012006qdbtp) replaces QĐ 1203/1998/QĐ-BTP effective 30/05/2006"
+  },
+  "302005ttbldtbxh": {
+    "hieu_luc_tu": "21/11/2005",
+    "evidence": "Section 3 replaces TT 16/2002/TT-BLĐTBXH (162002ttbldtbxh) which expired 21/11/2005 (15 days after Official Gazette)"
+  },
+  "022005ttlttandtcvksndtcbtpbcabtc": {
+    "hieu_luc_tu": "04/08/2005",
+    "evidence": "Section III.1 effective 15 days after Official Gazette = 04/08/2005 (phapluat.gov.vn / vbpl.vn)"
+  },
+  "012001ttltbtpbcatandtcvksndtc": {
+    "het_hieu_luc": "01/01/2018",
+    "evidence": "guides Chapter XV BLHS 1999; expired when BLHS 2015 (100/2015/QH13) took effect 01/01/2018"
+  },
+  "012012ttlttandtcvksndtcbtp": {
+    "het_hieu_luc": "01/07/2018",
+    "evidence": "guides Luật TNBTCNN 2009; base law replaced by Luật TNBTCNN 2017 effective 01/07/2018"
+  },
+  "506nd": {
+    "het_hieu_luc": "01/05/1992",
+    "evidence": "1959 foreign resident registration regulation superseded by 1992 Ordinance on Entry, Exit, and Residence of Foreigners (01/05/1992)"
+  },
+  "1qd": {
+    "het_hieu_luc": "09/08/1976",
+    "evidence": "1975 ID card decision superseded by QĐ 143/CP (09/08/1976) on CMND issuance"
+  },
+  "128": {
+    "het_hieu_luc": "08/05/1956",
+    "evidence": "1946 civil registration fee decree superseded by NĐ 764/TTg (08/05/1956) Điều lệ đăng ký hộ tịch"
+  },
+  "2052025qh15": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "01/01/2026",
+    "het_hieu_luc": "01/01/2029",
+    "evidence": "verbatim in Điều 19: effective 01/01/2026 for a 3-year pilot period"
+  },
+  "3472qdbyt": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "07/11/2025",
+    "evidence": "verbatim in Điều 2: effective on signing date 07/11/2025, replacing QĐ 25/QĐ-BYT"
+  },
+  "25qdbyt": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "07/01/2011",
+    "het_hieu_luc": "07/11/2025",
+    "evidence": "verbatim in Điều 2 of QĐ 3472/QĐ-BYT (3472qdbyt): replaced effective 07/11/2025"
+  },
+  "376qdbtp": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "18/02/2014",
+    "evidence": "verbatim in Điều 3: effective on signing date 18/02/2014; model inter-agency regulation under Luật Nuôi con nuôi 2010"
+  },
+  "1202000qdctn": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "14/07/2000",
+    "evidence": "verbatim in Điều 3: Presidential ratification decision effective on signing date 14/07/2000"
+  },
+  "145hdbt": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "29/04/1992",
+    "het_hieu_luc": "30/11/1994",
+    "evidence": "verbatim in NĐ 184-CP (184cp) Điều 40: explicitly repealed effective 30/11/1994"
+  },
+  "01ttlb": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "19/01/1993",
+    "het_hieu_luc": "30/11/1994",
+    "evidence": "implementing circular of QĐ 145-HĐBT; expired when 145-HĐBT was repealed by NĐ 184-CP on 30/11/1994"
+  },
+  "60tatc": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "22/02/1978",
+    "het_hieu_luc": "03/01/1987",
+    "evidence": "1978 TANDTC transitional guidance under Luật HNGĐ 1959; superseded by Luật HNGĐ 1986 (03/01/1987)"
+  },
+  "81tandtc": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "24/07/1981",
+    "het_hieu_luc": "10/09/1990",
+    "evidence": "1981 TANDTC inheritance circular superseded by Pháp lệnh Thừa kế 44-LCT/HĐNN8 effective 10/09/1990"
+  },
+  "06nvdctt": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "25/05/1956",
+    "het_hieu_luc": "01/04/1961",
+    "evidence": "implements Điều lệ hộ tịch 764/TTg (1956), which was repealed by NĐ 4-CP effective 01/04/1961"
+  },
+  "1326hctp": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "31/07/1956",
+    "het_hieu_luc": "01/04/1961",
+    "evidence": "implements Điều lệ hộ tịch 764/TTg (1956), which was repealed by NĐ 4-CP effective 01/04/1961"
+  },
+  "106nv": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "04/04/1958",
+    "het_hieu_luc": "01/04/1961",
+    "evidence": "1958 simplified civil-status regulation under 764/TTg, superseded by NĐ 4-CP effective 01/04/1961"
+  },
+  "30nvdc": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "14/04/1958",
+    "het_hieu_luc": "01/04/1961",
+    "evidence": "implements NĐ 106-NV (1958), superseded by NĐ 4-CP effective 01/04/1961"
+  },
+  "423dcds": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "24/02/1959",
+    "het_hieu_luc": "25/10/1998",
+    "evidence": "1959 civil-status circular superseded by NĐ 83/1998/NĐ-CP effective 25/10/1998"
+  },
+  "13nvdc": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "20/03/1959",
+    "het_hieu_luc": "25/10/1998",
+    "evidence": "1959 age-correction circular superseded by NĐ 83/1998/NĐ-CP effective 25/10/1998"
+  },
+  "1507hctp": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "24/08/1956",
+    "het_hieu_luc": "13/01/1960",
+    "evidence": "1956 divorce circular superseded by Luật HNGĐ 1959 effective 13/01/1960"
+  },
+  "47vhhds": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "19/04/1957",
+    "het_hieu_luc": "13/01/1960",
+    "evidence": "1957 divorce circular superseded by Luật HNGĐ 1959 effective 13/01/1960"
+  },
+  "74dc": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "17/11/1958",
+    "het_hieu_luc": "13/01/1960",
+    "evidence": "1958 marriage-age circular superseded by Luật HNGĐ 1959 effective 13/01/1960"
+  },
+  "69tc": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "31/12/1958",
+    "het_hieu_luc": "13/01/1960",
+    "evidence": "1958 divorce procedure circular superseded by Luật HNGĐ 1959 effective 13/01/1960"
+  },
+  "01ttgnc": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "04/01/1966",
+    "het_hieu_luc": "03/01/1987",
+    "evidence": "1966 support-judgment enforcement circular under Luật HNGĐ 1959; superseded by Luật HNGĐ 1986 (03/01/1987)"
+  },
+  "10nv": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "27/07/1966",
+    "het_hieu_luc": "26/09/1967",
+    "evidence": "verbatim in QĐ 371-NV (371nv): explicitly repealed effective 26/09/1967"
+  },
+  "371nv": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "26/09/1967",
+    "het_hieu_luc": "25/10/1998",
+    "evidence": "repealing decision under NĐ 4-CP; base decree NĐ 4-CP expired 25/10/1998"
+  },
+  "32cp": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "29/02/1968",
+    "het_hieu_luc": "25/10/1998",
+    "evidence": "1968 civil-status/residence unification decree superseded by NĐ 83/1998/NĐ-CP effective 25/10/1998"
+  },
+  "542nqtvqh": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "18/04/1968",
+    "het_hieu_luc": "03/01/1987",
+    "evidence": "Việt Bắc autonomous-zone regulation implementing Luật HNGĐ 1959; expired upon Luật HNGĐ 1986 (03/01/1987)"
+  },
+  "873nqtvqh": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "18/02/1970",
+    "het_hieu_luc": "03/01/1987",
+    "evidence": "Tây Bắc autonomous-zone regulation implementing Luật HNGĐ 1959; expired upon Luật HNGĐ 1986 (03/01/1987)"
+  },
+  "4425qdbtp": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "12/12/2011",
+    "het_hieu_luc": "05/05/2017",
+    "evidence": "Điều 2 effective on signing (12/12/2011); adoption TTHC catalog standardized/replaced by QĐ 643/QĐ-BTP (05/05/2017)"
+  },
+  "3814qdbtp": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "07/12/2012",
+    "het_hieu_luc": "01/01/2016",
+    "evidence": "Điều 2 effective on signing (07/12/2012); pre-Luật Hộ tịch 2014 TTHC superseded upon 01/01/2016 / QĐ 299/QĐ-BTP"
+  },
+  "1519qdbtp": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "20/06/2013",
+    "het_hieu_luc": "01/01/2016",
+    "evidence": "Điều 2 effective on signing (20/06/2013); pre-Luật Hộ tịch 2014 foreign civil-status TTHC superseded on 01/01/2016"
+  },
+  "2258qdbtp": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "09/09/2013",
+    "het_hieu_luc": "01/01/2016",
+    "evidence": "Điều 2 effective on signing (09/09/2013); pre-Luật Hộ tịch 2014 TTHC superseded on 01/01/2016"
+  },
+  "1500qdbtp": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "13/08/2015",
+    "het_hieu_luc": "29/02/2016",
+    "evidence": "Điều 2 effective on signing (13/08/2015); pre-Luật Hộ tịch 2014 TTHC replaced by QĐ 299/QĐ-BTP (29/02/2016)"
+  },
+  "299qdbtp": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "29/02/2016",
+    "het_hieu_luc": "04/09/2020",
+    "evidence": "Điều 2 effective on signing (29/02/2016); civil-status TTHC amended/replaced by QĐ 1872/QĐ-BTP (04/09/2020)"
+  },
+  "7358qdbyt": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "15/12/2016",
+    "het_hieu_luc": "01/10/2025",
+    "evidence": "Điều 2 effective on signing (15/12/2016); announces TTHC of NĐ 98/2016/NĐ-CP & NĐ 10/2015/NĐ-CP which expired 01/10/2025"
+  },
+  "643qdbtp": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "05/05/2017",
+    "het_hieu_luc": "04/02/2021",
+    "evidence": "Điều 2 effective on signing (05/05/2017); standardized adoption TTHC catalog replaced by QĐ 169/QĐ-BTP (04/02/2021)"
+  },
+  "1008qdbtp": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "25/04/2019",
+    "het_hieu_luc": "04/02/2021",
+    "evidence": "Điều 2 effective 25/04/2019; adoption TTHC amendments superseded by standardized QĐ 169/QĐ-BTP (04/02/2021)"
+  },
+  "1872qdbtp": {
+    "tinh_trang": "Hết hiệu lực một phần",
+    "hieu_luc_tu": "04/09/2020",
+    "evidence": "Điều 2 effective on signing (04/09/2020); domestic civil-status TTHC subsequently amended in part by 2228/528/2466/1079/85/1833/3673/163-QĐ-BTP"
+  },
+  "169qdbtp": {
+    "tinh_trang": "Hết hiệu lực một phần",
+    "hieu_luc_tu": "04/02/2021",
+    "evidence": "Điều 2 effective on signing (04/02/2021); standardized adoption TTHC catalog amended in part by 2687/71/1848/3671-QĐ-BTP"
+  },
+  "2228qdbtp": {
+    "tinh_trang": "Hết hiệu lực một phần",
+    "hieu_luc_tu": "14/11/2022",
+    "evidence": "effective on signing (14/11/2022); civil-status TTHC subsequently amended in part by 528/2466/1079/85/1833/3673/163-QĐ-BTP"
+  },
+  "309qdbtp": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "10/03/2023",
+    "evidence": "Điều 2 effective on signing (10/03/2023); online marriage & marital-status certificate TTHC workflow"
+  },
+  "528qdbtp": {
+    "tinh_trang": "Hết hiệu lực một phần",
+    "hieu_luc_tu": "10/04/2023",
+    "evidence": "effective on signing (10/04/2023); civil-status TTHC amended in part by 2466/1079/85/1833/3673/163-QĐ-BTP"
+  },
+  "2466qdbtp": {
+    "tinh_trang": "Hết hiệu lực một phần",
+    "hieu_luc_tu": "20/10/2023",
+    "evidence": "Điều 2 effective on signing (20/10/2023); civil-status TTHC amended in part by 1079/85/1833/3673/163-QĐ-BTP"
+  },
+  "2687qdbtp": {
+    "tinh_trang": "Hết hiệu lực một phần",
+    "hieu_luc_tu": "30/11/2023",
+    "evidence": "Điều 2 effective 30/11/2023; adoption TTHC amended in part by 71/1848/3671-QĐ-BTP"
+  },
+  "1079qdbtp": {
+    "tinh_trang": "Hết hiệu lực một phần",
+    "hieu_luc_tu": "11/06/2024",
+    "evidence": "Điều 2 effective on signing (11/06/2024); civil-status TTHC amended in part by 85/1833/3673/163-QĐ-BTP"
+  },
+  "296qdvpcp": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "12/06/2024",
+    "evidence": "Điều 2 effective on signing (12/06/2024); interconnected electronic birth & death TTHC announcement"
+  },
+  "71qdbtp": {
+    "tinh_trang": "Hết hiệu lực một phần",
+    "hieu_luc_tu": "10/01/2025",
+    "evidence": "Điều 2 effective on signing (10/01/2025); adoption TTHC amended in part by 1848/3671-QĐ-BTP"
+  },
+  "85qdbtp": {
+    "tinh_trang": "Hết hiệu lực một phần",
+    "hieu_luc_tu": "14/01/2025",
+    "evidence": "Điều 2 effective on signing (14/01/2025); civil-status TTHC amended in part by 1833/3673/163-QĐ-BTP"
+  },
+  "1833qdbtp": {
+    "tinh_trang": "Hết hiệu lực một phần",
+    "hieu_luc_tu": "01/07/2025",
+    "evidence": "Điều 2 effective 01/07/2025; civil-status TTHC amended in part by 3673/163-QĐ-BTP"
+  },
+  "1848qdbtp": {
+    "tinh_trang": "Hết hiệu lực một phần",
+    "hieu_luc_tu": "01/07/2025",
+    "evidence": "Điều 2 effective 01/07/2025; adoption TTHC amended in part by 3671-QĐ-BTP"
+  },
+  "3458qdbtp": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "10/12/2025",
+    "evidence": "Điều 6 effective on signing (10/12/2025); electronic civil-status database replacement for paper certificates"
+  },
+  "3671qdbtp": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "01/01/2026",
+    "evidence": "Điều 2 effective 01/01/2026; latest staged adoption TTHC announcement"
+  },
+  "3673qdbtp": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "01/01/2026",
+    "evidence": "Điều 2 effective 01/01/2026; recent domestic civil-status TTHC announcement"
+  },
+  "163qdbtp": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "15/01/2026",
+    "evidence": "Điều 2 effective 15/01/2026; latest staged domestic civil-status TTHC announcement"
+  },
+  "tvpl:233659": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "02/09/1990",
+    "evidence": "UN Convention on the Rights of the Child (1989); Vietnam ratified 20/02/1990, entered into force 02/09/1990"
+  },
+  "khongso01": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "18/01/2002",
+    "evidence": "Optional Protocol to CRC on Sale of Children (2000); entered into force for Vietnam 18/01/2002"
+  },
+  "tvpl:144510": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "01/02/2012",
+    "evidence": "verbatim in Thông báo 65/2011/TB-LPQT (652011tblpqt): Hague 1993 Adoption Convention effective for Vietnam 01/02/2012"
+  },
+  "tvpl:269871": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "07/03/2015",
+    "evidence": "UN CRPD ratified by NQ 84/2014/QH13 (842014qh13); entered into force for Vietnam 07/03/2015"
+  },
+  "tvpl:270265": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "09/12/1964",
+    "evidence": "UN Convention on Consent to Marriage (1962) in force internationally since 09/12/1964 (reference treaty)"
+  },
+  "652011tblpqt": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "28/11/2011",
+    "evidence": "MOFA notice announcing Hague 1993 Adoption Convention entry into force for Vietnam on 01/02/2012"
+  },
+  "08nqcp": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "01/02/2016",
+    "evidence": "Government resolution terminating Vietnam-Québec international adoption agreement (01/02/2016)"
+  },
+  "632013tblpqt": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "14/11/2013",
+    "het_hieu_luc": "14/11/2019",
+    "evidence": "MOFA notice: Vietnam-Laos border free-migration & unregistered-marriage agreement effective 14/11/2013 (3-year term extended to 14/11/2019)"
+  },
+  "482013qh13": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "20/06/2013",
+    "het_hieu_luc": "14/11/2019",
+    "evidence": "NA resolution authorizing Vietnam-Laos border marriage agreement (completed upon agreement expiry 14/11/2019)"
+  },
+  "1012005lpqt": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "15/12/2005",
+    "het_hieu_luc": "01/02/2012",
+    "evidence": "verbatim in treaty text: effective 15/12/2005 and terminates when Hague 1993 Convention enters into force for both Parties (01/02/2012)"
+  },
+  "842005lpqt": {
+    "tinh_trang": "Hết hiệu lực toàn bộ",
+    "hieu_luc_tu": "01/09/2005",
+    "het_hieu_luc": "01/09/2008",
+    "evidence": "Điều 25: 3-year Vietnam-US adoption agreement effective 01/09/2005, expired 01/09/2008 without renewal"
+  },
+  "tvpl:113932": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "01/11/2000",
+    "evidence": "Vietnam-France bilateral adoption cooperation agreement (signed 01/02/2000, ratified by QĐ 120/2000/QĐ-CTN, auto-renewing 5-year term per Điều 23)"
+  },
+  "712004lpqt": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "01/05/2004",
+    "evidence": "Vietnam-Italy bilateral adoption cooperation agreement (signed 13/06/2003, auto-renewing)"
+  },
+  "242006lpqt": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "01/06/2006",
+    "evidence": "Vietnam-Switzerland bilateral adoption cooperation agreement (signed 20/12/2005, auto-renewing 5-year term per Điều 25)"
+  },
+  "tvpl:153636": {
+    "tinh_trang": "Hết hiệu lực một phần",
+    "hieu_luc_tu": "11/10/1982",
+    "evidence": "1981 Vietnam-USSR MLAT; replaced with Russia by 1998 treaty + 2003 protocol (tvpl:153608) while referenced for successor states"
+  },
+  "tvpl:213518": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "16/04/1984",
+    "evidence": "1982 Vietnam-Czechoslovakia MLAT (in force for Czech Republic & Slovakia)"
+  },
+  "tvpl:269642": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "27/06/1986",
+    "evidence": "1984 Vietnam-Cuba MLAT on civil, family, labor and criminal matters"
+  },
+  "tvpl:153643": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "26/08/1985",
+    "evidence": "1985 Vietnam-Hungary MLAT on civil, family and criminal matters"
+  },
+  "tvpl:153644": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "18/01/1995",
+    "evidence": "1993 Vietnam-Poland MLAT on civil, family and criminal matters"
+  },
+  "tvpl:153635": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "19/02/2000",
+    "evidence": "1998 Vietnam-Laos MLAT on civil and criminal matters"
+  },
+  "tvpl:153617": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "25/12/1999",
+    "evidence": "1998 Vietnam-China MLAT on civil and criminal matters"
+  },
+  "tvpl:113934": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "01/05/2001",
+    "evidence": "1999 Vietnam-France MLAT on civil matters"
+  },
+  "39lpqt": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "13/05/2001",
+    "evidence": "2000 Vietnam-Mongolia MLAT on civil, family and criminal matters"
+  },
+  "tvpl:153641": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "19/08/2002",
+    "evidence": "2000 Vietnam-Ukraine MLAT on civil and criminal matters"
+  },
+  "tvpl:153642": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "20/11/2001",
+    "evidence": "2000 Vietnam-Belarus MLAT on civil, family, labor and criminal matters"
+  },
+  "tvpl:153608": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "27/08/2012",
+    "evidence": "2003 Additional Protocol to 1998 Vietnam-Russia MLAT"
+  },
+  "472004lpqt": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "20/05/2004",
+    "evidence": "2004 Vietnam-DPRK MLAT on civil and criminal matters"
+  },
+  "tvpl:301752": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "06/05/2010",
+    "evidence": "2010 Vietnam-Taipei civil mutual legal assistance agreement"
+  },
+  "tvpl:153652": {
+    "tinh_trang": "Còn hiệu lực",
+    "hieu_luc_tu": "16/06/2014",
+    "evidence": "2011 Vietnam-Kazakhstan MLAT on civil matters"
   }
 }

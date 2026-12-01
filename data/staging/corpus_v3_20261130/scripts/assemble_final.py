@@ -68,8 +68,8 @@ if __name__ == "__main__":
             ready, why = "ready", ""
         rows.append({"doc_key": k, "kind": "legal_doc", "group": x["group"], "source": x["source"], "source_ref": x["source_ref"],
                      "so_ky_hieu": x["so_ky_hieu"], "title": x["title"], "loai": x["loai"], "co_quan": x["co_quan"],
-                     "ngay_ban_hanh": x["ngay_ban_hanh"], "hieu_luc_tu": x["hieu_luc_tu"],
-                     "het_hieu_luc": s.get("het_hieu_luc_final", x["het_hieu_luc"]), "tinh_trang": tinh_trang,
+                     "ngay_ban_hanh": x["ngay_ban_hanh"], "hieu_luc_tu": s.get("hieu_luc_tu_final") or x["hieu_luc_tu"],
+                     "het_hieu_luc": s.get("het_hieu_luc_final") or x["het_hieu_luc"], "tinh_trang": tinh_trang,
                      "status_provenance": s.get("status_provenance", ""), "status_evidence": s.get("evidence", ""),
                      "structure": structure, "n_dieu": x["n_dieu"], "keep_articles": x.get("keep_articles", ""),
                      "n_appendix_segments": a.get("n_segments", "0"), "chars": x["chars"], "txt_path": x["txt_path"],

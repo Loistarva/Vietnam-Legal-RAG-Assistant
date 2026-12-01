@@ -1,9 +1,4 @@
 {
-  "5qdbnv": {
-    "source": "vbpl:1499",
-    "mode": "replace",
-    "evidence": "Điều 14: Việc sửa đổi điều lệ này do Bộ trưởng Bộ Nội vụ quyết định."
-  },
   "2068qdqlxnc": {
     "source": "tvpl:66185",
     "mode": "replace",
@@ -43,11 +38,6 @@
     "source": "tvpl:163687",
     "mode": "replace",
     "evidence": "Điều 4. Vụ việc trợ giúp pháp lý có chất lượng"
-  },
-  "372010qdttg": {
-    "source": "tvpl:104608",
-    "mode": "replace",
-    "evidence": "Điều 4. Điều kiện công nhận xã, phường đạt tiêu chuẩn xã, phường phù hợp với trẻ em"
   },
   "dp_464nqhdnd": {
     "source": "tvpl:686129",
@@ -93,5 +83,15 @@
     "source": "tvpl:5516",
     "mode": "replace",
     "evidence": "Số: 572/2004/QĐ-BTP, 25/10/2004; full Chế độ kế toán (source ends 'Xem tiếp Công báo số 30 + 31')"
+  },
+  "212016qdttg": {
+    "source": "tvpl:311909",
+    "mode": "replace",
+    "evidence": "audit 01/12: vbpl:106063 body was QĐ 20/2016/QĐ-TTg (anti-smuggling); replaced with clean tvpl:311909 (Số: 21/2016/QĐ-TTg, Quy chế phối hợp liên ngành PCBLGĐ)"
+  },
+  "022020nqhdtp": {
+    "source": "file:attachments/022020nqhdtp/TAND151875_02_2020_NQ_HDTP.txt",
+    "mode": "replace",
+    "evidence": "audit 01/12: vbpl:147587 body was TT 02/2020/TT-TANDTC (court mediation); replaced with OCR-cleaned text from official TANDTC PDF vbpq.toaan.gov.vn/UCMServer/TAND151875 (20/20 articles + 8 forms)"
   }
 }
