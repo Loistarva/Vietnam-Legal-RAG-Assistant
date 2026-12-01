@@ -1,0 +1,234 @@
+"""Release CLI acceptance checks with isolated corpus and backend fixtures."""
+import json
+
+import pytest
+
+from scripts import corpus_release as cli
+
+
+def child(doc):
+    article = doc + "_art_1"
+    clause = article + "_clause_1"
+    return dict(document_id=doc, article_id=article, clause_id=clause, parent_clause_id=clause,
+                chunk_id=clause + "_chunk_1", parent_id=article, chunk_text="Child", embed_text="Child",
+                title=doc, metadata=dict(document_type="Luật", document_number=doc, issuing_body="Quốc hội",
+                issue_date="2020-01-01", effective_from="2020-03-01", effective_to=None,
+                validity_status="Còn hiệu lực", provision_status="document_level_only", article_number="1"))
+
+
+class Registry:
+    def __init__(self, root):
+        self.root = root
+        self.path = root / "registry.json"
+        self.versions = root / "document_versions.json"
+        cli.write(self.versions, cli.dump([dict(document_id=d, source_url="https://example.org/" + d,
+                                               document_number=d) for d in ("a", "b", "c")]))
+        cli.write(root / "article_index.json", "[]")
+        cli.write(root / "ground_truth.json", "[]")
+
+    @property
+    def records(self):
+        return cli.read(self.path)
+
+    def stage(self, name, rows, *args):
+        path = self.root / name / "chunks.jsonl"
+        cli.write(path, "\n".join(json.dumps(r) for r in rows))
+        cli.write(path.with_name("parents.json"), cli.dump([dict(parent_id=r["parent_id"], text="Parent",
+                  child_ids=[r["chunk_id"]]) for r in rows]))
+        return cli.main(["stage", "--chunks", str(path), "--document-versions", str(self.versions),
+                         "--registry", str(self.path), "--reports-dir", str(self.root), *args])
+
+    def command(self, step, *flags):
+        return cli.main([step, "--registry", str(self.path), "--release-id", self.records[-1]["release_id"], *flags])
+
+    def candidate(self):
+        assert self.stage("candidate", [child("b"), child("c")]) == 0
+
+    def indexed(self):
+        self.candidate()
+        assert self.command("index") == 0
+
+    def regressed(self):
+        self.indexed()
+        assert self.command("regress") == 0
+
+    def approved(self):
+        self.regressed()
+        assert self.command("approve", "--reviewer", "Reviewer", "--scope", "Corpus") == 0
+
+
+@pytest.fixture
+def registry(tmp_path, monkeypatch):
+    reg = Registry(tmp_path)
+    monkeypatch.setattr(cli, "REFERENCE", tmp_path)
+    monkeypatch.setattr(cli, "BENCHMARK", tmp_path)
+    monkeypatch.setattr(cli, "git", lambda *args: "tester" if args[0] == "config" else "abc")
+    monkeypatch.setattr(cli, "build_indexes", lambda record: (2, 2))
+    monkeypatch.setattr(cli, "run_pytest", lambda fast: {"returncode": 0, "fast": fast})
+    monkeypatch.setattr(cli, "retrieval_metrics", lambda *args: {"recall@5": 1, "mrr@5": 1})
+    assert reg.stage("baseline", [child("a"), child("b")], "--baseline") == 0
+    return reg
+
+
+@pytest.mark.req("FR8.9-AC3")
+def test_stage_diff_and_duplicate(registry, capsys):
+    row = child("b")
+    row["metadata"].update(effective_to="2022-01-01", validity_status="Hết hiệu lực")
+    rows = [row, child("c")]
+    assert registry.stage("candidate", rows) == 0
+    active, staged = registry.records
+    assert staged["status"] == "staged" and staged["previous_release_id"] == active["release_id"]
+    assert staged["corpus_sha256"] == cli.chunk_file_sha256(registry.root / "candidate/chunks.jsonl")
+    assert staged["diff"] == dict(documents_added=["c"], documents_removed=["a"], documents_changed=["b"],
+                                  children_added=1, children_removed=1, children_changed=1,
+                                  metadata_changed_fields=dict(validity_status=1, effective_to=1),
+                                  metadata_changed_documents=dict(validity_status=["b"], effective_to=["b"]))
+    assert "Thay đổi" in (registry.root / (staged["release_id"] + ".md")).read_text(encoding="utf-8")
+    assert registry.stage("candidate", rows) == 1
+    assert "đã có phiên bản này" in capsys.readouterr().err
+    assert len(registry.records) == 2
+
+
+@pytest.mark.req("FR8.9-AC4")
+@pytest.mark.parametrize("problem", ["unknown", "empty_url", "period", "status", "issue_date", "oversized"])
+def test_stage_invalid(registry, problem, capsys):
+    row = child("unknown" if problem == "unknown" else "c")
+    if problem == "empty_url":
+        cli.write(registry.versions, '[{"document_id":"c","source_url":" "}]')
+    elif problem == "period":
+        row["metadata"]["effective_to"] = "2019-01-01"
+    elif problem == "status":
+        row["metadata"]["validity_status"] = "invalid"
+    elif problem == "issue_date":
+        row["metadata"]["issue_date"] = ""
+    elif problem == "oversized":
+        row["chunk_text"] = "word " * 257
+    assert registry.stage("bad", [row]) == 1
+    if problem in ("unknown", "empty_url"):
+        assert row["document_id"] in capsys.readouterr().err
+    assert len(registry.records) == 1
+
+
+@pytest.mark.req("FR8.9-AC5")
+def test_index_counts_and_names(registry, monkeypatch):
+    registry.candidate()
+    calls = []
+    def build(record):
+        calls.append(record["index"])
+        return 2, len(calls)
+    monkeypatch.setattr(cli, "build_indexes", build)
+    assert registry.command("index") == 1
+    assert registry.records[-1]["status"] == "staged"
+    assert registry.command("index") == 0
+    active, indexed = registry.records
+    assert active["status"] == "active"
+    suffix = indexed["corpus_sha256"][:12]
+    assert all(i["es_index"] == "bm25-" + suffix and i["qdrant_collection"] == "vietnam_legal_chunks_" + suffix for i in calls)
+    assert indexed["index"]["es_count"] == indexed["index"]["qdrant_count"] == 2
+    assert registry.command("index") == 1
+    assert len(calls) == 2
+
+
+@pytest.mark.req("FR8.9-AC6")
+@pytest.mark.parametrize("split, status", [("dev", "fail"), ("test", "fail_test_anchor")])
+def test_broken_gold(registry, split, status):
+    registry.indexed()
+    old = child("a")
+    cli.write(registry.root / "article_index.json", cli.dump([dict(document_number="a", article_number="1",
+                                                                   article_id="L01_D01")]))
+    cli.write(registry.root / "ground_truth.json", cli.dump([dict(id="q", split=split,
+              gold_context_ids=[old["chunk_id"]], gold_clause_ids=[old["clause_id"]], gold_article_ids=["L01_D01"])]))
+    assert registry.command("regress", "--fast") == int(split == "dev")
+    record = registry.records[-1]
+    result = record["regression"]
+    assert record["status"] == "regressed" and result["status"] == status
+    assert result["pytest"]["fast"]
+    notes = (registry.root / (record["release_id"] + ".md")).read_text(encoding="utf-8")
+    for anchor in (old["chunk_id"], old["clause_id"], "L01_D01"):
+        assert anchor in notes
+    if split == "test":
+        assert "Test v2 cần khóa lại" in notes
+        assert registry.command("approve", "--reviewer", "R", "--scope", "S") == 0
+
+
+@pytest.mark.req("FR8.9-AC7")
+@pytest.mark.parametrize("recall, expected", [(0.97, "fail"), (0.98, "pass")])
+def test_recall_regression(registry, monkeypatch, recall, expected):
+    registry.indexed()
+    monkeypatch.setattr(cli, "retrieval_metrics", lambda r, *_: {"recall@5": 1 if r["status"] == "active" else recall,
+                                                                  "mrr@5": 0.8})
+    assert registry.command("regress") == int(expected == "fail")
+    assert registry.records[-1]["regression"]["status"] == expected
+
+
+@pytest.mark.req("FR8.10-AC1")
+def test_review(registry):
+    registry.regressed()
+    for args in (["--scope", "S"], ["--reviewer", "R"]):
+        with pytest.raises(SystemExit):
+            registry.command("approve", *args)
+    assert registry.command("approve", "--scope", " ", "--reviewer", "R") == 1
+    assert registry.command("approve", "--scope", "S", "--reviewer", "R") == 0
+    review = registry.records[-1]["review"]
+    assert review["status"] == "approved" and review["scope"] == "S"
+    assert review["legal_reviewer"] == "R" and review["reviewed_at"]
+
+
+@pytest.mark.req("FR8.10-AC1", "FR8.9-AC7")
+def test_failed_review_and_prune(registry, monkeypatch):
+    registry.indexed()
+    monkeypatch.setattr(cli, "run_pytest", lambda _: {"returncode": 1})
+    assert registry.command("regress") == 1
+    flags = ["--reviewer", "R", "--scope", "S", "--reject"]
+    assert registry.command("approve", *flags) == 1
+    assert registry.command("approve", *flags, "--allow-failed-regression") == 1
+    assert registry.command("approve", *flags, "--allow-failed-regression", "--notes", "reason") == 0
+    assert registry.records[-1]["review"]["status"] == "rejected"
+    called = []
+    monkeypatch.setattr(cli, "prune", lambda r: called.append(r["release_id"]))
+    assert registry.command("prune") == 1
+    assert registry.command("prune", "--yes") == 0
+    assert called == [registry.records[-1]["release_id"]]
+
+
+@pytest.mark.req("FR8.10-AC2")
+def test_unapproved_release_protected(registry):
+    registry.candidate()
+    assert registry.command("activate", "--confirm") == 1
+    assert registry.command("prune", "--yes") == 1
+    assert [r["status"] for r in registry.records] == ["active", "staged"]
+
+
+@pytest.mark.req("FR8.10-AC3")
+def test_activation_checks_disk_and_head_and_flushes(registry, monkeypatch, capsys):
+    registry.approved()
+    old, candidate = registry.records
+    calls = []
+    monkeypatch.setattr(cli, "flush", calls.append)
+    cfg = cli.load_settings()
+    monkeypatch.setattr(cli, "git", lambda *args: "tester" if args[0] == "config" else cli.yaml.safe_dump(cfg))
+    assert registry.command("activate") == 0
+    assert registry.command("activate", "--confirm") == 1
+    assert candidate["index"]["es_index"] in capsys.readouterr().out
+    assert "docs/test_run_config_freeze.json" in registry.records[-1]["activation_patch"]
+    cfg["bm25"]["index"] = candidate["index"]["es_index"]
+    cfg["dense"]["collection"] = candidate["index"]["qdrant_collection"]
+    cfg["retrieval"]["corpus_path"] = candidate["chunks_path"]
+    assert registry.command("activate", "--confirm") == 1
+    assert calls == []
+    monkeypatch.setattr(cli, "load_settings", lambda *_: cfg)
+    assert registry.command("activate", "--confirm") == 0
+    assert calls == [old["corpus_sha256"]]
+    assert [r["status"] for r in registry.records] == ["superseded", "active"]
+
+
+@pytest.mark.req("FR8.9-AC9")
+def test_baseline(tmp_path):
+    path = tmp_path / "registry.json"
+    assert cli.main(["stage", "--baseline", "--chunks", str(cli.ROOT / "data/chunking_output/chunks.jsonl"),
+                     "--registry", str(path), "--reports-dir", str(tmp_path)]) == 0
+    baseline, = cli.read(path)
+    assert baseline["corpus_sha256"].startswith("7105c484")
+    assert (baseline["documents"], baseline["parents"], baseline["children"]) == (28, 1079, 2322)
+    assert baseline["status"] == "active" and baseline["review"]["status"] == "pending"
+

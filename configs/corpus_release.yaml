@@ -1,0 +1,6 @@
+max_recall_drop: 0.02
+regression_mode: full
+es_index_prefix: bm25-
+qdrant_collection_prefix: vietnam_legal_chunks_
+registry_path: data/reference/corpus_releases.json
+reports_dir: reports/corpus_releases
