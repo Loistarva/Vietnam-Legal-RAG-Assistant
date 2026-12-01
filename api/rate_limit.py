@@ -21,7 +21,7 @@ from api.dependencies import validated_ask_request
 from api.errors import RateLimitExceededError
 from api.settings import DEFAULT_RATE_LIMIT_CONFIG
 from orchestration.ask_service import new_query_id
-from orchestration.events import StageEmitter
+from orchestration.events import NullEventSink, StageEmitter
 from schemas.models import AskRequest
 
 
@@ -116,7 +116,10 @@ class RateLimiter:
         self.config = config
         self.backend = backend if backend is not None else MemoryRateLimitBackend()
         self.clock = clock
-        self._secret = os.environ.get("LEGAL_RAG_SESSION_HASH_KEY", "").encode() or secrets.token_bytes(32)
+        raw_key = os.environ.get("LEGAL_RAG_SESSION_HASH_KEY", "")
+        if raw_key and len(raw_key) < 32:
+            raise ValueError("LEGAL_RAG_SESSION_HASH_KEY requires at least 32 characters")
+        self._secret = raw_key.encode() if raw_key else secrets.token_bytes(32)
         self._log_lock = threading.Lock()
         self._next_warning = -math.inf
 
@@ -124,12 +127,21 @@ class RateLimiter:
         peer = request.client.host if request.client else "unknown"
         try:
             address = ip_address(peer)
-            if address in self.config.trusted_proxies:
-                forwarded = request.headers.get("X-Forwarded-For", "").partition(",")[0].strip()
-                return str(ip_address(forwarded))
-            return str(address)
         except ValueError:
             return peer
+        if address not in self.config.trusted_proxies:
+            return str(address)
+        for entry in reversed(request.headers.get("X-Forwarded-For", "").split(",")):
+            hop = entry.strip()
+            if not hop:
+                continue
+            try:
+                hop_addr = ip_address(hop)
+            except ValueError:
+                return str(address)
+            if hop_addr not in self.config.trusted_proxies:
+                return str(hop_addr)
+        return str(address)
 
     def _hash(self, value: str) -> str:
         return hmac.digest(self._secret, value.encode("utf-8"), "sha256").hex()
@@ -157,7 +169,8 @@ class RateLimiter:
             self._events(request).emit("api", "rate_limit_backend_unavailable", "error")
             return
         scope, retry = decision.scope, decision.retry_after_seconds
-        assert scope is not None
+        if scope is None:
+            raise RuntimeError("RateLimitBackend returned allowed=False without scope")
         self._events(request).emit("api", "rate_limited", "rejected", error_code="RATE_LIMITED",
                                    rate_limit_scope=scope, retry_after_seconds=retry, client_hash=client_hash,
                                    http_status=429)
@@ -167,7 +180,9 @@ class RateLimiter:
     def _events(request: Request) -> StageEmitter:
         if not getattr(request.state, "query_id", None):
             request.state.query_id = new_query_id()
-        return StageEmitter(request.state.query_id, request.app.state.ask_service.sink)
+        service = getattr(request.app.state, "ask_service", None)
+        sink = getattr(service, "sink", None) or NullEventSink()
+        return StageEmitter(request.state.query_id, sink)
 
 
 def enforce_ask_rate_limit(request: Request, body: AskRequest = Depends(validated_ask_request)) -> None:

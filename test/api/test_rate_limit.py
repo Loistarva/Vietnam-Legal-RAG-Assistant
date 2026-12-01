@@ -11,6 +11,7 @@ from api.errors import ApiError
 from api.main import create_app
 from api.rate_limit import (
     MemoryRateLimitBackend,
+    RateLimitDecision,
     RateLimiter,
     RateLimitRule,
     enforce_session_rate_limit,
@@ -103,17 +104,33 @@ def test_invalid_requests_never_consume_quota(limited):
 
 
 @pytest.mark.req("NFR3.2-AC4")
-@pytest.mark.parametrize("trusted, expected", [(False, 429), (True, 200)])
-def test_only_trusted_peer_can_forward_first_ip(limited, trusted, expected):
+@pytest.mark.parametrize("proxies, suffix, different_client_status", [
+    ([], "", 429),
+    (["192.0.2.1"], "", 200),
+    (["192.0.2.1", "192.0.2.2"], ", 192.0.2.2", 200),
+])
+def test_only_trusted_peer_can_forward_client_ip(limited, proxies, suffix, different_client_status):
     client, _, limiter = limited
-    if trusted:
-        limiter.config = type(limiter.config).model_validate({
-            **limiter.config.model_dump(), "trusted_proxies": ["192.0.2.1"]})
-    for i in range(3):
-        headers = {"X-Forwarded-For": f"198.51.100.1, 203.0.113.{i}"}
-        assert client.post(ASK, headers=headers, json=BODY).status_code == 200
-    assert client.post(ASK, json=BODY, headers=headers).status_code == 429
-    assert client.post(ASK, json=BODY, headers={"X-Forwarded-For": "198.51.100.2"}).status_code == expected
+    limiter.config = type(limiter.config).model_validate({
+        **limiter.config.model_dump(), "trusted_proxies": proxies})
+    for i, expected in enumerate((200, 200, 200, 429), start=1):
+        headers = {"X-Forwarded-For": f"198.51.100.{i}, 203.0.113.10{suffix}"}
+        assert client.post(ASK, headers=headers, json=BODY).status_code == expected
+    headers = {"X-Forwarded-For": "203.0.113.10"}
+    assert client.post(ASK, headers=headers, json=BODY).status_code == 429
+    headers = {"X-Forwarded-For": f"203.0.113.11{suffix}"}
+    assert client.post(ASK, headers=headers, json=BODY).status_code == different_client_status
+
+
+@pytest.mark.req("NFR3.2-AC4")
+@pytest.mark.parametrize("forwarded", ["", "203.0.113.10, invalid", "192.0.2.2, 192.0.2.1"])
+def test_forwarded_chain_falls_back_to_peer(limited, forwarded):
+    client, _, limiter = limited
+    limiter.config = type(limiter.config).model_validate({
+        **limiter.config.model_dump(), "trusted_proxies": ["192.0.2.1", "192.0.2.2"]})
+    for _ in range(3):
+        assert client.post(ASK, json=BODY).status_code == 200
+    assert client.post(ASK, headers={"X-Forwarded-For": forwarded}, json=BODY).status_code == 429
 
 
 @pytest.mark.req("NFR3.2-AC5")
@@ -142,6 +159,45 @@ def test_backend_connection_error_fails_open_and_throttles_log(api, limited):
         clock.return_value = now
         assert client.post(ASK, json=BODY).status_code == 200
         assert sum(e.event_type == "rate_limit_backend_unavailable" for e in api.sink.events) == count
+
+
+@pytest.mark.req("NFR3.2-AC1")
+@pytest.mark.req("NFR3.2-AC6")
+def test_rate_limit_without_ask_service(limited):
+    client, _, limiter = limited
+    client.app.state.ask_service = None
+
+    @client.app.get("/session-test", dependencies=[Depends(enforce_session_rate_limit)])
+    def session_endpoint():
+        return {}
+
+    assert client.get("/session-test").status_code == 200
+    assert client.get("/session-test").status_code == 429
+    limiter.backend = Mock()
+    limiter.backend.check_and_hit.side_effect = ConnectionError()
+    assert client.get("/session-test").status_code == 200
+
+
+@pytest.mark.req("NFR3.2-AC7")
+def test_hash_key_minimum_length(monkeypatch):
+    config = load_rate_limit_config()
+    key = "é" * 31
+    monkeypatch.setenv("LEGAL_RAG_SESSION_HASH_KEY", key)
+    with pytest.raises(ValueError, match="LEGAL_RAG_SESSION_HASH_KEY requires at least 32 characters"):
+        RateLimiter(config)
+    for length in (32, 33):
+        key = "é" * length
+        monkeypatch.setenv("LEGAL_RAG_SESSION_HASH_KEY", key)
+        assert RateLimiter(config)._secret == key.encode()
+
+
+@pytest.mark.req("NFR3.2-AC1")
+def test_backend_denial_requires_scope(limited):
+    client, _, limiter = limited
+    limiter.backend = Mock()
+    limiter.backend.check_and_hit.return_value = RateLimitDecision(False, None, 5)
+    with pytest.raises(RuntimeError, match="RateLimitBackend returned allowed=False without scope"):
+        client.post(ASK, json=BODY)
 
 
 @pytest.mark.req("NFR3.2-AC1")
