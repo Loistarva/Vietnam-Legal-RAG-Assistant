@@ -53,3 +53,11 @@ HN_005 (câu đầu của Run B) có `latency_ms` 167,3 s trong khi Ollama chỉ
 3. Run A: `evaluation.zero_shot.run_benchmark(data/benchmark/queries_test.json, evaluation/results/test/20261128_zero_shot_qwen25_test30/20261128_zero_shot_qwen25_test30.jsonl, split="test")`.
 
 Không chạy lại để chọn kết quả tốt hơn. Lỗi hạ tầng giữa chừng (Ollama dừng, timeout) được ghi thành dòng mới trong file này trước khi quyết định bất cứ việc gì tiếp theo.
+
+## Kiểm nhận Dev 4 sau merge (29/11/2026)
+
+PR #73 đã đưa kết quả vào nhánh Dev 4 tại `e7c4ac79`. `scripts/check_test30_handoff.py` kiểm chỉ đọc, không gọi model hoặc in câu trả lời; kết quả tại [dev4_acceptance.json](test30/dev4_acceptance.json). Hai lượt đủ ID/ngày/câu hỏi theo freeze, 0 truncated, manifest official hợp lệ, input không đổi từ commit chạy; hash artifact precomputed khớp producer receipt và manifest runner B.
+
+Phát hiện checkout Windows tự đổi EOL của JSONL/manifest A làm lệch raw checksum. `.gitattributes` nay khóa JSONL và manifest A LF, manifest runner B CRLF; checkout được phục hồi đúng SHA-256 gốc chỉ bằng EOL, không sửa nội dung JSON/checksums gốc. Không có lượt sinh lại.
+
+Receipt ghi rõ giới hạn trace lịch sử: 30/30 trace B thiếu version/filter, 150/150 candidate thiếu metadata theo FR2.11-AC1. Manifest và precompute có provenance để đối chiếu nhưng không thay trường thiếu trong trace. Kết luận hiện tại là **ARTIFACTS_VERIFIED_NOT_QUALITY_SIGNOFF**; chấm mù Test 30, review độc lập Router và kiểm nhận contract/giới hạn trace vẫn đang chờ người phụ trách. Xem [handoff Dev 4](dev4_handoff.md) để tiếp tục.
