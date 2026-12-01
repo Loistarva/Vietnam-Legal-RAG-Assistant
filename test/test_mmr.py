@@ -190,6 +190,26 @@ def test_mmr_is_deterministic_and_breaks_ties_by_smaller_rank():
     assert [row["rank"] for row in first.selected] == [1, 2, 3, 4, 5]
 
 
+@pytest.mark.req("FR3.2-AC6")
+def test_mmr_breaks_ties_by_original_position_when_rank_is_missing_or_invalid():
+    cfg = MMRConfig(enabled=True, lambda_=1.0)
+    rows = [make_candidate(i, 0.8, chunk_id=f"c{i}") for i in range(1, 7)]
+    del rows[0]["rank"]
+    rows[1]["rank"] = None
+    rows[2]["rank"] = "0"
+    rows[3]["rank"] = 2
+    rows[3]["reranker_score"] = 0.9
+    rows[4]["rank"] = True
+    rows[5]["rank"] = 1
+    original = [row.copy() for row in rows]
+
+    selection = select_evidence(rows, cfg, max_evidence=5)
+    assert selection == select_evidence(rows, cfg, max_evidence=5)
+    assert selection.order == ["c1", "c4", "c6", "c2", "c3"]
+    assert selection.selected == [original[i] for i in (0, 5, 1, 3, 2)]
+    assert rows == original
+
+
 @pytest.mark.req("FR3.2-AC8")
 @pytest.mark.parametrize("bad_field,bad_value", [
     ("chunk_text", ""),

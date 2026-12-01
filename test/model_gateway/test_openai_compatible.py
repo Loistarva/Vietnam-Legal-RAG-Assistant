@@ -207,7 +207,8 @@ def test_litellm_yaml_configs_and_docker_compose_service():
 
     compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
     litellm_svc = compose["services"]["litellm"]
-    assert litellm_svc["image"] == "ghcr.io/berriai/litellm:main-latest"
+    assert litellm_svc["image"] == "ghcr.io/berriai/litellm:v1.111.1"
+    assert not litellm_svc["image"].endswith((":latest", ":main-latest"))
     assert "litellm" in litellm_svc["profiles"]
     assert "127.0.0.1:4000:4000" in litellm_svc["ports"]
     assert "OLLAMA_BASE_URL" in litellm_svc["environment"]
@@ -362,11 +363,11 @@ def test_pii_masking_when_external_fallback_enabled_vs_disabled(monkeypatch):
 
     monkeypatch.setattr(requests, "post", fake_post)
     raw_prompt = (
-        "Người hỏi: nguyen.van.a@example.com, SĐT 0912345678, "
+        "Người hỏi: nguyen.van.a@example.com, SĐT 0912345678, CCCD 012345678901, "
         "khóa nội bộ my-custom-secret-token hỏi về tuổi kết hôn."
     )
 
-    # external_fallback_enabled = True -> mask email, phone, and secrets
+    # external_fallback_enabled = True -> mask email, phone, ID, and secrets
     masked_gw = OpenAICompatibleGateway(
         "http://127.0.0.1:4000",
         OpenAICompatibleConfig(external_fallback_enabled=True),
@@ -377,9 +378,11 @@ def test_pii_masking_when_external_fallback_enabled_vs_disabled(monkeypatch):
     masked_prompt = sent_prompts[0]
     assert "[REDACTED_EMAIL]" in masked_prompt
     assert "[REDACTED_PHONE]" in masked_prompt
+    assert "[REDACTED_ID]" in masked_prompt
     assert "[SECRET]" in masked_prompt
     assert "nguyen.van.a@example.com" not in masked_prompt
     assert "0912345678" not in masked_prompt
+    assert "012345678901" not in masked_prompt
     assert "my-custom-secret-token" not in masked_prompt
     assert masked_gw.last_pii_masked is True
     assert masked_gw.last_call_metadata["pii_masked"] is True
