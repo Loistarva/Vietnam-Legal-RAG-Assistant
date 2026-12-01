@@ -1,0 +1,263 @@
+{
+  "generated_at": "2026-12-01T21:23:53.441957+00:00",
+  "corpus_version": "v3",
+  "corpus_sha256": "1b414b60af0430b079e17fd47ca5f101f37fa077af268bf533f3e3a8c6761137",
+  "es_index": "bm25-legal-chunks-v3",
+  "qdrant_collection": "legal_chunks_v3",
+  "dense_model": "BAAI/bge-m3",
+  "reranker_model": "BAAI/bge-reranker-v2-m3",
+  "confidence_threshold": 0.5,
+  "confidence_min_evidence_score": 0.1,
+  "confidence_config_version": "conf_v1_20261109",
+  "dev_positive_count": 300,
+  "dev_negative_count": 60,
+  "dev_positive": {
+    "hybrid_rrf": {
+      "cit_recall@5": 0.7222,
+      "cit_recall@10": 0.7939,
+      "cit_recall@50": 0.9383,
+      "cit_hit@5": 0.87,
+      "cit_hit@10": 0.9233,
+      "cit_hit@50": 0.9967,
+      "doc_recall@5": 0.8283,
+      "doc_recall@10": 0.905,
+      "doc_recall@50": 0.985,
+      "doc_hit@5": 0.93,
+      "doc_hit@10": 0.98,
+      "doc_hit@50": 0.9967,
+      "cit_mrr@10": 0.7304,
+      "doc_mrr@10": 0.8237
+    },
+    "post_rerank": {
+      "cit_recall@5": 0.8325,
+      "cit_recall@10": 0.8678,
+      "cit_hit@5": 0.9533,
+      "cit_hit@10": 0.9733,
+      "doc_recall@5": 0.8933,
+      "doc_recall@10": 0.9283,
+      "doc_hit@5": 0.98,
+      "doc_hit@10": 0.9967,
+      "cit_mrr@10": 0.7926,
+      "doc_mrr@10": 0.8545
+    },
+    "by_domain_group": {
+      "G1_hngd_hotich": {
+        "cit_recall@5": 0.791,
+        "cit_recall@10": 0.8333,
+        "cit_hit@5": 0.9462,
+        "cit_hit@10": 0.9692,
+        "doc_recall@5": 0.8538,
+        "doc_recall@10": 0.8962,
+        "doc_hit@5": 0.9615,
+        "doc_hit@10": 0.9923,
+        "cit_mrr@10": 0.7263,
+        "doc_mrr@10": 0.8016
+      },
+      "G2_hanh_chinh_tu_phap": {
+        "cit_recall@5": 0.9204,
+        "cit_recall@10": 0.9241,
+        "cit_hit@5": 0.9889,
+        "cit_hit@10": 0.9889,
+        "doc_recall@5": 0.9444,
+        "doc_recall@10": 0.9556,
+        "doc_hit@5": 1.0,
+        "doc_hit@10": 1.0,
+        "cit_mrr@10": 0.8698,
+        "doc_mrr@10": 0.9046
+      },
+      "G3_dan_su_lien_quan": {
+        "cit_recall@5": 0.801,
+        "cit_recall@10": 0.8604,
+        "cit_hit@5": 0.925,
+        "cit_hit@10": 0.9625,
+        "doc_recall@5": 0.9,
+        "doc_recall@10": 0.95,
+        "doc_hit@5": 0.9875,
+        "doc_hit@10": 1.0,
+        "cit_mrr@10": 0.8135,
+        "doc_mrr@10": 0.8839
+      }
+    },
+    "by_reasoning_type": {
+      "multi_doc_synthesis": {
+        "cit_recall@5": 0.5796,
+        "cit_recall@10": 0.65,
+        "cit_hit@5": 0.9222,
+        "cit_hit@10": 0.9556,
+        "doc_recall@5": 0.7,
+        "doc_recall@10": 0.7611,
+        "doc_hit@5": 0.9778,
+        "doc_hit@10": 0.9889,
+        "cit_mrr@10": 0.7417,
+        "doc_mrr@10": 0.8539
+      },
+      "procedural_exception_precedent": {
+        "cit_recall@5": 0.9167,
+        "cit_recall@10": 0.9367,
+        "cit_hit@5": 1.0,
+        "cit_hit@10": 1.0,
+        "doc_recall@5": 0.99,
+        "doc_recall@10": 1.0,
+        "doc_hit@5": 1.0,
+        "doc_hit@10": 1.0,
+        "cit_mrr@10": 0.9073,
+        "doc_mrr@10": 0.9567
+      },
+      "single_doc_lookup": {
+        "cit_recall@5": 0.97,
+        "cit_recall@10": 0.99,
+        "cit_hit@5": 0.97,
+        "cit_hit@10": 0.99,
+        "doc_recall@5": 0.98,
+        "doc_recall@10": 1.0,
+        "doc_hit@5": 0.98,
+        "doc_hit@10": 1.0,
+        "cit_mrr@10": 0.8007,
+        "doc_mrr@10": 0.8337
+      },
+      "temporal_as_of": {
+        "cit_recall@5": 0.9125,
+        "cit_recall@10": 0.9333,
+        "cit_hit@5": 0.9333,
+        "cit_hit@10": 0.95,
+        "doc_recall@5": 0.9583,
+        "doc_recall@10": 1.0,
+        "doc_hit@5": 0.9667,
+        "doc_hit@10": 1.0,
+        "cit_mrr@10": 0.7599,
+        "doc_mrr@10": 0.8048
+      }
+    },
+    "by_difficulty": {
+      "easy": {
+        "cit_recall@5": 0.9123,
+        "cit_recall@10": 0.9561,
+        "cit_hit@5": 0.9474,
+        "cit_hit@10": 1.0,
+        "doc_recall@5": 0.9474,
+        "doc_recall@10": 0.9912,
+        "doc_hit@5": 0.9649,
+        "doc_hit@10": 1.0,
+        "cit_mrr@10": 0.7552,
+        "doc_mrr@10": 0.8275
+      },
+      "hard": {
+        "cit_recall@5": 0.7693,
+        "cit_recall@10": 0.8272,
+        "cit_hit@5": 0.9756,
+        "cit_hit@10": 0.9878,
+        "doc_recall@5": 0.8415,
+        "doc_recall@10": 0.8659,
+        "doc_hit@5": 0.9878,
+        "doc_hit@10": 1.0,
+        "cit_mrr@10": 0.8451,
+        "doc_mrr@10": 0.8823
+      },
+      "medium": {
+        "cit_recall@5": 0.8364,
+        "cit_recall@10": 0.8571,
+        "cit_hit@5": 0.9441,
+        "cit_hit@10": 0.9565,
+        "doc_recall@5": 0.9006,
+        "doc_recall@10": 0.9379,
+        "doc_hit@5": 0.9814,
+        "doc_hit@10": 0.9938,
+        "cit_mrr@10": 0.7791,
+        "doc_mrr@10": 0.8498
+      }
+    },
+    "tvr": 1.0,
+    "tvr_valid": 15000,
+    "tvr_total": 15000,
+    "confidence_pass_count": 292,
+    "confidence_pass_rate": 0.9733,
+    "router_v5_routes": {
+      "LEGAL_HNGD": 94,
+      "LEGAL_SCOPE_UNCERTAIN": 155,
+      "LEGAL_OUT_OF_SCOPE": 38,
+      "NON_LEGAL": 8,
+      "MIXED_LEGAL_SCOPE": 5
+    },
+    "router_v5_by_group": {
+      "G1_hngd_hotich": {
+        "LEGAL_HNGD": 85,
+        "LEGAL_SCOPE_UNCERTAIN": 28,
+        "LEGAL_OUT_OF_SCOPE": 11,
+        "NON_LEGAL": 3,
+        "MIXED_LEGAL_SCOPE": 3
+      },
+      "G2_hanh_chinh_tu_phap": {
+        "LEGAL_SCOPE_UNCERTAIN": 81,
+        "NON_LEGAL": 2,
+        "LEGAL_HNGD": 1,
+        "LEGAL_OUT_OF_SCOPE": 6
+      },
+      "G3_dan_su_lien_quan": {
+        "LEGAL_OUT_OF_SCOPE": 21,
+        "LEGAL_SCOPE_UNCERTAIN": 46,
+        "NON_LEGAL": 3,
+        "LEGAL_HNGD": 8,
+        "MIXED_LEGAL_SCOPE": 2
+      }
+    },
+    "latency_ms": {
+      "hybrid_p50": 116.22,
+      "hybrid_p95": 166.67,
+      "hybrid_mean": 118.91,
+      "rerank_p50": 762.32,
+      "rerank_p95": 939.15,
+      "rerank_mean": 768.28
+    }
+  },
+  "dev_negative": {
+    "total": 60,
+    "router_blocked_total": 10,
+    "router_block_rate": 0.1667,
+    "conf_abstained_total": 40,
+    "conf_abstain_rate": 0.6667,
+    "combined_rejected_total": 41,
+    "combined_reject_rate": 0.6833,
+    "tvr": 1.0,
+    "tvr_valid": 3000,
+    "tvr_total": 3000,
+    "by_category": {
+      "false_premise_or_missing_evidence": {
+        "total": 10,
+        "router_blocked": 0,
+        "router_block_rate": 0.0,
+        "conf_abstained": 7,
+        "conf_abstain_rate": 0.7,
+        "combined_rejected": 7,
+        "combined_reject_rate": 0.7
+      },
+      "insufficient_facts": {
+        "total": 15,
+        "router_blocked": 0,
+        "router_block_rate": 0.0,
+        "conf_abstained": 6,
+        "conf_abstain_rate": 0.4,
+        "combined_rejected": 6,
+        "combined_reject_rate": 0.4
+      },
+      "legal_out_of_scope": {
+        "total": 20,
+        "router_blocked": 8,
+        "router_block_rate": 0.4,
+        "conf_abstained": 19,
+        "conf_abstain_rate": 0.95,
+        "combined_rejected": 19,
+        "combined_reject_rate": 0.95
+      },
+      "temporal_gap_or_repealed_trap": {
+        "total": 15,
+        "router_blocked": 2,
+        "router_block_rate": 0.1333,
+        "conf_abstained": 8,
+        "conf_abstain_rate": 0.5333,
+        "combined_rejected": 9,
+        "combined_reject_rate": 0.6
+      }
+    }
+  },
+  "overall_tvr": 1.0
+}
