@@ -7,7 +7,7 @@
 | Người viết | Dev 5 |
 | Người duyệt | Tech Lead |
 | Trạng thái | Ready (đã rà soát cho Corpus v3 580+ văn bản) |
-| Sprint dự kiến | Sprint 14, đợt 1 (02–04/12/2026) |
+| Sprint dự kiến | GĐ3 (01–13/12), đợt 1 (02–04/12/2026) |
 | Owner code | Trích bộ lọc: `agent/router/` (Dev 4). Áp bộ lọc xuống ES/Qdrant: `retrieval/`, `embedding/` (Dev 4). Contract `MetadataFilters`: Dev 3. Nối vào pipeline: Dev 5. Đợt gấp: Dev 5 hiện thực, mời Dev 3/Dev 4 review |
 
 ## 1. Mục tiêu

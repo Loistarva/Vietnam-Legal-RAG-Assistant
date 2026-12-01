@@ -7,7 +7,7 @@
 | Người viết | Dev 5 |
 | Người duyệt | Tech Lead |
 | Trạng thái | Ready (chốt D-19: dùng **LiteLLM Proxy gốc qua Docker**, không tự code router giả) |
-| Sprint dự kiến | Sprint 14, đợt 1 (02–04/12/2026) |
+| Sprint dự kiến | GĐ3 (01–13/12), đợt 1 (02–04/12/2026) |
 | Owner code | `model_gateway/openai_compatible.py` (mới, ~100 dòng, Dev 5; không sửa logic cốt lõi `model_gateway/llm_gateway.py` của Dev 3), `docker-compose.yml` + `configs/litellm_config.yaml` |
 
 ## 1. Mục tiêu

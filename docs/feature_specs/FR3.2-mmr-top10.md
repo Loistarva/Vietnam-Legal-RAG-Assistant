@@ -7,7 +7,7 @@
 | Người viết | Dev 5 |
 | Người duyệt | Tech Lead |
 | Trạng thái | Ready (đã rà soát P0-1) |
-| Sprint dự kiến | Sprint 14, đợt 1 (02–04/12/2026) |
+| Sprint dự kiến | GĐ3 (01–13/12), đợt 1 (02–04/12/2026) |
 | Owner code | Dev 5 (`reranking/`, `orchestration/rag_pipeline.py`) |
 
 ## 1. Mục tiêu

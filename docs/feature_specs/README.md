@@ -18,16 +18,16 @@ Căn cứ: SRS 2.2.0 trên `testing` `0e1bb3d` (phần Q&A kế thừa 2.1.3), B
 | [FR7-sessions-recents.md](FR7-sessions-recents.md) | FR7.2, FR7.3, FR7.4, FR7.5 (API), FR3.5, NFR7.1, D-14 *(IR1.8 Recents JS UI: Deferred)* | Session & History Manager (SQLite), Active Clarification nhiều lượt | Ready | PR #78, contract `week14_v1.0` |
 | [FR8.9-FR8.10-corpus-release.md](FR8.9-FR8.10-corpus-release.md) | FR8.9 (tự động), FR8.10 | Knowledge Base (phục vụ nạp Corpus v3 ~580+ văn bản) | Ready | FR2.9 (xóa cache), FR3.2 |
 
-### 1.2. Các khối hoãn (`Deferred` trong SRS 2.3.0 — giữ lại spec làm tham khảo sau 13/12)
+### 1.2. Các khối hoãn (`Deferred` trong SRS 2.3.0 — không tạo file spec trong PR này)
 
-| File | Yêu cầu SRS | Lý do hoãn |
+| Khối | Yêu cầu SRS | Lý do hoãn |
 | --- | --- | --- |
-| [FR2.3-hyde-query-rewriting.md](FR2.3-hyde-query-rewriting.md) | FR2.3 ("nên") | Thêm 1 LLM call trước Retrieval gây swap VRAM trên GPU 4 GB (Qwen ↔ BGE-M3/Reranker) và tăng latency; giữ kiến trúc 1 LLM call/câu, chỉ đánh giá lại sau khi có LiteLLM Proxy + số đo Corpus v3 |
-| [FR3.1-FR5.3-llm-judge-semantic-gate.md](FR3.1-FR5.3-llm-judge-semantic-gate.md) | FR3.1 (LLM Judge), FR5.3 ("nên") | Thêm 1–2 LLM call/câu (đẩy p95 > 120 s trên GPU 4 GB), Qwen 7B tự chấm dễ self-bias/false-fail, đòi gán nhãn tay từng claim, và đụng sâu `grounding/` (Dev 1) + `QwenGateway` (Dev 3). Prompt `v1.3` (`abstained` + `missing_facts`) + Deterministic Gate + MMR đã đạt chuẩn RAG |
-| [IR1.7-reactjs.md](IR1.7-reactjs.md) | IR1.7 (ReactJS) | D-20 Phương án A: giữ 1 UI Streamlit duy nhất, không nhân đôi toolchain Node/TS song song với code Dev 2 |
-| [FR9.11-dashboard.md](FR9.11-dashboard.md) | FR9.11 ("nên") | Công cụ phụ trợ, không ảnh hưởng chất lượng RAG; báo cáo Markdown + metrics JSON hiện đã đủ |
-| *(trong NFR3.2-IR2.4)* | IR2.4 (WebSocket) | SRS ghi WebSocket chỉ là phương án thay thế cho SSE; SSE `sse_v2` đã hoàn chỉnh và đang dùng |
-| *(trong FR7)* | IR1.8 (Recents JS `localStorage`) | Tránh viết custom HTML/JS component `postMessage` dễ lỗi rerun trong `frontend/` của Dev 2; chỉ giữ API phiên backend + luồng hội thoại nhiều lượt tối giản trên Streamlit |
+| HyDE / Query Rewriting | FR2.3 ("nên") | Thêm 1 LLM call trước Retrieval gây swap VRAM trên GPU 4 GB (Qwen ↔ BGE-M3/Reranker) và tăng latency; giữ kiến trúc 1 LLM call/câu, chỉ đánh giá lại sau khi có LiteLLM Proxy + số đo Corpus v3 |
+| LLM Judge & Semantic Gate | FR3.1 (LLM Judge), FR5.3 ("nên") | Thêm 1–2 LLM call/câu (đẩy p95 > 120 s trên GPU 4 GB), Qwen 7B tự chấm dễ self-bias/false-fail, đòi gán nhãn tay từng claim, và đụng sâu `grounding/` (Dev 1) + `QwenGateway` (Dev 3). Prompt `v1.3` (`abstained` + `missing_facts`) + Deterministic Gate + MMR đã đạt chuẩn RAG |
+| Web UI ReactJS | IR1.7 (ReactJS) | D-20 Phương án A: giữ 1 UI Streamlit duy nhất, không nhân đôi toolchain Node/TS song song với code Dev 2 |
+| Dashboard đánh giá | FR9.11 ("nên") | Công cụ phụ trợ, không ảnh hưởng chất lượng RAG; báo cáo Markdown + metrics JSON hiện đã đủ |
+| WebSocket *(trong NFR3.2-IR2.4)* | IR2.4 (WebSocket) | SRS ghi WebSocket chỉ là phương án thay thế cho SSE; SSE `sse_v2` đã hoàn chỉnh và đang dùng |
+| Recents JS `localStorage` *(trong FR7)* | IR1.8 (Recents JS `localStorage`) | Tránh viết custom HTML/JS component `postMessage` dễ lỗi rerun trong `frontend/` của Dev 2; chỉ giữ API phiên backend + luồng hội thoại nhiều lượt tối giản trên Streamlit |
 
 ## 2. Thứ tự làm (01/12–13/12)
 
