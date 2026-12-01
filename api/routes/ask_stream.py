@@ -72,7 +72,7 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
                      service: AskService = Depends(get_service),
                      slots: threading.BoundedSemaphore = Depends(get_slots)) -> StreamingResponse:
     query_id = request.state.query_id
-    log = StageEmitter(query_id, service.sink)
+    log = StageEmitter(query_id, service.sink, context={"session_id": body.session_id})
     started = time.perf_counter()
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue = asyncio.Queue()

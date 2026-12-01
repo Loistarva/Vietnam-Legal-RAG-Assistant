@@ -26,6 +26,7 @@ def read_stream(api, query, **fields):
     return query_id, events
 
 
+@pytest.mark.req("IR2.4-AC1")
 def test_status_events_then_final_response(api):
     query_id, events = read_stream(api, LEGAL)
     names = [name for name, _ in events]
@@ -40,12 +41,15 @@ def test_status_events_then_final_response(api):
     assert elapsed == sorted(elapsed)
 
 
+@pytest.mark.req("IR2.4-AC1")
+@pytest.mark.req("FR5.1-AC2")
 def test_no_answer_text_before_the_final_event(api):
     _, events = read_stream(api, LEGAL)
     before_final = json.dumps([data for name, data in events if name == "status"], ensure_ascii=False)
     assert MOCK_ANSWER not in before_final and "answer" not in before_final
 
 
+@pytest.mark.req("IR2.4-AC2")
 @pytest.mark.parametrize("query", [
     LEGAL, "Hôm nay thời tiết Hà Nội thế nào?", "Thủ tục thành lập doanh nghiệp tư nhân thế nào?",
     f"{LEGAL} [mock:clarify]", f"{LEGAL} [mock:low]", f"{LEGAL} [mock:gate_fail]", f"{LEGAL} [mock:timeout]",
@@ -68,6 +72,8 @@ def test_terminal_event_matches_json_endpoint(api, query):
         assert [data["phase"] for _, data in events[:-1]] == ["accepted", "routing", "retrieving", "reranking"]
 
 
+@pytest.mark.req("IR2.4-AC3")
+@pytest.mark.req("FR5.1-AC1")
 def test_gate_fail_stream_never_contains_the_draft(api):
     _, events = read_stream(api, f"{LEGAL} [mock:gate_fail]")
     text = json.dumps(events, ensure_ascii=False)

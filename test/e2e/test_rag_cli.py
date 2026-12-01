@@ -21,6 +21,8 @@ def _no_live_env(monkeypatch):
         monkeypatch.delenv(name, raising=False)
 
 
+@pytest.mark.req("IR3.1-AC1")
+@pytest.mark.req("FR5.8-AC1")
 @pytest.mark.parametrize(("query", "code", "expected"), [
     (LEGAL, 0, "status: SUCCESS"),
     ("Hôm nay thời tiết Hà Nội thế nào?", 0, "route: NON_LEGAL"),
@@ -42,6 +44,8 @@ def test_success_prints_answer_citations_and_evidence(capsys):
     assert "Căn cứ trích dẫn:" in out and "[1] [MOCK]" in out and "Evidence (2):" in out
 
 
+@pytest.mark.req("IR3.1-AC3")
+@pytest.mark.req("FR5.1-AC1")
 def test_gate_fail_does_not_print_the_draft(capsys):
     assert cli.main(["--mock", f"{LEGAL} [mock:gate_fail]"]) == 3
     out = capsys.readouterr().out
@@ -56,11 +60,20 @@ def test_json_output_is_an_ask_response(capsys):
     assert body.query_id == "cli-1" and body.status == "SUCCESS"
 
 
+@pytest.mark.req("IR3.1-AC2")
+def test_as_of_date_flag_is_user_input_when_question_has_no_date(capsys):
+    assert cli.main(["--mock", "--json", "--as-of-date", "2015-06-01", LEGAL]) == 0
+    body = json.loads(capsys.readouterr().out)
+    assert (body["as_of_date"], body["as_of_date_source"]) == ("2015-06-01", "user_input")
+
+
+@pytest.mark.req("IR3.1-AC1")
 def test_invalid_date_exits_2(capsys):
     assert cli.main(["--mock", "--as-of-date", "2026-02-30", LEGAL]) == 2
     assert "as_of_date" in capsys.readouterr().err
 
 
+@pytest.mark.req("IR3.1-AC1")
 def test_missing_or_duplicate_query_is_usage_error():
     with pytest.raises(SystemExit) as missing:
         cli.main(["--mock"])

@@ -98,15 +98,19 @@ class StageEmitter:
     A sink that raises does not break the request: logging is off the answer path (plan
     Sprint 10, section 3)."""
 
-    def __init__(self, query_id: str, sink: EventSink | None = None):
+    def __init__(self, query_id: str, sink: EventSink | None = None, *, context: dict[str, Any] | None = None):
+        """``context`` is merged into the metadata of every event (FR7.1-AC1: ``session_id``).
+        Keys go through the same allow-list; a value passed to ``emit`` wins."""
         if not query_id or not query_id.strip():
             raise ValueError("query_id không được rỗng")
         self.query_id = query_id
         self.sink = sink or NullEventSink()
+        self.context = mask_metadata(dict(context or {}))
         self.sink_errors = 0
 
     def emit(self, stage: EventStage, event_type: str, status: str, *, duration_ms: float | None = None,
              error_code: ErrorCode | None = None, **metadata: Any) -> LogEvent:
+        metadata = {**self.context, **metadata}
         event = LogEvent(
             event_id=uuid.uuid4().hex,
             query_id=self.query_id,
