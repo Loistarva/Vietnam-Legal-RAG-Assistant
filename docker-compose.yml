@@ -13,7 +13,7 @@ services:
     mem_limit: 2g
 
   litellm:
-    image: ghcr.io/berriai/litellm:main-latest
+    image: ghcr.io/berriai/litellm:v1.111.1
     profiles: ["litellm"]
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     environment:

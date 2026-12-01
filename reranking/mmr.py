@@ -74,36 +74,39 @@ def similarity(a: Mapping[str, Any], b: Mapping[str, Any], config: MMRConfig) ->
     return max(structural, len(left & right) / len(union) if union else 0.0)
 
 
+def _tie_rank(row: Mapping[str, Any], orig_idx: int) -> int:
+    rank = row.get("rank")
+    return rank if type(rank) is int else orig_idx + 1
+
+
 def select_evidence(rows: Sequence[Mapping[str, Any]], config: MMRConfig, *, max_evidence: int) -> MMRSelection:
     """Return the selection in original rank order and record the greedy pick order separately."""
     if type(max_evidence) is not int or not 1 <= max_evidence <= MAX_EVIDENCE_ITEMS:
         raise ValueError(f"max_evidence must be in [1, {MAX_EVIDENCE_ITEMS}]")
-    candidates = [dict(row) for row in rows]
-    for row in candidates:
+    candidates = [(orig_idx, dict(row)) for orig_idx, row in enumerate(rows)]
+    for _, row in candidates:
         _require_chunk_text(row)
         score = row.get("reranker_score")
         if type(score) not in (int, float) or not math.isfinite(score):
             raise ValueError(f"{row.get('chunk_id')}: missing or invalid reranker_score")
 
     if not config.enabled or len(candidates) <= max_evidence:
-        selected = candidates[:max_evidence]
+        selected = [row for _, row in candidates[:max_evidence]]
         return MMRSelection(selected, [row["chunk_id"] for row in selected], [], False)
 
     chosen = [candidates.pop(0)]
-    scores = [float(chosen[0]["reranker_score"])]
+    scores = [float(chosen[0][1]["reranker_score"])]
     while len(chosen) < max_evidence:
         scored: list[tuple[float, int, int, int]] = []
-        for index, row in enumerate(candidates):
-            redundancy = max(similarity(row, previous, config) for previous in chosen)
+        for index, (orig_idx, row) in enumerate(candidates):
+            redundancy = max(similarity(row, previous, config) for _, previous in chosen)
             value = config.lambda_ * float(row["reranker_score"]) - (1.0 - config.lambda_) * redundancy
-            rank = row.get("rank")
-            tie_rank = rank if type(rank) is int else index + 1
-            scored.append((value, -tie_rank, -index, index))
+            scored.append((value, -_tie_rank(row, orig_idx), -orig_idx, index))
         score, _, _, best_index = max(scored)
         chosen.append(candidates.pop(best_index))
         scores.append(score)
-    return MMRSelection(sorted(chosen, key=lambda row: row["rank"]),
-                        [row["chunk_id"] for row in chosen], scores, True)
+    ranked = sorted(chosen, key=lambda pair: (_tie_rank(pair[1], pair[0]), pair[0]))
+    return MMRSelection([row for _, row in ranked], [row["chunk_id"] for _, row in chosen], scores, True)
 
 
 __all__ = ["MMRConfig", "MMRSelection", "select_evidence", "similarity"]

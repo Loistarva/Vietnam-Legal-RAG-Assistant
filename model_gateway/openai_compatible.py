@@ -144,8 +144,9 @@ class OpenAICompatibleGateway:
         self._call.metadata = {}
         self._call.pii_masked = cfg.external_fallback_enabled
         if cfg.external_fallback_enabled:
-            prompt = self._masker.mask_text(prompt).replace("[EMAIL]", "[REDACTED_EMAIL]").replace(
-                "[PHONE]", "[REDACTED_PHONE]")
+            prompt = self._masker.mask_text(prompt)
+            for label in ("EMAIL", "PHONE", "ID"):
+                prompt = prompt.replace(f"[{label}]", f"[REDACTED_{label}]")
         payload = {"model": cfg.model_alias, "messages": [{"role": "user", "content": prompt}],
                    "temperature": cfg.temperature, "max_tokens": cfg.max_tokens}
         if structured_output:
