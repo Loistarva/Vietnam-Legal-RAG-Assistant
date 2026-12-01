@@ -1,6 +1,6 @@
 # Contract Change Log (`schemas/`, `configs/`, `test/fixtures/sprint12/`)
 
-Tài liệu theo dõi thay đổi canonical contracts (`week10_v1.0` -> `week10_v1.1`), cấu hình danh mục đóng `missing_facts`, khóa hash prompt và bộ fixture bàn giao Sprint 12 theo SRS mục 5.6 & Sprint 12 V1.5 (`S12-D3.1`, `S12-D3.2`).
+Tài liệu theo dõi thay đổi canonical contracts (`week10_v1.0` -> `week10_v1.1` -> `week14_v1.0`), cấu hình danh mục đóng `missing_facts`, khóa hash prompt và bộ fixture bàn giao theo SRS mục 5.6 (`S12-D3.1`, `S12-D3.2` và Giai đoạn 3 SRS 2.3.0).
 
 ---
 
@@ -10,8 +10,11 @@ Tài liệu theo dõi thay đổi canonical contracts (`week10_v1.0` -> `week10_
 | --- | --- | --- | --- | --- |
 | `week10_v1.0` | Sprint 10 Baseline | Đã hợp nhất | 10 Pydantic models gốc (`AskRequest`, `AskResponse`, `RouteDecision`, `CandidateChunk`, `RetrievalBundle`, `EvidenceItem`, `ContextPayload`, `LLMResponse`, `GroundingResult`, `LogEvent`) | Nền |
 | `week10_v1.1` | PR #56 + PR #63 (D-11 A, SRS 5.6) | Đã hợp nhất (`origin/testing`) | 1) `ErrorCode` thêm `LLM_UNAVAILABLE` (HTTP 503).<br>2) `EventStage` thêm `confidence`.<br>3) `EvidenceItem.point_ref` (optional) + `source_map` giữ tương thích ngược nếu thiếu `point_ref`.<br>4) `RetrievalBundle.metadata_filters` (`MetadataFilters \| None`) và `RetrievalBundle.latency_breakdown` (`RetrievalLatencyBreakdown \| None`).<br>5) `RAGOutputRecord.route: RouteType \| None = None`.<br>6) `StructuredRAGOutput.missing_facts` và `LLMResponse.missing_facts: list[str] = []`.<br>7) `RouteDecision.action: RouteAction \| None = None`. | Có (`SchemaVersionType` chấp nhận cả `week10_v1.0` và `week10_v1.1`; các trường mới đều optional) |
+| `week14_v1.0` | PR #80 (GD3 Wave 0, SRS 2.3.0 mục 5.6) | Đang mở PR (`feature/gd3-wave0-foundation`) | 1) Nâng `SCHEMA_VERSION = "week14_v1.0"` (`SchemaVersionType` chấp nhận `week10_v1.0`, `week10_v1.1`, `week14_v1.0`).<br>2) `EventStage` thêm `session`, `cache`.<br>3) `ErrorCode` thêm `RATE_LIMITED` (HTTP 429), `SESSION_NOT_FOUND` (HTTP 404), `CLARIFICATION_LIMIT` (HTTP 200 `ABSTAIN`).<br>4) `AskResponse.session_id: str \| None = None` và `AskTimings.cache_lookup_ms: float \| None = None`.<br>5) `MetadataFilters` bổ sung bộ lọc danh sách `document_ids`, `article_ids`, `clause_ids` (1–30 phần tử duy nhất, loại trừ lẫn nhau với trường đơn tương ứng).<br>6) Thêm 7 model API phiên (`SessionLookupRequest`, `SessionSummary`, `SessionLookupResponse`, `SessionTurnsRequest`, `SessionTurn`, `SessionTurnsResponse`, `SessionDeleteRequest`).<br>7) Đồng bộ toàn bộ `schemas/generated/*.schema.json` và `api/openapi.json`. | Có (`SchemaVersionType` giữ `week10_v1.0` và `week10_v1.1`; mọi trường bổ sung trên model cũ đều optional) |
 
 Ghi chú về `RouteDecision.router_route` (SRS mục 5.6 & 9): hiện giữ `str | None = None` trên `testing` (chưa thu hẹp thành `Literal` để giữ tương thích); toàn bộ thay đổi trên đã đồng bộ vào `schemas/generated/*.schema.json` và `api/openapi.json`.
+
+Ghi chú đồng bộ với `week12_v1.0` (PR #72 — Tóm tắt bản án): nhánh `feature/Legal-Judgment-Summarization` (PR #72) bổ sung nhóm schema riêng cho phân hệ tóm tắt bản án (`SummarizationResponse`, `schema_version = "week12_v1.0"`) và hiện vẫn đang mở (chưa hợp nhất vào `testing`). `week14_v1.0` mở rộng hợp đồng hỏi đáp từ nền `week10_v1.1` độc lập với nhóm model tóm tắt bản án; khi PR #72 và PR #80 hợp nhất lần lượt vào `testing`, nhánh hợp nhất sau sẽ gộp bảo toàn cả hai nhóm schema (`week14_v1.0` cho hỏi đáp và `week12_v1.0` cho tóm tắt bản án) trong `schemas/models.py` và `schemas/generated/`.
 
 ---
 
