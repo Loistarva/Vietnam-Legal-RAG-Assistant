@@ -33,13 +33,13 @@ def test_ttl_lookup_cascade_and_log_retention(tmp_path):
     assert record.expires_at == (now + timedelta(days=30)).isoformat()
     assert store.delete(newer)
     store.close()
-    for filename, age in [("old.jsonl", 31), ("recent.jsonl", 29), ("old.txt", 31)]:
+    for filename, age in [("events.jsonl", 29), ("events.2026-10-01.jsonl", 31), ("other.jsonl", 31), ("old.txt", 31)]:
         path = tmp_path / filename
         path.touch()
         timestamp = (now - timedelta(days=age)).timestamp()
         os.utime(path, (timestamp, timestamp))
-    assert purge(db, tmp_path / "recent.jsonl", now=now, retention_days=30) == (1, 1)
-    assert (tmp_path / "recent.jsonl").exists() and (tmp_path / "old.txt").exists()
-    assert not (tmp_path / "old.jsonl").exists()
+    assert purge(db, tmp_path / "events.jsonl", now=now, retention_days=30) == (1, 1)
+    assert all((tmp_path / name).is_file() for name in ["events.jsonl", "other.jsonl", "old.txt"])
+    assert not (tmp_path / "events.2026-10-01.jsonl").exists()
     with sqlite3.connect(db) as connection:
         assert connection.execute("SELECT session_id FROM turns").fetchall() == [(recent,), (recent,)]

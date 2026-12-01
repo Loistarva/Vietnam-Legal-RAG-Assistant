@@ -5,6 +5,7 @@ import pytest
 from orchestration.events import StageEmitter
 from orchestration.response_builder import CLARIFICATION_LIMIT_MESSAGE
 from schemas.models import AskRequest, AskResponse
+from sessions.config import SessionConfig
 from sessions.manager import SessionManager
 from sessions.store import InMemorySessionStore
 from test.orchestration.test_ask_service import LEGAL, FixedRouter, make_service
@@ -57,6 +58,19 @@ def test_cumulative_rounds_and_gate_record(conversation, monkeypatch):
     rows = manager.store.list_turns(response.session_id, now=manager.clock())
     assert [r.clarification_round for r in rows] == [1, 2, 0]
     assert rows[1].effective_query_masked == combined
+
+
+@pytest.mark.req("FR3.5-AC2")
+def test_configured_clarification_limit_on_fourth_round(conversation):
+    ask, _, manager, _, _ = conversation
+    manager.config = SessionConfig(max_clarification_rounds=3)
+    for index, query in enumerate([LEGAL + " [mock:clarify]", "Năm 2012", "Có đăng ký kết hôn"], start=1):
+        outcome = ask(query)
+        assert outcome.response.status == "NEEDS_CLARIFICATION"
+        assert outcome.clarification_round == index
+    response = ask("Có tài sản chung").response
+    assert (response.status, response.error_code) == ("ABSTAIN", "CLARIFICATION_LIMIT")
+    assert "Sau 3 lần hỏi lại" in response.abstention_message
 
 
 @pytest.mark.req("FR3.5-AC3")

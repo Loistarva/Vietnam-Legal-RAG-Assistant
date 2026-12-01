@@ -34,12 +34,12 @@ from orchestration.events import EventSink, FanOutSink, ListEventSink, NullEvent
 from orchestration.interfaces import Router
 from orchestration.rag_pipeline import RAGPipeline, RAGRunResult
 from orchestration.response_builder import (
-    CLARIFICATION_LIMIT_MESSAGE,
     GENERAL_CHAT_MESSAGE,
     MIXED_SCOPE_MESSAGE,
     OUT_OF_SCOPE_MESSAGE,
     RETRYABLE_ERROR_CODES,
     build_ask_response,
+    clarification_limit_message,
     gate_fail_error_code,
     general_chat_fields,
     pipeline_error_fields,
@@ -284,7 +284,7 @@ class AskService:
                     **response.model_dump(), "status": "ABSTAIN", "clarification": None,
                     "grounding_status": "NOT_RUN", "error_code": "CLARIFICATION_LIMIT",
                     "abstention_reason": "CLARIFICATION_ROUNDS_EXCEEDED",
-                    "abstention_message": CLARIFICATION_LIMIT_MESSAGE,
+                    "abstention_message": clarification_limit_message(session_context.max_clarification_rounds),
                 })
                 clarification_round, clarification_root = 0, None
         if lookup_ms is not None:

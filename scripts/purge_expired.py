@@ -1,6 +1,7 @@
 """Purge expired conversation history and expired JSONL event logs."""
 import os
 from datetime import UTC, datetime, timedelta
+from itertools import chain
 from pathlib import Path
 import sys
 
@@ -19,9 +20,16 @@ def purge(db: Path, event_log: Path | None, *, now: datetime, retention_days: in
         finally:
             store.close()
     if event_log:
-        directory = event_log if event_log.is_dir() else event_log.parent
+        if event_log.is_dir():
+            paths = event_log.glob("*.jsonl")
+        elif event_log.parent.is_dir():
+            paths = event_log.parent.glob(f"{event_log.stem}*.jsonl")
+            if event_log.suffix != ".jsonl":
+                paths = chain(paths, (event_log,))
+        else:
+            return sessions_removed, logs_removed
         cutoff = (now - timedelta(days=retention_days)).timestamp()
-        for path in directory.glob("*.jsonl"):
+        for path in paths:
             if path.is_file() and path.stat().st_mtime < cutoff:
                 path.unlink(missing_ok=True)
                 logs_removed += 1

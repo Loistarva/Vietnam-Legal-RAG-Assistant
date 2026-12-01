@@ -1,6 +1,8 @@
 import json
 import re
 import sqlite3
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import Mock
 
 import pytest
@@ -9,9 +11,12 @@ from fastapi.testclient import TestClient
 from api.main import create_app
 from api.rate_limit import RateLimitRule
 from monitoring.structured_logger import StructuredLogger
+from orchestration.events import StageEmitter
+from schemas.models import AskRequest
 from sessions.hashing import generate_session_id, session_hash
 from sessions.manager import SessionManager
 from sessions.store import InMemorySessionStore, SqliteSessionStore
+from test.api.test_sse_endpoint import read_stream
 
 KEY = b"sessions-test-hmac-signing-key-thirty-two-chars"
 ASK = "/api/v1/ask"
@@ -83,6 +88,44 @@ def test_request_logs_only_session_hash(api, manager, tmp_path, monkeypatch, pat
     assert len(manager.turns(sid).turns) == 2
 
 
+@pytest.mark.req("FR7.1-AC3")
+def test_new_stream_session_hash_matches_recorded_session(api, manager):
+    _, events = read_stream(api, LEGAL)
+    sid = events[-1][1]["session_id"]
+    digest = session_hash(sid, KEY)
+    for event in api.sink.events:
+        assert event.masked_metadata["session_hash"] == digest
+        assert sid not in event.model_dump_json()
+
+
+@pytest.mark.req("FR7.2-AC1")
+def test_queued_stream_uses_latest_turn(api, manager, monkeypatch):
+    sid = api.client.post(ASK, headers=api.auth, json={"query": LEGAL}).json()["session_id"]
+    waiting = threading.Event()
+
+    class ObservedSlot(threading.BoundedSemaphore):
+        def __enter__(self):
+            waiting.set()
+            return super().__enter__()
+
+    slots = ObservedSlot(1)
+    monkeypatch.setattr(api.client.app.state, "pipeline_slots", slots)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        with slots:
+            waiting.clear()
+            queued = pool.submit(read_stream, api, "Có đăng ký kết hôn", session_id=sid)
+            assert waiting.wait(timeout=5)
+            previous = AskRequest(query=LEGAL + " [mock:clarify]", session_id=sid)
+            context = manager.begin_turn(sid)
+            outcome = api.client.app.state.ask_service.run(previous, session_context=context)
+            manager.record_turn(context, previous, outcome, StageEmitter(outcome.response.query_id))
+        query_id, events = queued.result(timeout=10)
+    assert events[-1][0] == "final" and events[-1][1]["session_id"] == sid
+    turns = manager.store.list_turns(sid, now=manager.clock())
+    assert [(turn.turn_index, turn.clarification_round) for turn in turns] == [(1, 0), (2, 1), (3, 2)]
+    assert turns[-1].query_id == query_id
+
+
 @pytest.mark.req("FR7.2-AC4")
 @pytest.mark.req("FR7.2-AC5")
 def test_unknown_and_store_fault_preserve_answer(api, manager, monkeypatch):
@@ -115,17 +158,25 @@ def test_rejections_precede_session_work(api, manager, monkeypatch):
 @pytest.mark.req("FR7.5-AC3")
 @pytest.mark.parametrize("action", ["lookup", "turns", "delete"])
 def test_endpoints_auth_validate_and_rate_limit(api, manager, action):
-    sid = generate_session_id()
+    sid = api.client.post(ASK, headers=api.auth, json={"query": LEGAL}).json()["session_id"]
     body = {"session_ids": [sid]} if action == "lookup" else {"session_id": sid}
     path = ROOT + action
+    limiter = api.client.app.state.rate_limiter
+    limiter.clock = lambda: 100.0
+    limiter.config = limiter.config.model_copy(update={"sessions_per_ip": RateLimitRule(limit=1, window_seconds=60)})
+    manager.config = manager.config.model_copy(update={"max_lookup_ids": 1})
     for headers in ({}, {"X-API-Key": "wrong-key"}):
-        result = api.client.post(path, headers=headers, json=body)
+        result = api.client.post(path, headers=headers, json={})
         assert result.status_code == 401 and result.json()["error_code"] == "AUTH_REQUIRED"
     assert api.client.post(path, headers=api.auth, json={}).status_code == 422
-    limiter = api.client.app.state.rate_limiter
-    limiter.config = limiter.config.model_copy(update={"sessions_per_ip": RateLimitRule(limit=1, window_seconds=60)})
-    # The malformed request already consumed one sessions-per-IP slot.
+    if action == "lookup":
+        oversized = {"session_ids": [sid, generate_session_id()]}
+        assert api.client.post(path, headers=api.auth, json=oversized).status_code == 422
+    assert api.client.post(path, headers=api.auth, json=body).status_code == (204 if action == "delete" else 200)
     assert api.client.post(path, headers=api.auth, json=body).status_code == 429
+    assert api.client.post(path, headers=api.auth, json={}).status_code == 422
+    if action == "lookup":
+        assert api.client.post(path, headers=api.auth, json=oversized).status_code == 422
 
 
 @pytest.mark.req("FR7.4-AC1")

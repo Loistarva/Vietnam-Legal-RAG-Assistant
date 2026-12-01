@@ -214,7 +214,10 @@ def main() -> None:
                         timeout_seconds=config.request_timeout_seconds,
                         on_status=update_progress,
                     )
-                st.session_state["session_id"] = result.get("session_id")
+                if result.get("session_id") is not None:
+                    st.session_state["session_id"] = result["session_id"]
+                elif result.get("error_code") == "SESSION_NOT_FOUND":
+                    st.session_state.pop("session_id", None)
                 status_box.update(label="Đã nhận phản hồi", state="complete")
                 render_result(result)
                 _append_message("assistant", payload=result)
@@ -230,6 +233,8 @@ def main() -> None:
                 status_box.update(label="Yêu cầu API thất bại", state="error")
                 message = "Không gọi được API. Hãy kiểm tra URL và trạng thái backend."
                 if isinstance(exc, APIRequestError):
+                    if exc.error_code == "SESSION_NOT_FOUND":
+                        st.session_state.pop("session_id", None)
                     message = REQUEST_ERROR_MESSAGES.get(exc.error_code, message)
                 st.error(message)
                 st.caption(f"⚖️ {FALLBACK_DISCLAIMER}")

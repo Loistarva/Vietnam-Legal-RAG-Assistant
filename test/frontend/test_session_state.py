@@ -1,6 +1,7 @@
 from unittest.mock import Mock
 
 import pytest
+import requests
 from streamlit.testing.v1 import AppTest
 
 from frontend import api_client
@@ -23,3 +24,27 @@ def test_keep_server_id_until_new_conversation(monkeypatch):
     app.chat_input[0].set_value("Xin chào").run()
     assert "session_id" not in ask.call_args.kwargs
     assert not app.exception
+
+
+@pytest.mark.req("FR7.2-AC7")
+@pytest.mark.parametrize("failure,keep_session", [
+    ({"status": "ERROR", "error_code": "LLM_TIMEOUT", "session_id": None}, True),
+    ({"status": "ERROR", "error_code": "LLM_TIMEOUT"}, True),
+    (api_client.APIRequestError("RATE_LIMITED", requests.Response()), True),
+    ({"status": "ERROR", "error_code": "SESSION_NOT_FOUND"}, False),
+    (api_client.APIRequestError("SESSION_NOT_FOUND", requests.Response()), False),
+])
+def test_session_after_failed_request(monkeypatch, failure, keep_session):
+    sid = "s_" + "a" * 32
+    ask = Mock(side_effect=[{"session_id": sid, "status": "SUCCESS", "answer": "Xin chào"}, failure])
+    monkeypatch.setattr(api_client, "ask", ask)
+    app = AppTest.from_file(str(APP_PATH)).run()
+    app.radio[0].set_value("API").run()
+    app.chat_input[0].set_value("Xin chào").run()
+    app.chat_input[0].set_value("Câu hỏi tiếp theo").run()
+    assert not app.exception
+    assert ask.call_args.kwargs["session_id"] == sid
+    if keep_session:
+        assert app.session_state["session_id"] == sid
+    else:
+        assert "session_id" not in app.session_state

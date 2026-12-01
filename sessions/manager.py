@@ -50,9 +50,13 @@ class SessionManager:
         self._key = key
         self._masker = PIIMasker()
 
-    def begin_turn(self, session_id: str | None, *, max_query_chars: int = 2000) -> SessionContext:
-        sid = session_id or generate_session_id()
-        ctx = SessionContext(sid, session_hash(sid, self._key), self.clock().astimezone(UTC),
+    def hash_session_id(self, session_id: str) -> str:
+        return session_hash(session_id, self._key)
+
+    def begin_turn(self, session_id: str | None, *, max_query_chars: int = 2000,
+                   new_session_id: str | None = None) -> SessionContext:
+        sid = session_id or new_session_id or generate_session_id()
+        ctx = SessionContext(sid, self.hash_session_id(sid), self.clock().astimezone(UTC),
                              self.config.max_clarification_rounds, max_query_chars)
         if session_id is None:
             return ctx
