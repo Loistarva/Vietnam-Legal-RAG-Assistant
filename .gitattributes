@@ -7,3 +7,10 @@
 /evaluation/results/precompute/test30_s12_001/*.json text eol=lf
 /evaluation/results/precompute/test30_s12_001/candidates.json text eol=crlf
 /evaluation/results/precompute/test30_s12_001/reranked.json text eol=crlf
+# Official A/B outputs: retain the producer bytes recorded in checksums.sha256.
+/evaluation/results/test/20261128_controlled_rag_qwen25_test30/*.jsonl text eol=lf
+/evaluation/results/test/20261128_controlled_rag_qwen25_test30/run_manifest.json text eol=crlf
+/evaluation/results/test/20261128_zero_shot_qwen25_test30/*.jsonl text eol=lf
+/evaluation/results/test/20261128_zero_shot_qwen25_test30/*_manifest.json text eol=lf
+/reports/week12/test30/*.json text eol=lf
+/reports/week12/test30/checksums.sha256 text eol=lf

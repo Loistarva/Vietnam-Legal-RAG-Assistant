@@ -157,7 +157,7 @@ python -m pytest test/test_precompute_test30_retrieval.py test/test_precompute_d
 - [x] Xác minh ES/Qdrant thật dùng đúng corpus/model/index trên máy chạy.
 - [x] Chạy hai giai đoạn, checker pass; giữ nguyên artifact khi sửa checker.
 - [ ] Dev 3 xác nhận manifest/contract; xác nhận nghiệm thu cấu hình theo quy trình nhóm.
-- [ ] Dev 5 kiểm nhận artifact thật và tích hợp consumer.
+- [x] Dev 5 kiểm nhận artifact thật và tích hợp consumer ngày 28/11; Run B đã dùng artifact cho đủ 30 câu, xem [phiếu nhận](dev4_handoff.md#dev-5-kiểm-nhận) và [receipt kiểm lại](test30/dev4_acceptance.json).
 
 FR2.10 và phần handoff Test 30 chưa được đánh dấu nghiệm thu toàn bộ khi chưa có các xác nhận còn chờ.
 
@@ -171,4 +171,4 @@ Bản sửa checker giữ nguyên mọi giá trị nhánh cũ, chỉ cho phép t
 
 Hai artifact thật được bảo toàn byte-for-byte trong `evaluation/results/precompute/test30_s12_001/`; không chạy lại retrieval hoặc model để xử lý lỗi checker. `rerank_checker_failure_receipt.json` ghi lại hash, môi trường, input/model snapshot và trạng thái sạch của producer tại lúc phát hiện lỗi. Manifest hoàn tất được bổ sung từ bằng chứng thực thi này sau khi checker được sửa; trường `git` vẫn là SHA producer `9144dfdd`, trường verification ghi riêng SHA checker mới. Mốc kết thúc khi phục hồi được ghi rõ lấy từ thời gian ghi xong artifact, không giả làm timestamp của manifest gốc chưa được tạo.
 
-Dev 5 cần chạy `verify` bằng checker đã sửa và đọc cả manifest lẫn receipt phục hồi trước khi kiểm nhận artifact. Lượt này chưa gọi Qwen hoặc sinh kết quả A/B.
+Dev 5 đã chạy `verify` bằng checker đã sửa, đọc manifest và receipt phục hồi, rồi kiểm nhận artifact ngày 28/11. Producer retrieval không gọi Qwen; hai lượt sinh A/B của Dev 5 đã hoàn tất và merge vào nhánh Dev 4 tại `e7c4ac79`. Xem [nhật ký sinh](test30_run_log.md); chưa có điểm chấm mù Test 30.
