@@ -26,5 +26,4 @@ regexes = ['''^7d3c1745f040b65eb1a856d39438ec1d2c3f4b1b$''']
 description = "Public Vietnamese legal document slugs under JSON doc_key in Corpus v3 and Benchmark v2 artifacts"
 condition = "AND"
 paths = ['''(?:^|[\\/])(?:data[\\/](?:staging[\\/]benchmark_v2_20261201|chunking_output_v3)|reports[\\/]corpus_v3_dev_regression_20261202)[\\/]''']
-regexTarget = "match"
-regexes = ['''"doc_key"\s*:\s*"[0-9a-z:]+"''']
+regexes = ['''^[0-9]{1,4}(?:19|20)[0-9]{2}(?:ttlt|tt|nd|nq|nqlt|qd|pl|ubtvqh|vbhn)[0-9a-z]+$''']
