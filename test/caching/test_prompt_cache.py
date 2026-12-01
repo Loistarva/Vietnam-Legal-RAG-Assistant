@@ -63,3 +63,32 @@ def test_changed_prompt_or_runtime_misses(field, monkeypatch):
     generator.generate(**args)
     assert source.calls == 2
     assert generator.last_call_metadata["cache_hit"] is False
+
+
+@pytest.mark.req("FR6.5-AC2")
+def test_fallback_response_is_not_cached_under_primary_key(monkeypatch):
+    source = ScriptedGenerator()
+    original = source.generate
+    statuses = iter(["fallback", "none"])
+
+    def scripted(*args, **kwargs):
+        return original(*args, **kwargs).model_copy(update={"fallback_status": next(statuses)})
+
+    monkeypatch.setattr(source, "generate", scripted)
+    backend = MemoryCacheBackend()
+    generator = CachingGenerator(source, CacheLayer(backend), corpus_version="test")
+    args = dict(prompt="Luật", run_mode="C_production_rag", query_id="q", prompt_version="test")
+
+    first = generator.generate(**args)
+    assert first.fallback_status == "fallback"
+    assert backend.stats()["entries"] == 0
+
+    second = generator.generate(**args)
+    assert second.fallback_status == "none"
+    assert source.calls == 2
+    assert backend.stats()["entries"] == 1
+
+    third = generator.generate(**args)
+    assert third.fallback_status == "none"
+    assert source.calls == 2
+    assert generator.last_call_metadata["cache_hit"] is True

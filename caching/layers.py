@@ -143,8 +143,9 @@ class CachingGenerator:
         response = self.generator.generate(prompt, query_id, run_mode, prompt_version, **options)
         metadata = getattr(self.generator, "last_call_metadata", {})
         self._call.metadata = {**metadata, "cache_hit": False}
-        self.layer.write(key, {"response": response.model_dump(mode="json", exclude={"query_id"}),
-                                 "metadata": {k: metadata[k] for k in
-                                              ("provider", "pii_masked", "cost_usd", "fallback_status")
-                                              if k in metadata}}, query)
+        if response.fallback_status == "none":
+            self.layer.write(key, {"response": response.model_dump(mode="json", exclude={"query_id"}),
+                                     "metadata": {k: metadata[k] for k in
+                                                  ("provider", "pii_masked", "cost_usd", "fallback_status")
+                                                  if k in metadata}}, query)
         return response
