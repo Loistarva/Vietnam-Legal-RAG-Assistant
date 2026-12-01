@@ -271,7 +271,7 @@ class AskService:
                     self.answer_cache.store(answer_key, response, versions=versions,
                                             fallback_status=rag.record.fallback_status, query=request.query, trace=trace)
         if rag is not None:
-            versions = rag.record.model_dump(include=set(VERSION_FIELDS))
+            versions = {**rag.record.model_dump(include=set(VERSION_FIELDS)), **(versions or {})}
         if compose_skipped:
             trace = {**trace, "clarification": {"compose_skipped": "too_long"}}
         clarification_round = 0
