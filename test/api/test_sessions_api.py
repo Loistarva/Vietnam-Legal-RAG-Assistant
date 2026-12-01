@@ -1,0 +1,150 @@
+import json
+import re
+import sqlite3
+from unittest.mock import Mock
+
+import pytest
+from fastapi.testclient import TestClient
+
+from api.main import create_app
+from api.rate_limit import RateLimitRule
+from monitoring.structured_logger import StructuredLogger
+from sessions.hashing import generate_session_id, session_hash
+from sessions.manager import SessionManager
+from sessions.store import InMemorySessionStore, SqliteSessionStore
+
+KEY = b"sessions-test-hmac-signing-key-thirty-two-chars"
+ASK = "/api/v1/ask"
+ROOT = "/api/v1/sessions/"
+LEGAL = "Nam phải đủ bao nhiêu tuổi để kết hôn?"
+
+
+@pytest.fixture
+def manager(api):
+    store = InMemorySessionStore()
+    manager = SessionManager(store, KEY)
+    api.client.app.state.session_manager = manager
+    yield manager
+    store.close()
+
+
+@pytest.mark.req("FR7.2-AC1")
+@pytest.mark.req("FR7.5-AC2")
+def test_replay_completed_turns_in_order_including_cache_hit(api, manager, monkeypatch):
+    service = api.client.app.state.ask_service
+    first = api.client.post(ASK, headers=api.auth, json={"query": LEGAL}).json()
+    sid = first["session_id"]
+    assert re.fullmatch(r"s_[A-Za-z0-9_-]{32}", sid)
+    stored = manager.store.list_turns(sid, now=manager.clock())[0]
+    versions = json.loads(stored.versions_json)
+    assert all(versions.values())
+    cache = Mock()
+    cache.lookup.return_value = (dict(display={key: first[key] for key in (
+        "answer", "citations", "evidence", "status", "grounding_status", "disclaimer", "route")},
+        versions=versions, trace={}, served_from_query_id=first["query_id"]), 1.0)
+    service.pipeline.configure_caches()
+    monkeypatch.setattr(service, "answer_cache", cache)
+    hit = api.client.post(ASK, headers=api.auth, json={"query": LEGAL}).json()
+    assert api.generator.calls == 1
+    sid = hit["session_id"]
+    monkeypatch.setattr(service, "answer_cache", None)
+    clarify = api.client.post(ASK, headers=api.auth, json={"session_id": sid, "query": LEGAL + " [mock:clarify]"}).json()
+    abstain = api.client.post(ASK, headers=api.auth, json={"session_id": sid, "query": "Mức thuế thu nhập cá nhân?"}).json()
+    monkeypatch.setattr(service, "run", Mock(side_effect=AssertionError("Replay invoked pipeline")))
+    result = api.client.post(ROOT + "turns", headers=api.auth, json={"session_id": sid}).json()
+    assert [t["turn_index"] for t in result["turns"]] == [1, 2, 3]
+    assert [t["display"]["status"] for t in result["turns"]] == ["SUCCESS", "NEEDS_CLARIFICATION", "ABSTAIN"]
+    for turn, response in zip(result["turns"], [hit, clarify, abstain], strict=True):
+        assert turn["asked_at"]
+        for key, value in turn["display"].items():
+            assert value == response[key]
+        assert {"evidence", "citations", "disclaimer", "as_of_date", "as_of_date_source"} <= turn["display"].keys()
+    assert json.loads(manager.store.list_turns(sid, now=manager.clock())[0].versions_json) == versions
+
+
+@pytest.mark.req("FR7.1-AC3")
+@pytest.mark.parametrize("path", [ASK, ASK + "/stream"])
+def test_request_logs_only_session_hash(api, manager, tmp_path, monkeypatch, path):
+    sid = api.client.post(ASK, headers=api.auth, json={"query": LEGAL}).json()["session_id"]
+    path_log = tmp_path / "events.jsonl"
+    logger = StructuredLogger(path_log)
+    monkeypatch.setattr(api.client.app.state.ask_service, "sink", logger)
+    try:
+        response = api.client.post(path, headers=api.auth, json={"query": LEGAL, "session_id": sid})
+        assert response.status_code == 200 and sid in response.text
+        assert logger.flush()
+    finally:
+        logger.close()
+    raw = path_log.read_text(encoding="utf-8")
+    assert sid not in raw
+    events = [json.loads(line) for line in raw.splitlines()]
+    assert {e["stage"] for e in events} >= {"api", "response", "session", "gate"}
+    assert all(e["masked_metadata"]["session_hash"] == session_hash(sid, KEY) for e in events)
+    assert len(manager.turns(sid).turns) == 2
+
+
+@pytest.mark.req("FR7.2-AC4")
+@pytest.mark.req("FR7.2-AC5")
+def test_unknown_and_store_fault_preserve_answer(api, manager, monkeypatch):
+    first = api.client.post(ASK, headers=api.auth, json={"query": LEGAL}).json()
+    for supplied, event in [("session_abc", "session_unknown"), (None, "store_failed")]:
+        if supplied is None:
+            monkeypatch.setattr(manager.store, "append_turn", Mock(side_effect=OSError("unavailable")))
+        result = api.client.post(ASK, headers=api.auth, json={"query": LEGAL, "session_id": supplied}).json()
+        assert result["session_id"] is None
+        assert any(e.event_type == event and e.stage == "session" for e in api.sink.events)
+        for key in first.keys() - {"timings", "query_id", "session_id"}:
+            assert result[key] == first[key]
+
+
+@pytest.mark.req("FR7.2-AC6")
+def test_rejections_precede_session_work(api, manager, monkeypatch):
+    limiter = api.client.app.state.rate_limiter
+    limiter.config = limiter.config.model_copy(update={"ask_per_ip": RateLimitRule(limit=1, window_seconds=60)})
+    assert api.client.post(ASK, headers=api.auth, json={"query": LEGAL}).status_code == 200
+    begin = Mock(wraps=manager.begin_turn)
+    monkeypatch.setattr(manager, "begin_turn", begin)
+    for path in (ASK, ASK + "/stream"):
+        assert api.client.post(path, json={"query": LEGAL}).status_code == 401
+        assert api.client.post(path, headers=api.auth, json={}).status_code == 422
+        assert api.client.post(path, headers=api.auth, json={"query": LEGAL}).status_code == 429
+    begin.assert_not_called()
+
+
+@pytest.mark.req("FR7.5-AC3")
+@pytest.mark.parametrize("action", ["lookup", "turns", "delete"])
+def test_endpoints_auth_validate_and_rate_limit(api, manager, action):
+    sid = generate_session_id()
+    body = {"session_ids": [sid]} if action == "lookup" else {"session_id": sid}
+    path = ROOT + action
+    for headers in ({}, {"X-API-Key": "wrong-key"}):
+        result = api.client.post(path, headers=headers, json=body)
+        assert result.status_code == 401 and result.json()["error_code"] == "AUTH_REQUIRED"
+    assert api.client.post(path, headers=api.auth, json={}).status_code == 422
+    limiter = api.client.app.state.rate_limiter
+    limiter.config = limiter.config.model_copy(update={"sessions_per_ip": RateLimitRule(limit=1, window_seconds=60)})
+    # The malformed request already consumed one sessions-per-IP slot.
+    assert api.client.post(path, headers=api.auth, json=body).status_code == 429
+
+
+@pytest.mark.req("FR7.4-AC1")
+@pytest.mark.req("FR7.4-AC2")
+@pytest.mark.req("FR7.5-AC1")
+def test_delete_sqlite_session_and_repeat(api, tmp_path):
+    db = tmp_path / "sessions.sqlite3"
+    store = SqliteSessionStore(db)
+    manager = SessionManager(store, KEY)
+    app = create_app(settings=api.client.app.state.api_settings, service=api.client.app.state.ask_service,
+                     session_manager=manager)
+    with TestClient(app, headers=api.auth) as client:
+        sid = client.post(ASK, json={"query": LEGAL}).json()["session_id"]
+        assert [row["session_id"] for row in client.post(ROOT + "lookup", json={
+            "session_ids": [sid, generate_session_id()]}).json()["sessions"]] == [sid]
+        for _ in range(2):
+            assert client.post(ROOT + "delete", json={"session_id": sid}).status_code == 204
+        assert client.post(ROOT + "lookup", json={"session_ids": [sid]}).json()["sessions"] == []
+        result = client.post(ROOT + "turns", json={"session_id": sid})
+        assert result.status_code == 404 and result.json()["error_code"] == "SESSION_NOT_FOUND"
+    store.close()
+    with sqlite3.connect(db) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM turns").fetchone() == (0,)

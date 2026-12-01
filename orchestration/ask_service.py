@@ -34,6 +34,7 @@ from orchestration.events import EventSink, FanOutSink, ListEventSink, NullEvent
 from orchestration.interfaces import Router
 from orchestration.rag_pipeline import RAGPipeline, RAGRunResult
 from orchestration.response_builder import (
+    CLARIFICATION_LIMIT_MESSAGE,
     GENERAL_CHAT_MESSAGE,
     MIXED_SCOPE_MESSAGE,
     OUT_OF_SCOPE_MESSAGE,
@@ -45,7 +46,8 @@ from orchestration.response_builder import (
     policy_abstention_fields,
     rag_fields,
 )
-from retrieval.temporal import resolve_interactive_as_of_date
+from sessions.manager import PendingClarification, SessionContext, VERSION_FIELDS
+from retrieval.temporal import extract_question_as_of_date, resolve_interactive_as_of_date
 from schemas.models import (
     AskRequest,
     AskResponse,
@@ -99,6 +101,9 @@ class AskOutcome:
     events: list[LogEvent] = field(default_factory=list)
     versions: dict[str, Any] | None = None
     retrieval_trace: dict[str, Any] = field(default_factory=dict)
+    effective_query: str | None = None
+    clarification_round: int = 0
+    clarification_root: int | None = None
 
 
 class AskService:
@@ -125,19 +130,46 @@ class AskService:
         resolved, source = resolve_interactive_as_of_date(request.query, request.as_of_date, today=today)
         return resolved, DATE_SOURCES[source]
 
+    def _clarification_date(self, request: AskRequest, pending: PendingClarification) -> tuple[str, str]:
+        if request.as_of_date:
+            return request.as_of_date, "user_input"
+        today = self._today() if self._today else date.today()
+        for text in (request.query, pending.base_query):
+            extracted = extract_question_as_of_date(text, today=today)
+            if extracted:
+                return extracted, "query_text"
+        if pending.as_of_date_source in {"query_text", "user_input"}:
+            return pending.as_of_date, pending.as_of_date_source
+        return today.isoformat(), "system_today"
+
     def run(self, request: AskRequest, *, query_id: str | None = None, sink: EventSink | None = None,
-            skip_answer_cache: bool = False) -> AskOutcome:
+            skip_answer_cache: bool = False, session_context: SessionContext | None = None) -> AskOutcome:
         """``query_id`` from the caller (API) wins, then ``request.query_id``, then a new one."""
         started = time.perf_counter()
         query_id = query_id or request.query_id or new_query_id()
         collector = ListEventSink()
         events = StageEmitter(query_id, FanOutSink([self.sink, sink, collector]),
-                              context={"session_id": request.session_id})
+                              context={"session_hash": session_context.session_hash} if session_context else
+                                      {"session_id": request.session_id})
+        pending = session_context.pending if session_context else None
+        effective_query = None
+        compose_skipped = False
         as_of_date, as_of_date_source = self._resolve_date(request)
 
         try:
             route = self.router.route(query=request.query, query_id=query_id, as_of_date=as_of_date)
             action = next_action(route)
+            if pending and action == "rag":
+                skip_answer_cache = True
+                combined = f"{pending.base_query}\nThông tin bổ sung: {request.query}"
+                if len(combined) > session_context.max_query_chars:
+                    compose_skipped = True
+                else:
+                    effective_query = combined
+                    as_of_date, as_of_date_source = self._clarification_date(request, pending)
+                    request = request.model_copy(update={"query": combined})
+                    route = self.router.route(query=combined, query_id=query_id, as_of_date=as_of_date)
+                    action = next_action(route)
         except Exception as exc:  # noqa: BLE001 - typed for the caller, details only in the log
             reason = getattr(getattr(exc, "reason_code", None), "value", getattr(exc, "reason_code", None))
             if reason in INVALID_INPUT_REASONS:
@@ -238,6 +270,23 @@ class AskService:
                     rag.record.retrieval_trace["cache"] = trace["cache"]
                     self.answer_cache.store(answer_key, response, versions=versions,
                                             fallback_status=rag.record.fallback_status, query=request.query, trace=trace)
+        if rag is not None:
+            versions = rag.record.model_dump(include=set(VERSION_FIELDS))
+        if compose_skipped:
+            trace = {**trace, "clarification": {"compose_skipped": "too_long"}}
+        clarification_round = 0
+        clarification_root = None
+        if session_context and response.status == "NEEDS_CLARIFICATION":
+            clarification_round = pending.round + 1 if effective_query else 1
+            clarification_root = pending.root if effective_query else session_context.next_index
+            if clarification_round > session_context.max_clarification_rounds:
+                response = AskResponse.model_validate({
+                    **response.model_dump(), "status": "ABSTAIN", "clarification": None,
+                    "grounding_status": "NOT_RUN", "error_code": "CLARIFICATION_LIMIT",
+                    "abstention_reason": "CLARIFICATION_ROUNDS_EXCEEDED",
+                    "abstention_message": CLARIFICATION_LIMIT_MESSAGE,
+                })
+                clarification_round, clarification_root = 0, None
         if lookup_ms is not None:
             total_ms = round((time.perf_counter() - started) * 1000.0, 2)
             response.timings.total_ms = total_ms
@@ -246,7 +295,8 @@ class AskService:
                     grounding_status=response.grounding_status, citation_count=len(response.citations),
                     evidence_count=len(response.evidence), llm_calls=sum(e.event_type == "generation_started" for e in collector.events))
         return AskOutcome(response=response, route=route, rag=rag, total_ms=total_ms, events=collector.events,
-                          versions=versions, retrieval_trace=trace)
+                          versions=versions, retrieval_trace=trace, effective_query=effective_query,
+                          clarification_round=clarification_round, clarification_root=clarification_root)
 
 
 __all__ = [

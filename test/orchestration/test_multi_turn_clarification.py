@@ -1,0 +1,119 @@
+from unittest.mock import Mock, create_autospec
+
+import pytest
+
+from orchestration.events import StageEmitter
+from orchestration.response_builder import CLARIFICATION_LIMIT_MESSAGE
+from schemas.models import AskRequest, AskResponse
+from sessions.manager import SessionManager
+from sessions.store import InMemorySessionStore
+from test.orchestration.test_ask_service import LEGAL, FixedRouter, make_service
+
+
+@pytest.fixture
+def conversation():
+    service, source, generator, _ = make_service()
+    manager = SessionManager(InMemorySessionStore(), b"sessions-test-hmac-signing-key-thirty-two-chars")
+    sid = None
+
+    def ask(query, **fields):
+        nonlocal sid
+        request = AskRequest(query=query, session_id=sid, **fields)
+        ctx = manager.begin_turn(sid)
+        result = service.run(request, session_context=ctx)
+        manager.record_turn(ctx, request, result, StageEmitter(result.response.query_id))
+        sid = result.response.session_id
+        assert sid
+        return result
+
+    return ask, service, manager, source, generator
+
+
+@pytest.mark.req("FR3.5-AC1")
+@pytest.mark.req("FR3.5-AC2")
+def test_cumulative_rounds_and_gate_record(conversation, monkeypatch):
+    ask, service, manager, source, _ = conversation
+    fetch = create_autospec(source.fetch, wraps=source.fetch)
+    monkeypatch.setattr(source, "fetch", fetch)
+    root = LEGAL + " [mock:clarify]"
+    first = ask(root)
+    assert first.clarification_round == first.clarification_root == 1
+    # A pending clarification must bypass both reads and writes.
+    service.answer_cache = Mock()
+    reply = "Năm 2012 chúng tôi đăng ký kết hôn"
+    combined = f"{root}\nThông tin bổ sung: {reply}"
+    second = ask(reply)
+    assert second.effective_query == service.router.calls[-1]["query"] == fetch.call_args.kwargs["query"] == combined
+    assert (second.response.as_of_date, second.response.as_of_date_source) == ("2012-12-31", "query_text")
+    assert (second.clarification_round, second.clarification_root) == (2, 1)
+    third = ask("Có đăng ký kết hôn tại UBND")
+    response = AskResponse.model_validate(third.response.model_dump())
+    assert third.effective_query == combined + "\nThông tin bổ sung: Có đăng ký kết hôn tại UBND"
+    assert service.router.calls[-1]["query"] == third.effective_query
+    assert third.rag.record.grounding_status == "NEEDS_CLARIFICATION"
+    assert (response.status, response.error_code, response.grounding_status) == ("ABSTAIN", "CLARIFICATION_LIMIT", "NOT_RUN")
+    assert response.disclaimer and response.abstention_message == CLARIFICATION_LIMIT_MESSAGE
+    assert service.answer_cache.mock_calls == []
+    rows = manager.store.list_turns(response.session_id, now=manager.clock())
+    assert [r.clarification_round for r in rows] == [1, 2, 0]
+    assert rows[1].effective_query_masked == combined
+
+
+@pytest.mark.req("FR3.5-AC3")
+@pytest.mark.parametrize("route,action,status", [
+    ("NON_LEGAL", "GENERAL_CHAT", "SUCCESS"), ("LEGAL_OUT_OF_SCOPE", "POLICY_ABSTENTION", "ABSTAIN")])
+def test_standalone_routes_end_chain(conversation, route, action, status):
+    ask, service, *_ = conversation
+    ask(LEGAL + " [mock:clarify]")
+    service.router = FixedRouter(route, action)
+    result = ask("Cảm ơn bạn")
+    assert result.response.status == status and result.effective_query is None
+    assert result.clarification_round == 0
+    assert ask("Câu tiếp theo").effective_query is None
+
+
+@pytest.mark.req("FR3.5-AC4")
+def test_long_composition_runs_reply_alone(conversation):
+    ask, service, *_ = conversation
+    ask(LEGAL + " [mock:clarify]")
+    reply = "a" * 2000
+    outcome = ask(reply)
+    assert outcome.retrieval_trace["clarification"]["compose_skipped"] == "too_long"
+    assert service.router.calls[-1]["query"] == reply and outcome.effective_query is None
+
+
+@pytest.mark.req("FR3.5-AC5")
+@pytest.mark.parametrize("base,reply,selected,expected,source", [
+    (LEGAL, "Có đăng ký", None, "2015-06-01", "user_input"),
+    ("Năm 2011 " + LEGAL, "Năm 2012", "2016-01-01", "2016-01-01", "user_input"),
+    ("Năm 2011 " + LEGAL, "Có đăng ký", None, "2011-12-31", "query_text"),
+])
+def test_clarification_date_priority(conversation, base, reply, selected, expected, source):
+    ask, *_ = conversation
+    ask(base + " [mock:clarify]", as_of_date="2015-06-01")
+    response = ask(reply, as_of_date=selected).response
+    assert (response.as_of_date, response.as_of_date_source) == (expected, source)
+
+
+@pytest.mark.req("FR7.3-AC1")
+def test_previous_display_never_enters_retrieval_or_prompt(conversation, monkeypatch):
+    ask, service, _, source, generator = conversation
+    original = generator.generate
+
+    def first_generation(*args, **kwargs):
+        response = original(*args, **kwargs)
+        response.answer += " Previous answer sentinel."
+        return response
+
+    monkeypatch.setattr(generator, "generate", first_generation)
+    first = ask(LEGAL)
+    assert first.response.status == "SUCCESS"
+    fetch = create_autospec(source.fetch, wraps=source.fetch)
+    generate = create_autospec(original, wraps=original)
+    monkeypatch.setattr(source, "fetch", fetch)
+    monkeypatch.setattr(generator, "generate", generate)
+    second = ask("Tài sản chung khi ly hôn?")
+    assert second.effective_query is None and second.response.status == "SUCCESS"
+    assert service.router.calls[-1]["query"] == fetch.call_args.kwargs["query"] == "Tài sản chung khi ly hôn?"
+    assert "Previous answer sentinel" not in str(generate.call_args)
+    assert LEGAL not in str(generate.call_args)

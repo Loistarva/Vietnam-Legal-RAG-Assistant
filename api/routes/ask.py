@@ -50,6 +50,15 @@ def health(request: Request) -> HealthResponse:
     return HealthResponse(status="ok", pipeline_ready=getattr(request.app.state, "ask_service", None) is not None)
 
 
+def begin_session(request: Request, body: AskRequest, service: AskService):
+    manager = request.app.state.session_manager
+    context = manager.begin_turn(body.session_id, max_query_chars=request.app.state.api_settings.max_query_chars) if manager else None
+    metadata = {"session_hash": context.session_hash} if context else {"session_id": body.session_id}
+    request.state.event_context = metadata
+    events = StageEmitter(request.state.query_id, service.sink, context=metadata)
+    return context, events
+
+
 @router.post("/ask", response_model=AskResponse, responses=ASK_RESPONSES, tags=["ask"],
              dependencies=[Depends(require_api_key)],
              summary="Hỏi đáp pháp luật Hôn nhân và gia đình",
@@ -62,10 +71,13 @@ def ask(request: Request, body: AskRequest = Depends(validated_ask_request),
         slots: threading.BoundedSemaphore = Depends(get_slots)) -> JSONResponse:
     started = time.perf_counter()
     query_id = request.state.query_id
-    events = StageEmitter(query_id, service.sink, context={"session_id": body.session_id})
-    events.emit("api", "request_received", "accepted", request_id=body.request_id)
     with slots:
-        outcome = service.run(body, query_id=query_id)
+        context, events = begin_session(request, body, service)
+        events.emit("api", "request_received", "accepted", request_id=body.request_id)
+        kwargs = {"session_context": context} if context else {}
+        outcome = service.run(body, query_id=query_id, **kwargs)
+        if context:
+            request.app.state.session_manager.record_turn(context, body, outcome, events)
     response = outcome.response
     status_code = 200 if response.status != "ERROR" else ERROR_HTTP_STATUS.get(response.error_code or "", 500)
     events.emit("api", "request_completed", response.status, duration_ms=(time.perf_counter() - started) * 1000.0,

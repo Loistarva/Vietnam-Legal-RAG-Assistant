@@ -18,6 +18,10 @@ from orchestration.rag_pipeline import (
 )
 from schemas.models import AskRequest, AskResponse, AskTimings, ErrorCode, ErrorDetail, RouteDecision
 
+CLARIFICATION_LIMIT_MESSAGE = (
+    "Sau hai lần hỏi lại, hệ thống vẫn chưa đủ dữ kiện để trả lời câu hỏi này. Vui lòng đặt lại câu hỏi đầy đủ, "
+    "nêu rõ các tình tiết như thời điểm, có đăng ký kết hôn hay không và tài sản liên quan."
+)
 OUT_OF_SCOPE_MESSAGE = (
     "Hệ thống hiện chỉ hỗ trợ câu hỏi về pháp luật Hôn nhân và gia đình. Câu hỏi này thuộc lĩnh vực pháp "
     "luật khác nên hệ thống không đưa ra kết luận; vui lòng tham khảo văn bản hoặc chuyên gia của lĩnh vực đó."

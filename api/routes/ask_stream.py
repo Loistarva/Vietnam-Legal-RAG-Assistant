@@ -32,10 +32,9 @@ from fastapi.responses import StreamingResponse
 from api.dependencies import get_service, get_slots, validated_ask_request
 from api.errors import ApiError, router_input_details
 from api.rate_limit import enforce_ask_rate_limit
-from api.routes.ask import ASK_RESPONSES
+from api.routes.ask import ASK_RESPONSES, begin_session
 from api.security.api_key_guard import require_api_key
 from orchestration.ask_service import AskService, InvalidAskRequest
-from orchestration.events import StageEmitter
 from schemas.models import SCHEMA_VERSION, AskRequest, LogEvent
 
 router = APIRouter(prefix="/api/v1")
@@ -74,7 +73,7 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
                      service: AskService = Depends(get_service),
                      slots: threading.BoundedSemaphore = Depends(get_slots)) -> StreamingResponse:
     query_id = request.state.query_id
-    log = StageEmitter(query_id, service.sink, context={"session_id": body.session_id})
+    context, log = begin_session(request, body, service)
     started = time.perf_counter()
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue = asyncio.Queue()
@@ -83,7 +82,8 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
         outcome = None
         try:
             with slots:
-                outcome = service.run(body, query_id=query_id, sink=_QueueSink(loop, queue))
+                kwargs = {"session_context": context} if context else {}
+                outcome = service.run(body, query_id=query_id, sink=_QueueSink(loop, queue), **kwargs)
         except InvalidAskRequest as exc:
             outcome = exc
             log.emit("api", "stream_failed", "error", error_code="INVALID_REQUEST", reason_code=exc.reason_code)
@@ -101,7 +101,7 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
         seq = 0
         seen: set[str] = set()
         finished = False
-        log.emit("api", "request_received", "accepted", request_id=body.request_id, session_id=body.session_id,
+        log.emit("api", "request_received", "accepted", request_id=body.request_id,
                  transport="sse")
         try:
             yield format_sse("status", seq, {"schema_version": SCHEMA_VERSION, "sse_version": SSE_VERSION,
@@ -129,6 +129,10 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
                                     message="Hệ thống gặp lỗi khi xử lý request").model_dump(mode="json")
                     final_status = "ERROR"
                 else:
+                    if await request.is_disconnected():
+                        return
+                    if context:
+                        request.app.state.session_manager.record_turn(context, body, item, log)
                     response = item.response
                     data = response.model_dump(mode="json")
                     final_status = response.status

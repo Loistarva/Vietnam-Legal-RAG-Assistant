@@ -69,8 +69,8 @@ def _rejection(request: Request, status_code: int, code: ErrorCode, message: str
     query_id = getattr(request.state, "query_id", None) or new_query_id()
     service = request.app.state.ask_service
     if service is not None:
-        StageEmitter(query_id, service.sink).emit("api", "request_rejected", "error", http_status=status_code,
-                                                error_code=code)
+        events = StageEmitter(query_id, service.sink, context=getattr(request.state, "event_context", None))
+        events.emit("api", "request_rejected", "error", http_status=status_code, error_code=code)
     headers = {"X-Query-ID": quote(query_id, safe="")}
     if status_code == 401:
         headers["WWW-Authenticate"] = "ApiKey"
