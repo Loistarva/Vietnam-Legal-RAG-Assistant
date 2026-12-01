@@ -235,7 +235,10 @@ def main() -> None:
                 if isinstance(exc, APIRequestError):
                     if exc.error_code == "SESSION_NOT_FOUND":
                         st.session_state.pop("session_id", None)
-                    message = REQUEST_ERROR_MESSAGES.get(exc.error_code, message)
+                    if exc.error_code == "RATE_LIMITED":
+                        message = str(exc)
+                    else:
+                        message = REQUEST_ERROR_MESSAGES.get(exc.error_code, message)
                 st.error(message)
                 st.caption(f"⚖️ {FALLBACK_DISCLAIMER}")
                 _append_message(

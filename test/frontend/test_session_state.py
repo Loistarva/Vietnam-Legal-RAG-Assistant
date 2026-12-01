@@ -48,3 +48,21 @@ def test_session_after_failed_request(monkeypatch, failure, keep_session):
         assert app.session_state["session_id"] == sid
     else:
         assert "session_id" not in app.session_state
+
+
+@pytest.mark.req("IR1.3-AC2")
+@pytest.mark.req("FR7.2-AC7")
+def test_rate_limit_error_shows_retry_after_and_keeps_session(monkeypatch):
+    sid = "s_" + "a" * 32
+    retry_msg = "Bạn gửi quá nhiều yêu cầu. Vui lòng thử lại sau 17 giây."
+    err = api_client.APIRequestError("RATE_LIMITED", requests.Response(), retry_msg)
+    ask = Mock(side_effect=[{"session_id": sid, "status": "SUCCESS", "answer": "Xin chào"}, err])
+    monkeypatch.setattr(api_client, "ask", ask)
+    app = AppTest.from_file(str(APP_PATH)).run()
+    app.radio[0].set_value("API").run()
+    app.chat_input[0].set_value("Xin chào").run()
+    app.chat_input[0].set_value("Câu hỏi thứ hai").run()
+    assert not app.exception
+    assert app.session_state["session_id"] == sid
+    assert app.error[0].value == retry_msg
+    assert app.session_state["messages"][-1]["content"] == retry_msg
