@@ -448,6 +448,7 @@ def build_run_manifest(input_path: Path, benchmark_path: Path, runner: str,
                        runtime_snapshot: dict[str, Any] | None = None,
                        *, rerank_config: Path | None = None,
                        confidence_config: Path | None = None,
+                       registry_path: Path | None = None,
                        metadata_extraction_enabled: bool = False) -> dict[str, Any]:
     from reranking.confidence import load_confidence_config, load_mmr_config
     from reranking.reranker import load_reranker_config
@@ -481,6 +482,12 @@ def build_run_manifest(input_path: Path, benchmark_path: Path, runner: str,
         corpus_sha = chunk_file_sha256(corpus)
     except (OSError, FileNotFoundError):
         corpus_sha = None
+    registry = registry_path or ROOT / "data/reference/corpus_releases.json"
+    release_id = None
+    if corpus_sha and registry.is_file():
+        records = json.loads(registry.read_text(encoding="utf-8"))
+        release_id = next((r["release_id"] for r in records
+                           if r["corpus_sha256"] == corpus_sha), None)
     required_files = (input_path, benchmark_path, retrieval_config, rerank_config, confidence_config)
     missing = [str(path) for path in required_files if not path.is_file()]
     if missing:
@@ -516,7 +523,7 @@ def build_run_manifest(input_path: Path, benchmark_path: Path, runner: str,
     }
     signature = hashlib.sha256(json.dumps(stable, sort_keys=True, separators=(",", ":"))
                                .encode("utf-8")).hexdigest()
-    return {"manifest_version": "d4.6.run_manifest.v2", **stable,
+    return {"manifest_version": "d4.6.run_manifest.v2", **stable, "corpus_release_id": release_id,
             "run_signature_sha256": signature}
 
 
