@@ -1,6 +1,14 @@
 # Báo cáo kiểm nhận kỹ thuật Dev 3 — Legal Judgment Summarization (PR #72)
 
-## Cập nhật xử lý review ngày 29/11/2026
+## Xác nhận lại của Dev 3 sau `da436b9b` và bản sửa Mục C (`judgment_summary_v2`)
+
+Dev 3 đã kiểm tra lại trạng thái sau commit `da436b9b` và bổ sung sửa Mục C:
+- **Schema `SummaryField` (`anyOf`):** đã được `@Tuna-ble` kiểm live đạt trên Ollama 0.40.19 (`qwen2.5:7b`, digest `845dbda0…`) tại `da436b9b` (grammar ép `items: []` khi `UNRESOLVED`, đúng kiểu list cho `items`/`source_refs` khi `PRESENT`).
+- **Gateway & Provenance (`P1`, `P2`):** `QwenGateway.generate_json()` kiểm tra provider envelope/model qua `_validate_provider_envelope(..., expected_model=self.config.model)` và từ chối ẩn chi tiết provider; `ModelCaller.call()` ghi đủ `ollama_version` và 5 trường duration breakdown vào `provenance.calls`.
+- **Tích hợp `testing@0e1bb3d6` (PR #71) & nâng prompt Mục C:** giữ nguyên `configs/missing_facts_taxonomy.yaml`, `LLMResponse.dropped_missing_facts_count`, `filter_missing_facts()`, `CLARIFICATION_HEADER`, 5 fixture Sprint 12 và đủ 5 hash prompt Q&A. Prompt tóm tắt được nâng phiên bản sang `judgment_summary_v2` (`generation/prompts/summarization/judgment_summary_v2.md`), giữ nguyên `judgment_summary_v1.md` cho provenance lịch sử; `ModelCaller` tách hướng dẫn theo từng task (`extract_task_instructions`) và `SummarizationService` ràng buộc `fact_ids` (`minItems: 1`) trên schema runtime khi sinh từ `FactLedger` (giữ nguyên `schemas/models.py`, `schemas/generated/*` và `api/openapi.json`).
+- **Kết quả chạy live fixture ngắn sau sửa Mục C (01/12/2026):** đã chạy trực tiếp `test/fixtures/summarization/short_judgment.txt` trên Ollama `0.40.19` (`qwen2.5:7b`, digest `845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e`, `num_ctx=32768`, `num_predict=2048`, `temperature=0.0`, nới `timeout_seconds=600`/`deadline_seconds=1800` in-memory cho máy laptop). Kết quả đạt **`status=PASS`** (`verification_complete=true`, `verified_batch_ids=["B0000"]`, `issues=[]`, `reassigned_item_count=0`, `contradictory_verdict_count=0`, `repair_attempts=0`, 4 calls `FAST_PATH` trong 49,72s, `done_reason="stop"`, `truncated=false`; 5 trường: `facts=NOT_STATED`, `legal_issues=NOT_STATED`, `arguments=PRESENT (1)`, `court_reasoning=PRESENT (1)`, `decision=PRESENT (2)`). Đây là bằng chứng smoke test live trên fixture ngắn, chưa thay thế đánh giá bản án dài 10–15 trang, benchmark/Gold hoặc phê duyệt phạm vi SRS của Tech Lead.
+
+## Cập nhật xử lý review ngày 29/11/2026 (lịch sử commit `da436b9b`)
 
 Phần bên dưới ghi nhận kiểm nhận lịch sử tại `f013bc55`; không phải chữ ký mới của Dev 3 cho bản sửa. Đã tích hợp `testing@0e1bb3d6` sau PR #71, giải add/add ở `docs/contract_change_log.md` bằng cách giữ cả contract Q&A/taxonomy/fixture và Summarization. Giữ `dropped_missing_facts_count`, lọc taxonomy trong `generate()` và đủ schema mới; không còn coi PR #71 là chưa merge.
 

@@ -5,13 +5,13 @@ import jsonschema
 import pytest
 
 from orchestration.summarization_service import SummarizationService
-from schemas.models import SourceRef, StructuredSummary, SummaryField
-from summarization.checklist_qa import numeric_values, party_roles, legal_citations, valid_ref
+from schemas.models import FactLedger, JudgmentFact, SourceRef, StructuredSummary, SummaryField, SummaryItem
+from summarization.checklist_qa import deterministic_qa, legal_citations, numeric_values, party_roles, valid_ref
 from summarization.config import SummaryConfig, load_profile
 from summarization.context_planner import plan_context, token_upper_bound
 from summarization.errors import SummaryError
 from summarization.parser import parse_document
-from summarization.runtime import Budget, ModelCaller
+from summarization.runtime import Budget, ModelCaller, PROMPT_PATH, PROMPT_VERSION, extract_task_instructions
 from summarization.section_identifier import SectionLabels, identify_sections
 from test.summarization.fakes import FakeJsonGateway
 from test.summarization.test_pipeline import FIXTURE
@@ -350,3 +350,261 @@ def test_malformed_reverification_is_not_converted_to_business_failure():
             return super().generate_json(prompt, schema, before_attempt=before_attempt)
     with pytest.raises(SummaryError, match="SUMMARY_GENERATION_FAILED"):
         SummarizationService(BrokenVerifier(defect="number")).run(FIXTURE.read_bytes(), "text/plain")
+
+
+@pytest.mark.req("FR10.5")
+def test_generate_payload_includes_sections_and_field_assignments_and_routes_misplaced_facts():
+    generate_payloads = []
+    generate_schemas = []
+
+    class MisplacingGenerateGateway(FakeJsonGateway):
+        def generate_json(self, prompt, schema, *, before_attempt):
+            task, serialized = prompt.rsplit("\nTASK ", 1)[1].split("\nDATA\n", 1)
+            data = json.loads(serialized)
+            if task in {"extract", "inventory"}:
+                before_attempt()
+                self.tasks.append(task)
+                facts = []
+                for i, ref in enumerate(data["sources"]):
+                    quote = ref["quote"]
+                    if "Nguyên đơn" in quote:
+                        facts.append({"fact_id": f"F{i}", "text": quote, "source_refs": [ref],
+                                      "assertion_type": "PLAINTIFF_STATEMENT", "importance": "IMPORTANT"})
+                    elif "Hội đồng" in quote:
+                        facts.append({"fact_id": f"F{i}", "text": quote, "source_refs": [ref],
+                                      "assertion_type": "COURT_FINDING", "importance": "IMPORTANT"})
+                    elif "Chấp nhận" in quote or "Buộc" in quote:
+                        facts.append({"fact_id": f"F{i}", "text": quote, "source_refs": [ref],
+                                      "assertion_type": "COURT_DECISION", "importance": "CRITICAL"})
+                result = {"facts": facts}
+                if task == "inventory":
+                    result["complete"] = True
+                return {"data": result}
+            if task == "generate":
+                before_attempt()
+                self.tasks.append(task)
+                generate_payloads.append(data)
+                generate_schemas.append(schema)
+                facts = data["ledger"]["facts"]
+                items = [{"item_id": f"S{i}", "text": f["text"], "fact_ids": [f["fact_id"]], "source_refs": f["source_refs"]}
+                         for i, f in enumerate(facts)]
+                return {"data": {
+                    "facts": {"status": "PRESENT", "items": items},
+                    "legal_issues": {"status": "NOT_STATED", "items": []},
+                    "arguments": {"status": "NOT_STATED", "items": []},
+                    "court_reasoning": {"status": "NOT_STATED", "items": []},
+                    "decision": {"status": "UNRESOLVED", "items": []},
+                }}
+            return super().generate_json(prompt, schema, before_attempt=before_attempt)
+
+    response = SummarizationService(MisplacingGenerateGateway()).run(FIXTURE.read_bytes(), "text/plain")
+    assert len(generate_payloads) == 1
+    item_def = generate_schemas[0]["$defs"]["SummaryItem"]
+    assert "fact_ids" in item_def["required"]
+    assert item_def["properties"]["fact_ids"]["minItems"] == 1
+    assert "fact_ids" not in StructuredSummary.model_json_schema()["$defs"]["SummaryItem"].get("required", [])
+    payload = generate_payloads[0]
+    assert "sections" in payload and "field_assignments" in payload
+    assert len(payload["field_assignments"]["arguments"]) == 1
+    assert len(payload["field_assignments"]["court_reasoning"]) == 1
+    assert len(payload["field_assignments"]["decision"]) == 2
+    assert response.status == "PASS"
+    assert response.summary is not None
+    assert response.summary.facts.status == "NOT_STATED" and response.summary.facts.items == []
+    assert len(response.summary.arguments.items) == 1
+    assert len(response.summary.court_reasoning.items) == 1
+    assert len(response.summary.decision.items) == 2
+    assert response.provenance["reassigned_item_count"] == 4
+    assert response.provenance["prompt_version"] == "judgment_summary_v2"
+
+
+@pytest.mark.req("FR10.6")
+def test_deterministic_qa_flags_court_decision_fact_outside_decision_field():
+    doc = identify_sections(parse_document(FIXTURE.read_bytes(), "text/plain", SummaryConfig()))
+    p_reason = next(p for p in doc.paragraphs if p.text.startswith("Hội đồng"))
+    p_dec = next(p for p in doc.paragraphs if p.text.startswith("Buộc"))
+    ref_reason = SourceRef(document_id=doc.document_id, paragraph_id=p_reason.paragraph_id,
+                           start=0, end=len(p_reason.text), quote=p_reason.text)
+    ref_dec = SourceRef(document_id=doc.document_id, paragraph_id=p_dec.paragraph_id,
+                        start=0, end=len(p_dec.text), quote=p_dec.text)
+    ledger = FactLedger(facts=[
+        JudgmentFact(fact_id="F_REASON", text=p_reason.text, assertion_type="COURT_FINDING",
+                     importance="IMPORTANT", source_refs=[ref_reason]),
+        JudgmentFact(fact_id="F_DEC", text=p_dec.text, assertion_type="COURT_DECISION",
+                     importance="CRITICAL", source_refs=[ref_dec]),
+    ])
+    summary = StructuredSummary(
+        facts=SummaryField(status="PRESENT", items=[
+            SummaryItem(item_id="S_BAD", text=p_dec.text, fact_ids=["F_DEC"], source_refs=[ref_dec]),
+        ]),
+        legal_issues=SummaryField(status="NOT_STATED", items=[]),
+        arguments=SummaryField(status="NOT_STATED", items=[]),
+        court_reasoning=SummaryField(status="PRESENT", items=[
+            SummaryItem(item_id="S_OK", text=p_reason.text, fact_ids=["F_REASON"], source_refs=[ref_reason]),
+        ]),
+        decision=SummaryField(status="PRESENT", items=[
+            SummaryItem(item_id="S_DEC", text=p_dec.text, fact_ids=["F_DEC"], source_refs=[ref_dec]),
+        ]),
+    )
+    issues = deterministic_qa(summary, ledger, doc)
+    misplaced = [i for i in issues if i.target_id == "S_BAD" and i.issue_type == "SEMANTIC_ERROR"]
+    assert len(misplaced) == 1
+    assert misplaced[0].severity == "MAJOR" and misplaced[0].repairable is True
+
+
+@pytest.mark.req("FR10.6")
+def test_field_routing_never_hides_missing_or_invalid_decision_items():
+    class OmittingGateway(FakeJsonGateway):
+        def generate_json(self, prompt, schema, *, before_attempt):
+            result = super().generate_json(prompt, schema, before_attempt=before_attempt)
+            if self.tasks[-1] == "generate":
+                result["data"]["decision"] = {"status": "UNRESOLVED", "items": []}
+            return result
+
+    omitted = SummarizationService(OmittingGateway()).run(FIXTURE.read_bytes(), "text/plain")
+    assert omitted.status == "QA_FAILED" and omitted.summary is None
+    assert any(i.issue_type == "DECISION_MISSING" and i.severity == "CRITICAL"
+               for i in omitted.verification_report.issues)
+
+    class WrongFactInDecisionGateway(FakeJsonGateway):
+        def generate_json(self, prompt, schema, *, before_attempt):
+            task, serialized = prompt.rsplit("\nTASK ", 1)[1].split("\nDATA\n", 1)
+            data = json.loads(serialized)
+            if task == "extract":
+                before_attempt()
+                self.tasks.append(task)
+                ref_reason = next(r for r in data["sources"] if "Hội đồng" in r["quote"])
+                ref_dec = next(r for r in data["sources"] if "Buộc" in r["quote"])
+                return {"data": {"facts": [
+                    {"fact_id": "F0", "text": ref_reason["quote"], "source_refs": [ref_reason],
+                     "assertion_type": "COURT_FINDING", "importance": "IMPORTANT"},
+                    {"fact_id": "F1", "text": ref_dec["quote"], "source_refs": [ref_dec],
+                     "assertion_type": "COURT_DECISION", "importance": "CRITICAL"},
+                ]}}
+            if task == "generate":
+                before_attempt()
+                self.tasks.append(task)
+                ledger_facts = data["ledger"]["facts"]
+                bad_fact = next(f for f in ledger_facts if f["assertion_type"] == "COURT_FINDING")
+                dec_fact = next(f for f in ledger_facts if f["assertion_type"] == "COURT_DECISION")
+                return {"data": {
+                    "facts": {"status": "NOT_STATED", "items": []},
+                    "legal_issues": {"status": "NOT_STATED", "items": []},
+                    "arguments": {"status": "NOT_STATED", "items": []},
+                    "court_reasoning": {"status": "NOT_STATED", "items": []},
+                    "decision": {"status": "PRESENT", "items": [
+                        {"item_id": "S_WRONG", "text": bad_fact["text"],
+                         "fact_ids": [bad_fact["fact_id"]], "source_refs": dec_fact["source_refs"]},
+                    ]},
+                }}
+            return super().generate_json(prompt, schema, before_attempt=before_attempt)
+
+    invalid_dec = SummarizationService(WrongFactInDecisionGateway()).run(FIXTURE.read_bytes(), "text/plain")
+    assert invalid_dec.status == "QA_FAILED" and invalid_dec.summary is None
+    assert any(i.target_id == "S_WRONG" and i.issue_type == "FACT_INVALID" and i.severity == "CRITICAL"
+               for i in invalid_dec.verification_report.issues)
+
+
+@pytest.mark.req("FR10.6")
+def test_contradictory_verifier_verdict_is_fail_closed_and_traced():
+    class ContradictoryVerifierGateway(FakeJsonGateway):
+        def generate_json(self, prompt, schema, *, before_attempt):
+            result = super().generate_json(prompt, schema, before_attempt=before_attempt)
+            if self.tasks[-1] == "verify" and result["data"]["supported_item_ids"]:
+                target = result["data"]["supported_item_ids"][0]
+                result["data"]["issues"].append({
+                    "issue_type": "CLAIM_UNSUPPORTED",
+                    "severity": "MAJOR",
+                    "target_id": target,
+                    "repairable": True,
+                })
+            return result
+
+    response = SummarizationService(
+        ContradictoryVerifierGateway(),
+        SummaryConfig(max_repair_attempts=0),
+    ).run(FIXTURE.read_bytes(), "text/plain")
+    assert response.status == "QA_FAILED" and response.summary is None
+    assert response.provenance["contradictory_verdict_count"] >= 1
+    unsupported_targets = [i.target_id for i in response.verification_report.issues if i.issue_type == "CLAIM_UNSUPPORTED"]
+    assert len(unsupported_targets) == len(set(unsupported_targets))
+
+
+def test_summarization_prompt_bumped_to_v2_while_v1_archived():
+    assert PROMPT_VERSION == "judgment_summary_v2"
+    assert PROMPT_PATH.name == "judgment_summary_v2.md"
+    assert PROMPT_PATH.is_file()
+    assert (PROMPT_PATH.parent / "judgment_summary_v1.md").is_file()
+
+
+@pytest.mark.req("FR10.6")
+def test_field_routing_deduplicates_exact_cross_field_echo_but_preserves_real_id_duplicates():
+    class EchoingGenerateGateway(FakeJsonGateway):
+        def generate_json(self, prompt, schema, *, before_attempt):
+            task, serialized = prompt.rsplit("\nTASK ", 1)[1].split("\nDATA\n", 1)
+            data = json.loads(serialized)
+            if task in {"extract", "inventory"}:
+                before_attempt()
+                self.tasks.append(task)
+                facts = []
+                for i, ref in enumerate(data["sources"]):
+                    quote = ref["quote"]
+                    if "Nguyên đơn" in quote:
+                        facts.append({"fact_id": f"F{i}", "text": quote, "source_refs": [ref],
+                                      "assertion_type": "PLAINTIFF_STATEMENT", "importance": "CRITICAL"})
+                    elif "Hội đồng" in quote:
+                        facts.append({"fact_id": f"F{i}", "text": quote, "source_refs": [ref],
+                                      "assertion_type": "COURT_FINDING", "importance": "CRITICAL"})
+                    elif "Chấp nhận" in quote or "Buộc" in quote:
+                        facts.append({"fact_id": f"F{i}", "text": quote, "source_refs": [ref],
+                                      "assertion_type": "COURT_DECISION", "importance": "CRITICAL"})
+                result = {"facts": facts}
+                if task == "inventory":
+                    result["complete"] = True
+                return {"data": result}
+            if task == "generate":
+                before_attempt()
+                self.tasks.append(task)
+                facts = data["ledger"]["facts"]
+                items = [{"item_id": f["fact_id"], "text": f["text"], "fact_ids": [f["fact_id"]], "source_refs": f["source_refs"]}
+                         for f in facts]
+                return {"data": {
+                    "facts": {"status": "PRESENT", "items": items},
+                    "legal_issues": {"status": "NOT_STATED", "items": []},
+                    "arguments": {"status": "PRESENT", "items": [items[0]]},
+                    "court_reasoning": {"status": "PRESENT", "items": [items[1]]},
+                    "decision": {"status": "PRESENT", "items": items[2:]},
+                }}
+            return super().generate_json(prompt, schema, before_attempt=before_attempt)
+
+    echo_resp = SummarizationService(EchoingGenerateGateway()).run(FIXTURE.read_bytes(), "text/plain")
+    assert echo_resp.status == "PASS" and echo_resp.summary is not None
+    assert echo_resp.summary.facts.status == "NOT_STATED" and echo_resp.summary.facts.items == []
+    assert len(echo_resp.summary.arguments.items) == 1
+    assert len(echo_resp.summary.court_reasoning.items) == 1
+    assert len(echo_resp.summary.decision.items) == 2
+    assert echo_resp.provenance["reassigned_item_count"] == 4
+
+    class RealDupIdGateway(FakeJsonGateway):
+        def generate_json(self, prompt, schema, *, before_attempt):
+            result = super().generate_json(prompt, schema, before_attempt=before_attempt)
+            if self.tasks[-1] == "generate":
+                dec_items = result["data"]["decision"]["items"]
+                dec_items[0]["item_id"] = "S_DUP"
+                dec_items[1]["item_id"] = "S_DUP"
+            return result
+
+    dup_resp = SummarizationService(RealDupIdGateway(), SummaryConfig(max_repair_attempts=0)).run(
+        FIXTURE.read_bytes(), "text/plain"
+    )
+    assert dup_resp.status == "QA_FAILED" and dup_resp.summary is None
+    assert any(i.issue_type == "ID_DUPLICATE" for i in dup_resp.verification_report.issues)
+
+
+def test_extract_task_instructions_isolates_active_task_and_keeps_preamble():
+    bundle = PROMPT_PATH.read_text(encoding="utf-8")
+    inv_prompt = extract_task_instructions(bundle, "inventory")
+    assert "Chỉ dùng dữ liệu nguồn được cung cấp." in inv_prompt
+    assert "inventory:" in inv_prompt
+    assert "generate:" not in inv_prompt and "repair:" not in inv_prompt
+    assert extract_task_instructions(bundle, "unknown_task") == bundle

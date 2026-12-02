@@ -24,7 +24,7 @@ from summarization.config import load_config  # noqa: E402
 from summarization.errors import SummaryError  # noqa: E402
 from summarization.evaluation import evaluate  # noqa: E402
 from summarization.manifest import canonical_hash, load_dataset  # noqa: E402
-from summarization.runtime import PROFILE_PATH, PROMPT_PATH  # noqa: E402
+from summarization.runtime import PROFILE_PATH, PROMPT_PATH, PROMPT_VERSION  # noqa: E402
 from summarization.parser import sha256  # noqa: E402
 
 
@@ -98,7 +98,7 @@ def preflight(args):
     effective = base.model_copy(update={"num_ctx": cfg.context_tokens, "num_predict": cfg.output_tokens})
     runtime = {runtime_key: effective.model_dump()[key] for key, runtime_key in CONFIG_TO_RUNTIME_FIELD_MAP.items()}
     runtime.update({"model_digest": args.model_digest, "ollama_version": args.ollama_version,
-                    "prompt_version": "judgment_summary_v1", "max_repair_attempts": cfg.max_repair_attempts,
+                    "prompt_version": PROMPT_VERSION, "max_repair_attempts": cfg.max_repair_attempts,
                     "allow_model_fallback": False})
     state = collect_git_state(ROOT)
     manifest = {"manifest_version": "summarization.run.v1", "task_type": "legal_judgment_summarization",

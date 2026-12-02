@@ -10,10 +10,22 @@ from summarization.checklist_qa import check_ledger, deterministic_qa, issue, re
 from summarization.config import SummaryConfig
 from summarization.context_planner import plan_context
 from summarization.errors import SummaryError
+from summarization.field_routing import group_facts_by_field, route_summary_items_by_ledger
 from summarization.parser import parse_document, sha256
 from summarization.release_gate import apply_patch, decide
-from summarization.runtime import Budget, ModelCaller, PROFILE_PATH, PROMPT_PATH
+from summarization.runtime import Budget, ModelCaller, PROFILE_PATH, PROMPT_PATH, PROMPT_VERSION
 from summarization.section_identifier import SectionLabels, identify_sections
+
+
+def _ledger_summary_schema() -> dict:
+    schema = StructuredSummary.model_json_schema()
+    item_def = schema["$defs"]["SummaryItem"]
+    required = list(item_def.get("required", []))
+    if "fact_ids" not in required:
+        required.append("fact_ids")
+    item_def["required"] = required
+    item_def["properties"]["fact_ids"]["minItems"] = 1
+    return schema
 
 
 class SummarizationService:
@@ -83,6 +95,8 @@ class SummarizationService:
         completed_inventories = True
         inventories = []
         ledger_facts = []
+        reassigned_item_count = 0
+        contradictory_verdict_count = 0
         started = begin("summarization_generate")
         if experiment == "A":
             summary = caller.call("generate", {"sources": [s.model_dump() for b in plan.batches for s in b.sources]}, StructuredSummary)
@@ -99,15 +113,23 @@ class SummarizationService:
                     fact.fact_id = f"{batch.batch_id}_F{i:04}"
                 ledger_facts.extend(ledger_part.facts)
             ledger = FactLedger(facts=ledger_facts)
-            summary = caller.call("generate", {"ledger": ledger.model_dump(), "protected_sources": [r.model_dump()
+            field_assignments = group_facts_by_field(ledger, doc)
+            summary = caller.call("generate", {"ledger": ledger.model_dump(),
+                                  "sections": section_map,
+                                  "field_assignments": field_assignments,
+                                  "protected_sources": [r.model_dump()
                                   for b in plan.batches for r in b.sources
-                                  if any(p.paragraph_id == r.paragraph_id and p.protected for p in doc.paragraphs)]}, StructuredSummary)
+                                  if any(p.paragraph_id == r.paragraph_id and p.protected for p in doc.paragraphs)]},
+                                  StructuredSummary, schema=_ledger_summary_schema())
+            summary, reassigned_item_count = route_summary_items_by_ledger(summary, ledger, doc)
         event("summarization_generate", started)
         # A/B are returned only to evaluator, not as falsely verified API responses.
         if experiment != "C":
             from summarization.evaluation import EvaluationDraft
             return EvaluationDraft(document_id=doc.document_id, summary=summary,
-                                   provenance=self._provenance(doc, caller, budget, plan, events, 0))
+                                   provenance=self._provenance(doc, caller, budget, plan, events, 0,
+                                                               reassigned_item_count=reassigned_item_count,
+                                                               contradictory_verdict_count=contradictory_verdict_count))
 
         started = begin("summarization_verify")
         # Inventory never sees the generated ledger or summary.
@@ -126,7 +148,9 @@ class SummarizationService:
             completed_inventories = False
 
         def verify(candidate):
+            nonlocal contradictory_verdict_count
             begin("summarization_verify")
+            contradictions = 0
             issues = deterministic_qa(candidate, ledger, doc)
             completed = []
             supported = set()
@@ -149,9 +173,22 @@ class SummarizationService:
                 inv_ids = {f.fact_id for f in inv.facts}
                 if not set(result.supported_item_ids) <= item_ids or not set(result.covered_fact_ids) <= inv_ids:
                     raise SummaryError("SUMMARY_GENERATION_FAILED")
-                # Only claims with valid refs inside this batch may be supported here.
+                unsupported_issue_ids = {
+                    p.target_id
+                    for p in result.issues
+                    if p.issue_type == "CLAIM_UNSUPPORTED" and p.target_id in item_ids
+                }
+                contradictory_ids = set(result.supported_item_ids) & unsupported_issue_ids
+                contradictions += len(contradictory_ids)
+                # Only claims with valid refs inside this batch and without contradictory verdicts may be supported here.
                 for item in candidate.all_items():
-                    if result.complete and item in relevant and item.item_id in result.supported_item_ids and all(valid_ref(r, doc, evidence) for r in item.source_refs):
+                    if (
+                        result.complete
+                        and item in relevant
+                        and item.item_id in result.supported_item_ids
+                        and item.item_id not in contradictory_ids
+                        and all(valid_ref(r, doc, evidence) for r in item.source_refs)
+                    ):
                         supported.add(item.item_id)
                 for fact in inv.facts:
                     if (fact.importance in {"CRITICAL", "IMPORTANT"} or fact.assertion_type == "COURT_DECISION") and fact.fact_id not in result.covered_fact_ids:
@@ -168,7 +205,9 @@ class SummarizationService:
                     issues.append(problem)
                 if result.complete and inv.complete and completed_inventories:
                     completed.append(batch.batch_id)
-            issues.extend(issue("CLAIM_UNSUPPORTED", item_id) for item_id in sorted(item_ids - supported))
+            contradictory_verdict_count = contradictions
+            existing_unsupported = {p.target_id for p in issues if p.issue_type == "CLAIM_UNSUPPORTED"}
+            issues.extend(issue("CLAIM_UNSUPPORTED", item_id) for item_id in sorted(item_ids - supported - existing_unsupported))
             # Apply the single profile policy to all issue origins, including
             # deterministic checks and missing-support aggregation.
             for problem in issues:
@@ -207,20 +246,27 @@ class SummarizationService:
             referenced = {r.paragraph_id for item in summary.all_items() for r in item.source_refs}
             sources = [SummarySource(paragraph_id=p.paragraph_id, page=p.page, text=p.text)
                        for p in doc.paragraphs if p.paragraph_id in referenced]
-        provenance = self._provenance(doc, caller, budget, plan, events, attempts)
+        provenance = self._provenance(
+            doc, caller, budget, plan, events, attempts,
+            reassigned_item_count=reassigned_item_count,
+            contradictory_verdict_count=contradictory_verdict_count,
+        )
         event("summarization_response", time.monotonic())
         return SummarizationResponse(request_id=request_id, document_id=doc.document_id,
                                      status=gate.status, summary=summary if released else None,
                                      verification_report=verification, sources=sources,
                                      error_code=None if released else "SUMMARY_QA_FAILED", provenance=provenance)
 
-    def _provenance(self, doc, caller, budget, plan, events, attempts):
+    def _provenance(self, doc, caller, budget, plan, events, attempts, *,
+                    reassigned_item_count: int = 0, contradictory_verdict_count: int = 0):
         return {"document_sha256": doc.document_sha256, "normalized_text_sha256": doc.normalized_text_sha256,
                 "parser_version": doc.parser_version, "path": plan.path,
                 "planned_batch_ids": [b.batch_id for b in plan.batches], "source_coverage_status": plan.source_coverage_status,
                 "logical_calls": budget.logical_calls, "physical_attempts": budget.attempts,
                 "reserved_token_upper_bound": budget.reserved_tokens, "calls": budget.calls,
-                "repair_attempts": attempts, "stages": events,
+                "repair_attempts": attempts, "reassigned_item_count": reassigned_item_count,
+                "contradictory_verdict_count": contradictory_verdict_count, "stages": events,
+                "prompt_version": PROMPT_VERSION,
                 "prompt_bundle_sha256": sha256(PROMPT_PATH.read_bytes().replace(b"\r\n", b"\n")),
                 "profile_sha256": sha256(PROFILE_PATH.read_bytes().replace(b"\r\n", b"\n")),
                 "model": self.gateway.config.model, "model_digest": getattr(self.gateway, "model_digest", None),

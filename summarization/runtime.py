@@ -10,8 +10,29 @@ from summarization.context_planner import token_upper_bound
 from summarization.errors import SummaryError
 from summarization.parser import sha256
 
-PROMPT_PATH = ROOT / "generation/prompts/summarization/judgment_summary_v1.md"
+PROMPT_VERSION = "judgment_summary_v2"
+PROMPT_PATH = ROOT / "generation/prompts/summarization/judgment_summary_v2.md"
 PROFILE_PATH = ROOT / "configs/profiles/family_judgment_v1.yaml"
+KNOWN_TASKS = ("extract", "inventory", "generate", "combined", "verify", "sections", "repair")
+
+
+def extract_task_instructions(bundle: str, task: str) -> str:
+    """Return shared preamble plus only the active task section when present."""
+    preamble: list[str] = []
+    sections: dict[str, list[str]] = {}
+    current: str | None = None
+    for line in bundle.splitlines():
+        matched = next((name for name in KNOWN_TASKS if line.startswith(f"{name}:")), None)
+        if matched is not None:
+            current = matched
+            sections[current] = [line]
+        elif current is None:
+            preamble.append(line)
+        else:
+            sections[current].append(line)
+    if task not in sections:
+        return bundle
+    return "\n".join([*preamble, "", *sections[task]])
 
 
 class JsonGateway(Protocol):
@@ -60,11 +81,16 @@ class ModelCaller:
         # prompt is checked again; this estimate is not measured tokenizer usage.
         overhead = max(token_upper_bound(json.dumps(m.model_json_schema(), ensure_ascii=False))
                        for m in (FactLedger, InventoryResult, SemanticVerdict, StructuredSummary, SummaryPatch))
-        return token_upper_bound(self.instructions + self.profile) + overhead + 512 + 2 * self.cfg.output_tokens
+        max_inst = max(
+            token_upper_bound(extract_task_instructions(self.instructions, t) + self.profile)
+            for t in ("extract", "inventory", "generate", "verify", "repair")
+        )
+        return max_inst + overhead + 512 + 2 * self.cfg.output_tokens
 
-    def call(self, task: str, payload: dict, model: type[BaseModel]):
-        schema = model.model_json_schema()
-        prompt = self.instructions + "\nDOMAIN PROFILE\n" + self.profile + "\nTASK " + task + "\nDATA\n" + json.dumps(payload, ensure_ascii=False)
+    def call(self, task: str, payload: dict, model: type[BaseModel], *, schema: dict | None = None):
+        schema = model.model_json_schema() if schema is None else schema
+        task_instructions = extract_task_instructions(self.instructions, task)
+        prompt = task_instructions + "\nDOMAIN PROFILE\n" + self.profile + "\nTASK " + task + "\nDATA\n" + json.dumps(payload, ensure_ascii=False)
         # Reserve schema bytes as well: Ollama's grammar implementation may add
         # schema instructions. Conservative accounting may reject early, never trim.
         cost = token_upper_bound(prompt) + token_upper_bound(json.dumps(schema, ensure_ascii=False))
