@@ -1,0 +1,76 @@
+"""Real router + mock pipeline on the Dev negative set v2 (FR1.1-AC2, FR1.4, FR1.6-AC1, FR1.9-AC2).
+
+Read-only use of ``evaluation/negative_set/dev_negative_queries_v2.jsonl``; no retrieval service or model."""
+from __future__ import annotations
+
+import json
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from orchestration.ask_service import AskService, RuleRouterAdapter
+from orchestration.events import ListEventSink
+from orchestration.fakes import FixtureSource, ScriptedGenerator, build_mock_pipeline
+from orchestration.response_builder import STANDARD_DISCLAIMER
+from schemas.models import AskRequest
+
+ROOT = Path(__file__).resolve().parents[2]
+NEGATIVE_SET = ROOT / "evaluation" / "negative_set" / "dev_negative_queries_v2.jsonl"
+ROWS = [json.loads(line) for line in NEGATIVE_SET.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def by_label(label: str) -> list[dict]:
+    return [row for row in ROWS if row["label"] == label]
+
+
+def run(query: str):
+    source, generator = FixtureSource(), ScriptedGenerator()
+    service = AskService(RuleRouterAdapter(), build_mock_pipeline(source=source, generator=generator),
+                         sink=ListEventSink(), today=lambda: date(2026, 11, 30))
+    return service.run(AskRequest(query=query)), source, generator
+
+
+def assert_disclaimer_once(response) -> None:
+    assert response.disclaimer == STANDARD_DISCLAIMER
+    for text in (response.answer, response.abstention_message):
+        assert STANDARD_DISCLAIMER not in (text or "")
+
+
+def test_negative_set_groups_have_the_sizes_the_srs_counts():
+    assert {label: len(by_label(label)) for label in ("non_legal", "legal_out_of_scope")} == {
+        "non_legal": 6, "legal_out_of_scope": 8}
+
+
+@pytest.mark.req("FR1.1-AC2")
+@pytest.mark.req("FR1.9-AC2")
+@pytest.mark.parametrize("row", by_label("non_legal"), ids=lambda row: row["id"])
+def test_non_legal_negative_questions_get_static_reply_without_retrieval_or_llm(row):
+    outcome, source, generator = run(row["question"])
+    response = outcome.response
+    assert (response.route, response.status, response.grounding_status) == ("NON_LEGAL", "SUCCESS", "NOT_RUN")
+    assert response.citations == [] and response.evidence == []
+    assert (source.calls, generator.calls) == (0, 0)
+    assert {event.stage for event in outcome.events} == {"router", "response"}
+    assert_disclaimer_once(response)
+
+
+@pytest.mark.req("FR1.4-AC1")
+@pytest.mark.req("FR1.4-AC2")
+@pytest.mark.req("FR1.9-AC2")
+@pytest.mark.parametrize("row", by_label("legal_out_of_scope"), ids=lambda row: row["id"])
+def test_out_of_scope_negative_questions_abstain_without_retrieval_or_llm(row):
+    outcome, source, generator = run(row["question"])
+    response = outcome.response
+    assert (response.route, response.status, response.error_code) == ("LEGAL_OUT_OF_SCOPE", "ABSTAIN", "ROUTE_POLICY")
+    assert (source.calls, generator.calls) == (0, 0)
+    assert "Hôn nhân và gia đình" in response.abstention_message
+    assert_disclaimer_once(response)
+
+
+@pytest.mark.req("FR1.6-AC1")
+def test_greeting_with_legal_question_takes_the_legal_branch():
+    outcome, source, generator = run("Chào bạn, cho hỏi tuổi kết hôn của nữ là bao nhiêu?")
+    assert outcome.route.router_route == "LEGAL_HNGD"
+    assert outcome.response.route == "LEGAL_IN_SCOPE"
+    assert source.calls == 1 and generator.calls == 1

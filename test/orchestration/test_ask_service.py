@@ -124,6 +124,7 @@ def test_empty_or_low_confidence_retrieval_stops_before_generation(marker, reaso
     assert response.answer is None and "2026-11-16" in response.abstention_message
 
 
+@pytest.mark.req("FR5.1-AC1")
 @pytest.mark.parametrize(("marker", "reason", "code"), [
     ("[mock:gate_fail]", "EVIDENCE_INDEX_OUTSIDE_CONTEXT", "CITATION_INVALID"),
     ("[mock:bad_json]", "LLM_OUTPUT_INVALID_JSON", "JSON_INVALID"),
@@ -223,10 +224,56 @@ def test_one_query_id_through_every_stage_and_no_text_in_events():
         assert text not in dumped
 
 
-def test_generated_query_ids_are_unique():
-    service, *_ = make_service()
-    ids = {ask(service).response.query_id for _ in range(5)}
-    assert len(ids) == 5 and all(i.startswith("q_") for i in ids)
+@pytest.mark.req("FR1.5-AC1")
+@pytest.mark.parametrize(("query", "status", "abstention_source"), [
+    (LEGAL, "SUCCESS", None),
+    (f"{LEGAL} [mock:low]", "ABSTAIN", "confidence_filter"),
+])
+def test_uncertain_scope_retrieves_and_lets_confidence_decide(query, status, abstention_source):
+    from schemas.models import map_router_route_to_canonical
+
+    class UncertainRouter(FixedRouter):
+        def route(self, *, query: str, query_id: str, as_of_date: str) -> RouteDecision:
+            return RouteDecision(route=map_router_route_to_canonical("LEGAL_SCOPE_UNCERTAIN"),
+                                 router_route="LEGAL_SCOPE_UNCERTAIN", reason_code="LEGAL_SCOPE_UNCERTAIN",
+                                 explanation="test", policy_version="test_v1", query_id=query_id,
+                                 action="LEGAL_RETRIEVAL", as_of_date=as_of_date)
+
+    service, source, _, _ = make_service(UncertainRouter("MIXED_REVIEW", "LEGAL_RETRIEVAL"))
+    outcome = ask(service, query)
+    assert (outcome.route.action, outcome.response.route) == ("LEGAL_RETRIEVAL", "MIXED_REVIEW")
+    assert source.calls == 1
+    assert outcome.response.status == status
+    assert outcome.rag.record.abstention_source == abstention_source
+
+
+@pytest.mark.req("FR7.1-AC2")
+def test_generated_query_ids_are_unique_and_request_id_is_echoed():
+    service, *_ = make_service(FixedRouter("NON_LEGAL", "GENERAL_CHAT"))
+    responses = [ask(service, request_id=f"client-{n}").response for n in range(1000)]
+    ids = {response.query_id for response in responses}
+    assert len(ids) == 1000 and all(i.startswith("q_") for i in ids)
+    assert [response.request_id for response in responses] == [f"client-{n}" for n in range(1000)]
+
+
+@pytest.mark.req("FR7.1-AC1")
+@pytest.mark.parametrize(("router", "min_events"), [
+    (FixedRouter("LEGAL_IN_SCOPE", "LEGAL_RETRIEVAL"), 10),
+    (FixedRouter("NON_LEGAL", "GENERAL_CHAT"), 2),
+    (FixedRouter("LEGAL_OUT_OF_SCOPE", "POLICY_ABSTENTION"), 2),
+])
+def test_session_id_is_on_every_event_of_the_request(router, min_events):
+    service, _, _, sink = make_service(router)
+    ask(service, session_id="sess-fr71")
+    assert len(sink.events) >= min_events
+    assert [e.masked_metadata.get("session_id") for e in sink.events] == ["sess-fr71"] * len(sink.events)
+
+
+@pytest.mark.req("FR7.1-AC1")
+def test_events_have_no_session_key_without_session_id():
+    service, _, _, sink = make_service()
+    ask(service)
+    assert sink.events and all("session_id" not in e.masked_metadata for e in sink.events)
 
 
 @pytest.mark.parametrize(("query", "as_of_date", "expected", "source"), [

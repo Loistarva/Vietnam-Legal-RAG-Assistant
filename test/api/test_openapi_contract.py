@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from api.export_openapi import SNAPSHOT, build_spec, render
 
 
@@ -13,6 +15,7 @@ def test_snapshot_matches_app():
         "api/openapi.json đã cũ: chạy python -m api.export_openapi rồi review thay đổi contract")
 
 
+@pytest.mark.req("IR2.3-AC2")
 def test_paths_methods_and_security():
     spec = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     assert set(spec["paths"]) == {"/api/v1/ask", "/api/v1/ask/stream", "/api/v1/health"}
@@ -30,6 +33,7 @@ def test_paths_methods_and_security():
     assert {"200", "401", "422", "500", "503", "504"} == set(ask["responses"])
 
 
+@pytest.mark.req("IR2.3-AC2")
 def test_request_and_response_use_shared_contract_models():
     spec = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
     ask = spec["paths"]["/api/v1/ask"]["post"]
