@@ -7,7 +7,7 @@
 | Người viết | Dev 5 |
 | Người duyệt | Tech Lead |
 | Trạng thái | Ready (bản thực dụng phục vụ nạp Corpus v3 580+ văn bản và Test v2 freeze) |
-| Sprint dự kiến | Sprint 14, đợt 3 (08–10/12/2026) |
+| Sprint dự kiến | GĐ3 (01–13/12), đợt 3 (08–10/12/2026) |
 | Owner code | Knowledge Base (Dev 1 dữ liệu, Dev 4 index); đợt gấp: Dev 5 viết công cụ `scripts/corpus_release.py`, mời Dev 1 và Dev 4 review. Dữ liệu và quyết định kho vẫn thuộc Dev 1 / TL |
 
 ## 1. Mục tiêu

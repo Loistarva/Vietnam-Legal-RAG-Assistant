@@ -359,6 +359,17 @@ def prepare_batch(
     ids, errors, initial_count = _load_input(Path(input_path))
     benchmark = build_benchmark_index(benchmark_data)
     queries, resolution_errors = resolve_queries(ids, benchmark)
+    if is_test:
+        from evaluation.test_run_freeze import _canonical_sha256, require_test_set_not_consumed
+
+        test_ids = [
+            query["query_id"] for query in queries
+            if str(benchmark[query["query_id"]].get("split", "")).casefold() == "test"
+        ]
+        try:
+            require_test_set_not_consumed(_canonical_sha256(benchmark_data), test_ids)
+        except ValueError as exc:
+            raise BatchInputError(str(exc)) from exc
     errors.extend(resolution_errors)
     stats = {
         "input_ids": initial_count,
