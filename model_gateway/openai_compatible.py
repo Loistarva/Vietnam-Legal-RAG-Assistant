@@ -177,11 +177,23 @@ class OpenAICompatibleGateway:
         usage = TokenUsage(input=_optional_non_negative_int(counts.get("prompt_tokens")),
                            output=_optional_non_negative_int(counts.get("completion_tokens")))
         context_truncated = bool(usage.input is not None and usage.input >= cfg.num_ctx)
+        # LiteLLM returns the requested alias in the body; the served deployment is in its headers.
+        headers = getattr(response, "headers", None)
+        served = _header_value(headers, "x-litellm-model-name")
+        if served is not None and served.strip():
+            model = served.strip()
+        attempted = (_header_value(headers, "x-litellm-attempted-fallbacks") or "0").strip()
         if model is None or not model.strip():
             model = cfg.model_alias
             fallback = "unknown"
+        elif attempted not in ("0", ""):
+            fallback = "fallback"
+        elif _model_key(model) == _model_key(cfg.primary_model_name):
+            fallback = "none"
+        elif _model_key(model) == _model_key(cfg.model_alias):
+            fallback = "unknown"
         else:
-            fallback = "none" if _model_key(model) == _model_key(cfg.primary_model_name) else "fallback"
+            fallback = "fallback"
         if structured_output:
             parsed = parse_structured_rag_output(raw, reason, max_evidence_index=max_evidence_index,
                                                  allowed_missing_facts=allowed_missing_facts)
@@ -192,7 +204,7 @@ class OpenAICompatibleGateway:
                              temperature=cfg.temperature, done_reason=reason,
                              context_truncated=context_truncated, token_usage=usage,
                              latency_ms=latency_ms, fallback_status=fallback, raw_response=raw, **parsed)
-        cost_header = _header_value(getattr(response, "headers", None), "x-litellm-response-cost")
+        cost_header = _header_value(headers, "x-litellm-response-cost")
         self._call.metadata = {
             "provider": "litellm", "cost_usd": self._cost(cost_header, model, usage),
             "pii_masked": self.last_pii_masked, "fallback_status": fallback,
