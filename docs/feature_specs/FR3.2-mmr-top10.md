@@ -130,6 +130,7 @@ Ngưỡng `min_top1_score = 0.5`, `min_evidence_score = 0.1` giữ nguyên. Khi 
 - **FR3.2-AC9** Given artifact precomputed chỉ có 5 hàng mỗi câu mà cấu hình cần 10, When nạp, Then lỗi nêu `query_id` và `rerank_output_k`, lượt chạy dừng (bổ sung FR2.10-AC1).
 - **FR3.2-AC10** Manifest của `scripts/run_rag_batch.py` và `retrieval_trace` ghi `rerank_output_k`, `max_evidence`, `mmr.enabled`, `mmr.lambda`, `mmr.similarity`, `threshold_config_version`.
 - **FR3.2-AC11** Given HEAD có cấu hình Top-10/MMR và `docs/test_run_config_freeze.json` đã cập nhật theo cấu hình đó, When gọi `verify_test_run` cho `scripts/run_final_test.py`, hoặc `scripts/run_rag_batch.py --allow-test-split` trên `data/benchmark/queries_test.json` (Test 30), Then cả hai từ chối trước câu đầu tiên với thông báo nêu `test30_v1` và D-12; `check_test_freeze_hashes` trên cùng HEAD vẫn thành công.
+- **FR3.2-AC12** Given `docs/freezes/consumed_test_sets.json` có `test30_v1`, When `scripts/run_rag_batch.py --allow-test-split` nhận (a) đủ 30 ID Test 30 theo thứ tự khác, (b) 29 ID trong số đó, (c) 1 ID Test 30 trộn với ID Test mới chưa dùng, Then cả ba bị từ chối trước câu đầu tiên với thông báo nêu `test30_v1`, D-12 và ID trùng; Given tập chỉ gồm ID Test mới không giao với `test_ids` của mọi tập đã dùng, Then không bị chốt này chặn.
 
 ## 6. Cách đo
 
