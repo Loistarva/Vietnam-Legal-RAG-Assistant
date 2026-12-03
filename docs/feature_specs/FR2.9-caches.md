@@ -67,7 +67,8 @@ Cặp diễn đạt lại đúng (0,968) và cặp khác nghĩa pháp lý (0,961
 ### 3.6. Xóa cache (FR8.9)
 
 - Khóa chứa `corpus_version` và hash cấu hình, nên đổi kho/cấu hình thì tự miss.
-- Thêm `python scripts/cache_admin.py flush --corpus-version <sha>` / `--all`; `scripts/corpus_release.py` (spec FR8.9-FR8.10) gọi `flush` cho phiên bản kho cũ. Với backend bộ nhớ, flush = khởi động lại API hoặc endpoint nội bộ không mở ra ngoài (không làm trong đợt GĐ3 (01–13/12)).
+- GĐ3 chỉ có backend bộ nhớ, sống trong tiến trình API. Một CLI riêng không chạm được bộ nhớ đó, nên **xóa cache = khởi động lại API**. API đọc `retrieval/config.yaml` lúc khởi động, nên kho mới chỉ được phục vụ sau khi restart; restart dựng lại ba backend rỗng (`orchestration/wiring.py::build_ask_service`), và FR2.6-AC1 kiểm collection khớp hash corpus của config ngay lúc khởi động. `scripts/corpus_release.py activate --confirm` không gọi flush; nó ghi `cache_invalidation = "api_restart_required"` và in bước restart (spec FR8.9-FR8.10 mục 3.4a). Endpoint flush nội bộ: không làm trong GĐ3.
+- `python scripts/cache_admin.py flush --corpus-version <sha>` / `--all` chỉ dùng cho backend được truyền vào (test, hoặc backend ngoài sau này). Chạy từ dòng lệnh khi không có backend ngoài thì **trả mã 2** và in rằng cache bộ nhớ nằm trong tiến trình API, cần restart; không được trả 0 như thể đã xóa.
 - TTL mặc định 24 giờ cho cả ba tầng.
 
 ### 3.7. Log, trace và SSE
@@ -104,6 +105,8 @@ Cặp diễn đạt lại đúng (0,968) và cặp khác nghĩa pháp lý (0,961
 - **NFR2.2-AC1** Given answer cache hit (backend bộ nhớ, API qua `TestClient`, 200 lần), Then p95 thời gian xử lý ở server (`timings.total_ms`) < 200 ms; với API live trên máy dev, p95 thời gian ở client < 200 ms cho 30 câu Dev30 hỏi lần hai (báo cáo ghi máy, D-10).
 - **FR2.9-AC8** Cache không lưu câu hỏi gốc: quét toàn bộ khóa và giá trị của backend sau 10 câu, không thấy nguyên văn câu hỏi; với backend ngoài (Redis giả), không thấy email/số điện thoại có trong câu trả lời giả.
 - **FR2.9-AC9** Given `scripts/cache_admin.py flush --corpus-version X` với backend giả hỗ trợ tiền tố, Then mọi khóa có tiền tố phiên bản X bị xóa, khóa phiên bản khác giữ nguyên (đáp ứng phần xóa cache của FR8.9; tách mã riêng để không trùng `FR8.9-AC3` của spec Corpus Release).
+- **FR2.9-AC10** Given `scripts/cache_admin.py flush --corpus-version X` (hoặc `--all`) chạy không có backend truyền vào, Then mã thoát 2 và stderr nêu cần khởi động lại API; không backend nào bị tạo rồi "xóa".
+- **FR2.9-AC11** Given `AskService` dựng bằng `build_ask_service` (mode mock, ba tầng bật) đã có mục trong answer, retrieval, prompt cache sau một câu SUCCESS, When dựng lại service như lúc API khởi động lại, Then ba backend của service mới rỗng và cùng câu hỏi đó là `miss` ở answer cache (pipeline chạy lại, đếm lời gọi generator = 1).
 
 ## 6. Cách đo
 
