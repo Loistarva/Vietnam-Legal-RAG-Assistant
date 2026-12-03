@@ -18,6 +18,9 @@ services:
     command: ["--config", "/app/config.yaml", "--port", "4000"]
     environment:
       OLLAMA_BASE_URL: "${OLLAMA_BASE_URL:-http://host.docker.internal:11434}"
+      # Required: this image refuses to start with an empty key. Clients send the same value
+      # as LEGAL_RAG_LITELLM_API_KEY (docs/operations/litellm_proxy.md). Kept optional here so
+      # `docker compose up -d` for Elasticsearch alone still works without it.
       LITELLM_MASTER_KEY: "${LITELLM_MASTER_KEY:-}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
