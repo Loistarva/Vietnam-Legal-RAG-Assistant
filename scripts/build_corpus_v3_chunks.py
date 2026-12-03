@@ -16,7 +16,7 @@ from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 import csv
 from datetime import date
-import importlib.util
+import importlib
 import json
 import os
 from pathlib import Path
@@ -348,16 +348,11 @@ def _normalize_parsed_articles(
     return cleaned_articles
 
 
-def _get_parser(staging_dir: Path) -> Any:
+def _get_parser() -> Any:
+    """Return the repo parser (``parser/parser.py``), imported once per process."""
     global _PARSER_MOD
     if _PARSER_MOD is None:
-        parser_path = staging_dir / "vendor/parser_testing.py"
-        spec = importlib.util.spec_from_file_location("parser_testing", parser_path)
-        assert spec and spec.loader
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[spec.name] = mod
-        spec.loader.exec_module(mod)
-        _PARSER_MOD = mod
+        _PARSER_MOD = importlib.import_module("parser.parser")
     return _PARSER_MOD
 
 
@@ -512,7 +507,7 @@ def build_structured_v3_doc(row: dict[str, str], staging_dir: Path) -> dict[str,
     articles: list[dict[str, Any]] = []
 
     if structure in ("ok", "ok_with_appendix", "body_only", "ok_short"):
-        parser_mod = _get_parser(staging_dir)
+        parser_mod = _get_parser()
         # Suppress verbose parser stdout inside worker processes.
         saved_stdout = sys.stdout
         try:

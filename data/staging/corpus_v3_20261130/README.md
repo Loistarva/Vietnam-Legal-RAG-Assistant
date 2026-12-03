@@ -1,26 +1,27 @@
 # Corpus v3 staging – "Hôn nhân gia đình và hành chính tư pháp"
 
-Staging snapshot for review – **not** the frozen corpus. Nothing here is read by the pipeline yet; `parser/cleaned_texts`, `document_versions.json`, freeze hashes and indexes are unchanged.
+Staging snapshot for review – **not** the frozen corpus. Only `scripts/build_corpus_v3_chunks.py` (Corpus v3 union, separate `data/chunking_output_v3/` and v3 indexes) reads it; `parser/cleaned_texts`, `document_versions.json`, freeze hashes and the v1 indexes are unchanged.
 
 **For reviewers:** start with `official_review_tracker.csv` (every document, P1→P4), `proposed_not_ready.csv` (10 docs not usable), `scope_review_periph.csv` / `scope_review_g3.md` / `drops.csv` (what was removed and why), `content_sample_check.md` (automatic check + checklist). Texts: `txt/` (national), `local/txt/` (local, disabled), `precedents/`, appendices in `appendix/`.
 
-**Rebuild:** the scripts expect the raw inputs outside the repo in `../corpus_crawl_2026-11-29/` (HF parquet ~4.3 GB, attachments, án lệ pages; not committed) and Python with pyarrow, pymupdf, python-docx. `vendor/parser_testing.py` is the parser of PR #76 (`fix/parser-terminal-articles`).
+**Rebuild:** this folder is the packaged output. The crawl/staging scripts are not in the repo (see "How this snapshot was built"); they need the raw inputs (HF parquet ~4.3 GB, attachments, án lệ pages) that are not committed either. The union chunks are rebuilt from this folder with `python -X utf8 scripts/build_corpus_v3_chunks.py`, which uses the repo parser `parser/parser.py`.
 
 Sources: HF `th1nhng0/vietnamese-legal-documents` (vbpl, CC BY 4.0),
 HF `nhn309261/vietnamese-legal-docs` (thuvienphapluat, CC BY 4.0), tapchitoaan.vn (án lệ),
 HF `tmquan/anle-toaan-gov-vn` (CC BY 4.0, án lệ 82/2025). Attribution is required when redistributing.
 
-## Run order
-1. `scripts/select_v3.py` – selection rules (vbpl linh_vuc + title rules + noise list) → `select_vbpl_raw.csv`
-2. `scripts/build_corpus_v3.py` – HTML→TXT, tvpl fallback/extras (`extra_selection.json`), dedupe vs the 85, old article-marker rewrite, parse with `vendor/parser_testing.py` (copy of `origin/testing` parser) → `txt/`, `manifest.csv`, `relationships.csv`, `parsed_scoped/`
-3. `scripts/fetch_anle.py`, `scripts/write_anle.py` – precedents → `precedents/`, `precedents_manifest.csv`
-4. `scripts/normalize_txt.py` – artefact fixes only (invisible chars, homoglyphs, pipe-only lines, attachment placeholders, merged / letter-spaced syllables, `Số:` header for the parser); idempotent; cumulative `normalization_log.csv`
-5. `scripts/appendix_mode.py` – appendices cut by the parser → `appendix/*.json`, `appendix_manifest.csv`
-6. `scripts/infer_status.py` – validity from vbpl relationships / VBHN base → `metadata_status.csv`
-7. `scripts/assemble_final.py` → **`corpus_final_manifest.csv`** (column `readiness`)
-8. `scripts/qa_check.py` → `qa_issues.csv`
+## How this snapshot was built
+The staging pipeline scripts were removed from the repo on 03/12/2026 (review on PR #77: scratch scripts with paths outside the repo, and a vendored copy of the parser). Their last committed version is PR #77 commit `278b224` (`git show 278b224:data/staging/corpus_v3_20261130/scripts/<name>.py`); Dev 5 keeps the working copy with the raw inputs. Order used:
+1. `select_v3.py` – selection rules (vbpl linh_vuc + title rules + noise list) → `select_vbpl_raw.csv`
+2. `build_corpus_v3.py` – HTML→TXT, tvpl fallback/extras (`extra_selection.json`), dedupe vs the 85, old article-marker rewrite, parse with the `origin/testing` parser (PR #76) → `txt/`, `manifest.csv`, `relationships.csv`, `parsed_scoped/`; hand drops (`SCOPE_DROPS`) → `drops.csv`
+3. `fetch_anle.py`, `write_anle.py` – precedents → `precedents/`, `precedents_manifest.csv`; `stage_local.py` – local documents → `local/`
+4. `normalize_txt.py` – artefact fixes only (invisible chars, homoglyphs, pipe-only lines, attachment placeholders, merged / letter-spaced syllables, `Số:` header for the parser); cumulative `normalization_log.csv`
+5. `appendix_mode.py` – appendices cut by the parser → `appendix/*.json`, `appendix_manifest.csv`
+6. `infer_status.py` – validity from vbpl relationships / VBHN base / `metadata_fixes.json` → `metadata_status.csv`
+7. `assemble_final.py` → **`corpus_final_manifest.csv`** (column `readiness`)
+8. `qa_check.py` → `qa_issues.csv`
 
-Rebuilding step 2 regenerates `txt/`; steps 4–8 must be rerun after it.
+One-off review tools (folder `tools_session1/` at the same commit) produced `topic_check.csv`, `scope_review_periph.csv`, `proposed_not_ready.csv` and `content_sample_check.md`. Manual corrections after the pipeline (03/12: three precedents, adoption TTHC validity) were applied directly to the files here and recorded in `metadata_fixes.json` / `precedents_manifest.csv`.
 
 ## Status (30/11/2026)
 659 rows including local documents: ready 449 · ready_verify_status 135 · ready_local_disabled 65 · not_ready 10 (5 attachment_missing, 5 no_content).
@@ -34,7 +35,7 @@ Peripheral scope review 30/11 (user-approved): 137 docs dropped (THADS outside c
 - 101 ready docs have no "Điều" structure (old circulars) → chunker sliding-window fallback, document-level citation only.
 - 135 ready docs (mostly tvpl/treaties) have no verified validity (`ready_verify_status`) → verify before as_of_date filtering.
 - Superseded consolidated texts (VBHN) are marked `vbhn_superseded_by_newer`; exclude them at index time.
-- Parser bugs ("CHỦ TỊCH QUỐC HỘI" case-insensitive; `find_articles` needing a capital after "Điều N.") fixed in PR #76 (`fix/parser-terminal-articles`, not merged yet); `vendor/parser_testing.py` is that branch's parser. Hiến pháp 2013 now 120/120 articles.
+- Parser bugs ("CHỦ TỊCH QUỐC HỘI" case-insensitive; `find_articles` needing a capital after "Điều N.") fixed in PR #76 (merged into `testing` 01/12/2026); `parser/parser.py` is that parser. Hiến pháp 2013 now 120/120 articles.
 - Superscript footnote markers can be glued to the preceding word ("bản chính1"), ~200 cases; not auto-fixed (form codes like CT01 must stay).
 - Tone-mark placement (hoà/hòa, Uỷ/Ủy) is left as in the source; normalize on both index and query side in retrieval if needed.
 
