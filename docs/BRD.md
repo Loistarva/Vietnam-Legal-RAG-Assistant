@@ -1,10 +1,10 @@
-# BRD — Vietnam Legal RAG Assistant (phân hệ Hôn nhân và Gia đình)
+# BRD — Vietnam Legal RAG Assistant (Hôn nhân và gia đình, tư pháp và dân sự liên quan)
 
 | Thuộc tính | Giá trị |
 | --- | --- |
 | Mã tài liệu | `VN-LEGAL-RAG-BRD` |
-| Phiên bản | **2.2.0 — tích hợp phân hệ Tóm tắt bản án pháp luật (25/11/2026), kế thừa bản 2.1.1 (duyệt 20/11/2026) và baseline 2.1 (duyệt 16/11/2026)** |
-| Tài liệu liên quan | [SRS 2.2.0](SRS.md) · [Ma trận truy vết và trạng thái](requirements_traceability.md) · sơ đồ [system_architecture.drawio](../architecture/system_architecture.drawio) |
+| Phiên bản | **2.3.0 — mở phạm vi hỏi đáp sang ba nhóm lĩnh vực G1–G3 theo SRS 2.4.0 (D-21), 03/12/2026; kế thừa 2.2.0 (25/11/2026), 2.1.1 (duyệt 20/11/2026) và baseline 2.1 (duyệt 16/11/2026)** |
+| Tài liệu liên quan | [SRS 2.4.0](SRS.md) · [Ma trận truy vết và trạng thái](requirements_traceability.md) · sơ đồ [system_architecture.drawio](../architecture/system_architecture.drawio) |
 | Người duyệt | Tech Lead / PM |
 
 BRD trả lời **vì sao** làm dự án và **thế nào là thành công**. Hệ thống làm gì nằm ở SRS; đã làm đến đâu nằm ở ma trận truy vết.
@@ -16,14 +16,15 @@ BRD trả lời **vì sao** làm dự án và **thế nào là thành công**. H
 | 2.1 | 16/11/2026 | Tech Lead duyệt làm baseline cùng mục tiêu KPI. BRD cho toàn dự án, bám sơ đồ kiến trúc: mục tiêu, năng lực nghiệp vụ, quy tắc nghiệp vụ, ba giai đoạn, KPI có định nghĩa, tập đo và mục tiêu. |
 | 2.1.1 | 20/11/2026 | Tập đo của BO-02, BO-03 đổi từ "Tập A/B" sang A/B trên Test 30 (SRS D-12, Tech Lead duyệt 20/11/2026), vì Dev30 đã được dùng để chỉnh prompt. Mục tiêu KPI không đổi. |
 | 2.2.0 | 25/11/2026 | Tích hợp phân hệ Tóm tắt bản án pháp luật HNGĐ: bổ sung mục tiêu & KPI (`BO-JS-01`–`BO-JS-08`, gồm rubric `Expert Quality`), năng lực nghiệp vụ (`BC-12`), quy tắc nghiệp vụ (`BR-JS-09`, `BR-JS-11`), và đồng bộ phạm vi sản phẩm với SRS 2.2.0. |
+| 2.3.0 | 03/12/2026 | Mở phạm vi hỏi đáp pháp luật từ HNGĐ sang ba nhóm lĩnh vực của Corpus v3 (HNGĐ và hộ tịch; hành chính tư pháp; dân sự liên quan) theo SRS 2.4.0 bảng 1.2.1 và D-21: sửa mục 1, `BC-01`, `BC-02`, mục 5.3, `BR-04`. Mục 3 ghi tập đo trên Corpus v3 (SRS D-22). Mục tiêu KPI không đổi; phân hệ Tóm tắt bản án giữ phạm vi bản án HNGĐ. |
 
 ---
 
 ## 1. Tóm tắt
 
-Người dân và người học luật khó tra cứu đúng quy định Hôn nhân và Gia đình: văn bản bị sửa đổi, thay thế nhiều lần, và câu trả lời phụ thuộc vào thời điểm xảy ra sự việc. Model ngôn ngữ dùng một mình thường bịa số điều luật, lẫn luật cũ và luật mới, hoặc trả lời theo luật nước ngoài.
+Người dân và người học luật khó tra cứu đúng quy định về hôn nhân và gia đình, hộ tịch, các thủ tục tư pháp và quan hệ dân sự liên quan: văn bản bị sửa đổi, thay thế nhiều lần, và câu trả lời phụ thuộc vào thời điểm xảy ra sự việc. Model ngôn ngữ dùng một mình thường bịa số điều luật, lẫn luật cũ và luật mới, hoặc trả lời theo luật nước ngoài.
 
-Dự án xây một trợ lý hỏi đáp pháp luật HNGĐ: chỉ trả lời khi có căn cứ trong kho văn bản đã kiểm định, trích dẫn tới Điều/Khoản/Điểm, áp dụng văn bản có hiệu lực tại ngày tra cứu, hỏi lại khi thiếu dữ kiện và từ chối khi ngoài phạm vi. Hệ thống được xây theo kiến trúc Agentic RAG trong sơ đồ dự án, gồm bảy phân hệ: Web UI, API, Agent, Retrieval, LLM, Knowledge Base, Evaluation & Logging.
+Dự án xây một trợ lý hỏi đáp pháp luật trong ba nhóm lĩnh vực (HNGĐ và hộ tịch; hành chính tư pháp; dân sự liên quan; SRS bảng 1.2.1): chỉ trả lời khi có căn cứ trong kho văn bản đã kiểm định, trích dẫn tới Điều/Khoản/Điểm, áp dụng văn bản có hiệu lực tại ngày tra cứu, hỏi lại khi thiếu dữ kiện và từ chối khi ngoài phạm vi. Hệ thống được xây theo kiến trúc Agentic RAG trong sơ đồ dự án, gồm bảy phân hệ: Web UI, API, Agent, Retrieval, LLM, Knowledge Base, Evaluation & Logging.
 
 ## 2. Bối cảnh và vấn đề
 
@@ -47,7 +48,7 @@ Dự án xây một trợ lý hỏi đáp pháp luật HNGĐ: chỉ trả lời 
 
 ## 3. Mục tiêu và KPI
 
-Định nghĩa metric theo `evaluation/metric_definitions_v1.md`. Kết luận dựa trên tập Test hoặc chấm mù; Dev đã dùng để chỉnh chỉ để theo dõi. Mọi so sánh trên tập nhỏ phải kèm khoảng tin cậy. Với BO-02 và BO-03, tập A/B dùng để kết luận là Test 30 theo SRS D-12; Dev30 đã dùng để chỉnh prompt nên chỉ để theo dõi. Số đo hiện tại xem [ma trận truy vết, mục KPI](requirements_traceability.md#kpi).
+Định nghĩa metric theo `evaluation/metric_definitions_v1.md`. Kết luận dựa trên tập Test hoặc chấm mù; Dev đã dùng để chỉnh chỉ để theo dõi. Mọi so sánh trên tập nhỏ phải kèm khoảng tin cậy. Với BO-02 và BO-03, tập A/B dùng để kết luận là Test 30 theo SRS D-12; Dev30 đã dùng để chỉnh prompt nên chỉ để theo dõi. Trên Corpus v3, tập Test là Test v2 (150 câu có căn cứ + 60 câu âm) và Dev v2 dùng để chỉnh (SRS D-22). Số đo hiện tại xem [ma trận truy vết, mục KPI](requirements_traceability.md#kpi).
 
 | Mã | Mục tiêu nghiệp vụ | KPI | Tập đo | Mục tiêu | GĐ đo lần đầu |
 | --- | --- | --- | --- | --- | --- |
@@ -129,8 +130,8 @@ Mục tiêu trong bảng được Tech Lead duyệt ngày 16/11/2026 (SRS D-08).
 
 | Mã | Năng lực | Phân hệ trên sơ đồ | SRS |
 | --- | --- | --- | --- |
-| BC-01 | Hỏi đáp pháp luật HNGĐ có trích dẫn | Agent, Retrieval, LLM | FR2, FR4, FR5 |
-| BC-02 | Phân luồng câu hỏi: xã giao, ngoài phạm vi, pháp lý HNGĐ | Agent (Heuristic Fast-Path, SuperRouter) | FR1 |
+| BC-01 | Hỏi đáp pháp luật trong phạm vi SRS bảng 1.2.1 (HNGĐ và hộ tịch, hành chính tư pháp, dân sự liên quan) có trích dẫn | Agent, Retrieval, LLM | FR2, FR4, FR5 |
+| BC-02 | Phân luồng câu hỏi: xã giao, ngoài phạm vi, pháp lý trong phạm vi | Agent (Heuristic Fast-Path, SuperRouter) | FR1 |
 | BC-03 | Áp dụng pháp luật theo ngày tra cứu | Retrieval (Metadata & Temporal Pre-filter), Knowledge Base | FR2.1, FR2.4, FR8.7 |
 | BC-04 | Hỏi lại khi thiếu dữ kiện, từ chối khi không có căn cứ | Agent (Active Clarification, Policy Abstention) | FR3, FR5.5 |
 | BC-05 | Xem nguyên văn căn cứ và hiệu lực | Web UI (Citations & Evidence Panel) | IR1.4, FR5.4 |
@@ -154,7 +155,7 @@ Lịch cụ thể theo sprint nằm trong kế hoạch sprint; kế hoạch ch�
 
 ### 5.3. Ngoài phạm vi
 
-- Lĩnh vực pháp luật khác HNGĐ (hệ thống từ chối).
+- Lĩnh vực pháp luật ngoài SRS bảng 1.2.1, ví dụ hình sự, giao thông, thuế, đất đai, lao động, doanh nghiệp (hệ thống từ chối).
 - Phân tích tài liệu hoặc hình ảnh cá nhân ngoài phạm vi bản án pháp luật HNGĐ dạng PDF có text / TXT (tệp PDF scan cần OCR và hồ sơ cá nhân khác vẫn nằm ngoài phạm vi).
 - Tư vấn thay luật sư, soạn đơn từ, đại diện pháp lý.
 - Ứng dụng di động riêng.
@@ -168,7 +169,7 @@ Lịch cụ thể theo sprint nằm trong kế hoạch sprint; kế hoạch ch�
 | BR-01 | Không có căn cứ trong kho thì không đưa kết luận pháp lý; hỏi lại hoặc từ chối. | FR3, FR5 |
 | BR-02 | Chỉ áp dụng pháp luật Việt Nam trong kho đã kiểm định; không dùng kiến thức luật nước ngoài. | FR4.4, FR5.2 |
 | BR-03 | Áp dụng văn bản có hiệu lực tại ngày tra cứu. Ngày xác định theo thứ tự: ngày nêu trong câu hỏi → ngày người dùng chọn → hôm nay; người dùng luôn thấy ngày đã áp dụng. | FR2.1, FR2.4, IR1.2 |
-| BR-04 | Câu hỏi ngoài HNGĐ bị từ chối và nói rõ phạm vi; câu không phải pháp lý được trả lời xã giao, không kết luận pháp lý. | FR1 |
+| BR-04 | Câu hỏi ngoài phạm vi (SRS bảng 1.2.1) bị từ chối và nói rõ phạm vi; câu không phải pháp lý được trả lời xã giao, không kết luận pháp lý. | FR1 |
 | BR-05 | Mọi phản hồi có câu: *"Thông tin chỉ mang tính tham khảo, không thay thế tư vấn pháp lý chuyên nghiệp."* | FR5.8 |
 | BR-06 | Câu trả lời chỉ tới người dùng sau khi qua kiểm duyệt căn cứ, kể cả khi lấy từ cache. | FR5.1, FR6.5 |
 | BR-07 | Trích dẫn ghi số hiệu văn bản và Điều/Khoản/Điểm, do hệ thống ghép từ metadata. | FR4.5, FR4.7 |
