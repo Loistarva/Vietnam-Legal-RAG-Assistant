@@ -15,6 +15,8 @@ API_KEY = "test-key-0123456789abcdef"  # same as test/api/conftest.py
 BODY = {"query": "Nam phải đủ bao nhiêu tuổi để kết hôn?"}
 
 
+@pytest.mark.req("IR2.2-AC1")
+@pytest.mark.req("NFR3.1-AC1")
 def test_missing_key_is_401_before_pipeline(api):
     response = api.client.post("/api/v1/ask", json=BODY)
     assert response.status_code == 401
@@ -23,6 +25,8 @@ def test_missing_key_is_401_before_pipeline(api):
     assert (api.source.calls, api.generator.calls) == (0, 0)
 
 
+@pytest.mark.req("IR2.2-AC1")
+@pytest.mark.req("NFR3.1-AC1")
 @pytest.mark.parametrize("key", ["wrong-key-0123456789abc", "", "   ", API_KEY[:-1]])
 def test_wrong_or_empty_key_is_rejected_before_pipeline(api, key):
     response = api.client.post("/api/v1/ask", json=BODY, headers={"X-API-Key": key})
@@ -44,6 +48,7 @@ def test_auth_check_runs_before_body_validation(api):
     assert api.client.post("/api/v1/ask", json={"bad": 1}).status_code == 401
 
 
+@pytest.mark.req("IR2.2-AC2")
 def test_key_never_appears_in_response_or_events(api):
     for key in (API_KEY, "wrong-key-0123456789abc"):
         response = api.client.post("/api/v1/ask", json=BODY, headers={"X-API-Key": key})

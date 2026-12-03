@@ -59,8 +59,8 @@ def ask(request: Request, body: AskRequest = Depends(validated_ask_request),
         slots: threading.BoundedSemaphore = Depends(get_slots)) -> JSONResponse:
     started = time.perf_counter()
     query_id = request.state.query_id
-    events = StageEmitter(query_id, service.sink)
-    events.emit("api", "request_received", "accepted", request_id=body.request_id, session_id=body.session_id)
+    events = StageEmitter(query_id, service.sink, context={"session_id": body.session_id})
+    events.emit("api", "request_received", "accepted", request_id=body.request_id)
     with slots:
         outcome = service.run(body, query_id=query_id)
     response = outcome.response

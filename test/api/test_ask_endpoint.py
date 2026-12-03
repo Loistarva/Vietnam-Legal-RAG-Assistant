@@ -15,6 +15,7 @@ def post(api, body, **kwargs):
     return api.client.post("/api/v1/ask", json=body, headers=kwargs.pop("headers", api.auth), **kwargs)
 
 
+@pytest.mark.req("IR2.3-AC1")
 def test_health_needs_no_key_and_no_pipeline_call(api):
     response = api.client.get("/api/v1/health")
     assert response.status_code == 200
@@ -128,6 +129,9 @@ def test_too_long_query_is_rejected_before_pipeline(make_api):
     assert api.source.calls == 0
 
 
+@pytest.mark.req("FR1.7-AC1")
+@pytest.mark.req("FR1.7-AC2")
+@pytest.mark.req("IR2.1-AC2")
 @pytest.mark.parametrize("path", ["/api/v1/ask", "/api/v1/ask/stream"])
 @pytest.mark.parametrize(("query", "status"), [("x" * 2000, 200), ("x" * 2001, 422), (123, 422)])
 def test_query_validation_at_default_limit(api, path, query, status):

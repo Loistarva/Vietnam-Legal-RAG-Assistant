@@ -10,15 +10,17 @@
 |---|---:|---|
 | `[mock:http401]` | 401 | **PASS.** UI hiển thị thông báo lỗi gọi API và disclaimer. [Ảnh 401/422](screenshots/401_422_error.png) |
 | `[mock:http422]` | 422 | **PASS.** UI hiển thị thông báo lỗi và đoạn hội thoại trước đó vẫn còn. [Ảnh 401/422](screenshots/401_422_error.png) |
-| `[mock:error]` | 500 | **PASS.** UI báo hệ thống đang bận, hiển thị disclaimer và Evidence Panel báo không có căn cứ. [Ảnh HTTP 500](screenshots/error.png) |
-| `[mock:http503]` | 503 | **PASS.** UI hiển thị “API gặp lỗi” và thông báo “Mô phỏng Qwen không kết nối được.”, kèm disclaimer và Evidence Panel báo không có căn cứ. [Ảnh HTTP 503](screenshots/http503.png) |
-| `[mock:timeout]` | 504 | **PASS.** UI hiển thị “Mô phỏng Qwen timeout.”, disclaimer và Evidence Panel báo không có căn cứ. [Ảnh HTTP 504](screenshots/timeout.png) |
+| `[mock:error]` | 500 | **PASS.** UI báo hệ thống đang bận, hiển thị disclaimer và ẩn Evidence Panel. [Ảnh trạng thái ERROR trên UI hiện tại](screenshots/error.png) |
+| `[mock:http503]` | 503 | **PASS.** UI hiển thị “API gặp lỗi” và thông báo “Mô phỏng Qwen không kết nối được.”, kèm disclaimer. Evidence Panel được ẩn. [Ảnh ngày 26/11, trước khi ẩn panel](screenshots/http503.png) |
+| `[mock:timeout]` | 504 | **PASS.** UI hiển thị “Mô phỏng Qwen timeout.” và disclaimer. Evidence Panel được ẩn. [Ảnh ngày 26/11, trước khi ẩn panel](screenshots/timeout.png) |
 | `[mock:network_timeout]` | — | **PASS.** UI báo API phản hồi quá chậm. Người kiểm thử xác nhận lịch sử chat vẫn còn trong cùng phiên Streamlit. [Ảnh client timeout](screenshots/network_timeout.png) |
 | `[mock:gate_fail]` | 200 | **PASS với mock.** Phản hồi có `status=ABSTAIN`, `grounding_status=FAIL` và `answer` rỗng. UI hiển thị thông báo từ chối và Evidence Panel báo không có căn cứ. Việc backend thật loại bỏ bản nháp sẽ được kiểm tra trong live E2E. [Ảnh Gate FAIL](screenshots/gatefail.png) |
 
 Ở bản chụp ngày 26/11, UI dùng chung thông báo cho 401 và 422. Bản sửa hiện tại hiển thị thông báo theo `error_code` và thêm disclaimer ngay trong lượt lỗi phía client.
 
 Các ảnh mock không hiển thị giá trị API key. Kết quả kiểm tra log trong chế độ API nằm ở mục live E2E bên dưới.
+
+Ngày 29/11, Streamlit AppTest qua Mock URL xác nhận cả ba ca HTTP 500, 503 và 504 hiển thị thông báo lỗi và disclaimer, đồng thời ẩn Evidence Panel.
 
 ## Kiểm tra điểm trích dẫn trên UI
 
@@ -52,7 +54,7 @@ Chọn **Demo (mock)**. Gửi từng marker trong bảng và đối chiếu mã 
 .\.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider test/frontend
 ```
 
-**Kết quả test frontend sau bản sửa:** 37 passed.
+**Kết quả test frontend sau bản sửa ngày 29/11:** 47 passed.
 
 **Live E2E ngày 26/11/2026 (Dev 5): 13/13 đạt.** API nhánh `testing` tại `7d3c174` dùng ES, Qdrant và Ollama `qwen2.5:7b` với contract `week10_v1.1`. UI tại `5769645` chạy `scripts/run_live_e2e.py` bằng Streamlit AppTest với **API → Local**.
 
@@ -61,4 +63,4 @@ Chọn **Demo (mock)**. Gửi từng marker trong bảng và đối chiếu mã 
 - **Log** — Có đủ stage theo `query_id`. Không thấy API key trong log.
 - **Kiểm tra bổ sung** — Cloud có URL gọi được API. Mock URL trả đúng các ca success, 503, 401 và timeout 1 giây. `ERROR` và `NEEDS_CLARIFICATION` hiển thị đúng trường.
 
-Kết quả 13/13 đánh giá bản UI `5769645`. Các bản sửa sau review được kiểm thử bằng bộ test frontend ở trên. FR4.3-AC2 về nhãn hiệu lực tại `as_of_date` được theo dõi trong Sprint 12 (Dev 2).
+Kết quả 13/13 đánh giá bản UI `5769645`. Các bản sửa sau review được kiểm thử bằng bộ test frontend ở trên. Trong Sprint 12, Dev 2 đã cập nhật nhãn “Hiệu lực tại …” (FR4.3-AC2) để tính theo `effective_from` và `effective_to` tại `as_of_date`. Trường `validity_status` được hiển thị riêng dưới nhãn “Tình trạng hiện nay”. Ca văn bản năm 1986 tại ngày `1995-06-01` đã qua test tự động và còn chờ xác nhận với API thật. [Ma trận truy vết](../../docs/requirements_traceability.md)
