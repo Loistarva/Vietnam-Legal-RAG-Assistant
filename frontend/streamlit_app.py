@@ -44,6 +44,7 @@ FALLBACK_DISCLAIMER = (
 REQUEST_ERROR_MESSAGES = {
     "AUTH_REQUIRED": "API từ chối xác thực. Hãy kiểm tra API key.",
     "INVALID_REQUEST": "API từ chối yêu cầu. Hãy kiểm tra dữ liệu nhập và giới hạn 2.000 ký tự của câu hỏi.",
+    "INTERNAL_ERROR": "API gặp lỗi khi xử lý yêu cầu. Vui lòng thử lại sau.",
 }
 
 
