@@ -43,7 +43,7 @@ Hai loại hoãn được ghi khác nhau trong SRS 2.3.0:
 | 1 | 02–04/12 | `FR3.2` MMR + Top-10 (cập nhật `reranking/config.yaml`, 4 script, freeze manifest); `FR2.2` Metadata Filter Extraction; `FR6.3` LiteLLM Proxy (Docker) + `OpenAICompatibleGateway` | Đợt 0 xong |
 | 2 | 05–07/12 | `NFR3.2` Rate Limiter; `FR2.9` + `FR6.5` Exact-match Caches | Đợt 1 xong (`FR3.2` + `FR6.3` đã merge) |
 | 3 | 08–10/12 | `FR7` + `FR3.5` SQLite Sessions & Multi-turn Clarification 2 vòng; `FR8.9`/`FR8.10` Corpus Release CLI | Đợt 2 xong (nối 1 lần với Cache & Rate Limit) |
-| 4 | 11–13/12 | Nạp Corpus v3 (580+ văn bản) qua `corpus_release.py`, cập nhật Test v2 freeze, đo Dev-45/Dev30, live E2E, cập nhật ma trận truy vết & báo cáo | Đợt 1–3 xong |
+| 4 | 04–13/12 | SRS 2.4.0 và BRD 2.3.0 mở phạm vi sang G1–G3 (D-21); Router v6 (Dev 4) và prompt phiên bản mới (Dev 3) theo SRS bảng 1.2.1; nạp Corpus v3 (595 văn bản) qua `corpus_release.py` (D-23); chỉnh tham số trên Dev v2 (D-22); duyệt chéo và đóng băng Test v2; chạy official Test v2; live E2E; cập nhật ma trận truy vết và báo cáo | Đợt 1–3 merge; Router v6 đóng băng trước 07/12, nếu không thì theo phương án B của D-21 |
 
 Mỗi khối ra PR riêng base `testing`. Một khối xong khi đạt mục *Bằng chứng khi xong* của spec đó.
 
@@ -68,10 +68,12 @@ Mỗi khối ra PR riêng base `testing`. Một khối xong khi đạt mục *B�
 
 ## 4. Chính sách đo khi chuyển sang Corpus v3 / Test v2
 
-Test 30 v1 (28 văn bản) đã đóng băng và không chạy lại trên cấu hình mới (D-12). Khi hiệu chỉnh tham số GĐ3 (λ của MMR, quy tắc metadata extraction…):
+Test 30 v1 (28 văn bản) đã đóng băng và không chạy lại trên cấu hình mới (D-12). Từ SRS 2.4.0, chính sách đo theo D-22 và D-23:
 
-- Trước khi Corpus v3 merge: chọn tham số trên **tập chỉnh Dev-45** (45 câu `source_checked` trong `data/benchmark/queries_dev.json` trừ 30 ID official `evaluation/manifests/dev_gold_30_manifest.json`, cộng tập câu âm v2 `evaluation/negative_set/dev_negative_queries_v2.jsonl`). Ghi SHA-256 danh sách ID vào báo cáo.
-- Sau khi Corpus v3 (580+ văn bản) merge: chạy lại `scripts/corpus_release.py regress` trên Dev-45, kiểm tra Gold anchor, rồi khóa Test v2 mới cho đánh giá KPI cuối.
+- **Tập chỉnh tham số trên Corpus v3 là Dev v2** (300 Positive + 60 Negative của Benchmark v2), thay Dev-45. Mọi tham số GĐ3 (ngưỡng tin cậy, λ của MMR, quy tắc metadata extraction, bộ luật router v6) chọn trên Dev v2. Ghi SHA-256 danh sách ID vào báo cáo. Dev-45 chỉ còn là hồ sơ của các lượt chỉnh trên Corpus v1.
+- **Phát hành Corpus v3** qua `scripts/corpus_release.py` (`stage` → `index` → `regress` → `approve` → `activate`) với sổ duy nhất `data/reference/corpus_releases.json`; `regress` chạy trên Dev v2. Không dùng `scripts/register_corpus_v3_release.py` của PR #77.
+- **File chunk của Corpus v3** (`chunks_v3.jsonl`, khoảng 267 MB) không đưa lên git: dựng lại bằng `scripts/build_corpus_v3_chunks.py`, so SHA-256 với sổ release trước khi `index`.
+- **Test v2** (150 Positive + 60 Negative) đóng băng bằng hash sau khi duyệt chéo xong, chạy official một lần cho mỗi cấu hình đã khóa; sau lượt chạy, thêm SHA vào `docs/freezes/consumed_test_sets.json` trong cùng PR kết quả (mục 3 điểm 5).
 - Dev30 chỉ để theo dõi, không dùng chọn tham số. Báo cáo ghi rõ cấu hình máy chạy (`D-10`; máy dev: Windows 11, RTX 3050 Ti 4 GB, Qwen 2.5 7B qua Ollama).
 
 ## 5. Thay đổi contract và SRS cần làm ở Đợt 0
