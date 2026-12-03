@@ -443,19 +443,33 @@ def preflight_ollama() -> dict[str, Any]:
     }
 
 
+def _configured_corpus_path(retrieval_config: Path) -> Path:
+    """Corpus the run actually opens (``retrieval.corpus_path``), so the manifest names the active release."""
+    import yaml
+
+    try:
+        configured = (yaml.safe_load(retrieval_config.read_text(encoding="utf-8")) or {}).get("retrieval", {})
+        value = configured.get("corpus_path") or "data/chunking_output/chunks.jsonl"
+    except (OSError, AttributeError, yaml.YAMLError):
+        value = "data/chunking_output/chunks.jsonl"
+    path = Path(value)
+    return path if path.is_absolute() else ROOT / path
+
+
 def build_run_manifest(input_path: Path, benchmark_path: Path, runner: str,
                        results_path: Path,
                        runtime_snapshot: dict[str, Any] | None = None,
                        *, rerank_config: Path | None = None,
                        confidence_config: Path | None = None,
                        registry_path: Path | None = None,
-                       metadata_extraction_enabled: bool = False) -> dict[str, Any]:
+                       metadata_extraction_enabled: bool = False,
+                       retrieval_config: Path | None = None) -> dict[str, Any]:
     from reranking.confidence import load_confidence_config, load_mmr_config
     from reranking.reranker import load_reranker_config
-    retrieval_config = ROOT / "retrieval/config.yaml"
+    retrieval_config = retrieval_config or (ROOT / "retrieval/config.yaml")
     rerank_config = rerank_config or (ROOT / "reranking/config.yaml")
     confidence_config = confidence_config or (ROOT / "reranking/confidence.yaml")
-    corpus = ROOT / "data/chunking_output/chunks.jsonl"
+    corpus = _configured_corpus_path(retrieval_config)
     try:
         git_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, check=True,
                                  capture_output=True, text=True).stdout.strip()

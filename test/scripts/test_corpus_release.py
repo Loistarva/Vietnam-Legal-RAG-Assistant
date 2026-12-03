@@ -232,3 +232,87 @@ def test_baseline(tmp_path):
     assert (baseline["documents"], baseline["parents"], baseline["children"]) == (28, 1079, 2322)
     assert baseline["status"] == "active" and baseline["review"]["status"] == "pending"
 
+
+
+# Captured at import, before the registry fixture replaces it with a stub.
+_REAL_BUILD_INDEXES = cli.build_indexes
+
+
+class _FakeIndices:
+    def __init__(self, log):
+        self.log = log
+
+    def exists(self, index):
+        self.log.append(("es.exists", index))
+        return False
+
+    def create(self, index):
+        self.log.append(("es.create", index))
+
+    def delete(self, index):
+        self.log.append(("es.delete", index))
+
+
+class _FakeEs:
+    def __init__(self, log):
+        self.indices = _FakeIndices(log)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class _FakeQdrant:
+    def __init__(self, log, count):
+        self.log, self._count = log, count
+
+    def collection_exists(self, name):
+        self.log.append(("qdrant.exists", name))
+        return False
+
+    def create_collection(self, name, **_):
+        self.log.append(("qdrant.create", name))
+
+    def count(self, name, exact=True):
+        self.log.append(("qdrant.count", name))
+        return type("Count", (), {"count": self._count})()
+
+    def close(self):
+        pass
+
+
+@pytest.mark.req("FR8.9-AC5")
+@pytest.mark.parametrize("es_count, expected_rc, expected_status", [(2, 0, "indexed"), (1, 1, "staged")])
+def test_index_writes_only_new_backends_and_rejects_short_es(registry, monkeypatch, tmp_path,
+                                                              es_count, expected_rc, expected_status):
+    import qdrant_client
+
+    import retrieval.build_bm25_index as bm25
+
+    registry.candidate()
+    log = []
+    records = registry.records
+    records[-1]["index"]["index_dir"] = str(tmp_path / "index")  # keep Qdrant storage out of the repo
+    cli.write(registry.path, cli.dump(records))
+    monkeypatch.setattr(cli, "build_indexes", _REAL_BUILD_INDEXES)
+    monkeypatch.setattr(cli, "es_client", lambda: _FakeEs(log))
+    monkeypatch.setattr(qdrant_client, "QdrantClient", lambda path: _FakeQdrant(log, 2))
+    monkeypatch.setattr(bm25, "build_bm25_index", lambda path, index_name, expected_corpus_sha256, client:
+                        log.append(("es.bulk", index_name)) or {"index_count": es_count})
+    monkeypatch.setattr(cli, "run", lambda *args, **kwargs: log.append(("dense.build", args[args.index("--collection") + 1])))
+    record = registry.records[-1]
+    expected_meta = dict(corpus_sha256=record["corpus_sha256"], collection_name=record["index"]["qdrant_collection"],
+                         model_name=record["index"]["dense_model"], dimension=record["index"]["dimension"],
+                         mock_mode=False)
+    monkeypatch.setattr(cli, "read_index_metadata", lambda storage, collection: expected_meta)
+
+    assert registry.command("index") == expected_rc
+    active, candidate = registry.records
+    assert candidate["status"] == expected_status
+    new_names = {candidate["index"]["es_index"], candidate["index"]["qdrant_collection"]}
+    touched = {name for _, name in log}
+    assert touched == new_names
+    assert not touched & {active["index"]["es_index"], active["index"]["qdrant_collection"]}
+    assert not any(action == "es.delete" for action, _ in log)
