@@ -1,6 +1,6 @@
 # Corpus v3 Dev v2 Regression Report (360 queries: 300 Positive + 60 Negative)
 
-- **Corpus SHA-256:** `1b414b60af0430b079e17fd47ca5f101f37fa077af268bf533f3e3a8c6761137`
+- **Corpus SHA-256:** `ef38ca6cbff956857416e0bcc25b4406b9ab6e4e261bab1358c9529cf12ea71f`
 - **Indexes:** ES `bm25-legal-chunks-v3` + Qdrant `legal_chunks_v3` (`BAAI/bge-m3`)
 - **Reranker:** `BAAI/bge-reranker-v2-m3` (`document_breadcrumb_chunk_text`), Confidence min_top1 `0.5` (`conf_v1_20261109`)
 - **Overall TVR (360 queries):** **100.00%** (`18,000/18,000` chunks)
@@ -9,28 +9,28 @@
 
 | Stage | Cit-Recall@5 | Cit-Recall@10 | Cit-Recall@50 | Doc-Recall@5 | Doc-Recall@10 | Doc-Recall@50 | Cit-MRR@10 | Doc-MRR@10 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Hybrid RRF | 0.7222 | 0.7939 | 0.9383 | 0.8283 | 0.9050 | 0.9850 | 0.7304 | 0.8237 |
-| Post-Rerank | 0.8325 | 0.8678 | — | 0.8933 | 0.9283 | — | 0.7926 | 0.8545 |
+| Hybrid RRF | 0.7272 | 0.8089 | 0.9533 | 0.8333 | 0.9083 | 0.9850 | 0.7799 | 0.8717 |
+| Post-Rerank | 0.8403 | 0.8856 | — | 0.9000 | 0.9350 | — | 0.8558 | 0.9200 |
 
-- **Confidence Pass Rate (@5):** 292/300 (97.33%)
-- **Latency:** Hybrid p50=116.22ms / p95=166.67ms; Rerank p50=762.32ms / p95=939.15ms
+- **Confidence Pass Rate (@5):** 293/300 (97.67%)
+- **Latency:** Hybrid p50=56.69ms / p95=98.59ms; Rerank p50=716.48ms / p95=885.62ms
 
 ### Breakdown by Domain Group (Post-Rerank)
 
 | Domain Group | Cit-Recall@5 | Cit-Recall@10 | Doc-Recall@5 | Cit-MRR@10 | Doc-MRR@10 |
 |---|---:|---:|---:|---:|---:|
-| G1_hngd_hotich | 0.7910 | 0.8333 | 0.8538 | 0.7263 | 0.8016 |
-| G2_hanh_chinh_tu_phap | 0.9204 | 0.9241 | 0.9444 | 0.8698 | 0.9046 |
-| G3_dan_su_lien_quan | 0.8010 | 0.8604 | 0.9000 | 0.8135 | 0.8839 |
+| G1_hngd_hotich | 0.7987 | 0.8526 | 0.8500 | 0.8072 | 0.8809 |
+| G2_hanh_chinh_tu_phap | 0.9259 | 0.9463 | 0.9611 | 0.9294 | 0.9694 |
+| G3_dan_su_lien_quan | 0.8115 | 0.8708 | 0.9125 | 0.8519 | 0.9281 |
 
 ### Breakdown by Reasoning Type (Post-Rerank)
 
 | Reasoning Type | Cit-Recall@5 | Cit-Recall@10 | Doc-Recall@5 | Cit-MRR@10 | Doc-MRR@10 |
 |---|---:|---:|---:|---:|---:|
-| multi_doc_synthesis | 0.5796 | 0.6500 | 0.7000 | 0.7417 | 0.8539 |
-| procedural_exception_precedent | 0.9167 | 0.9367 | 0.9900 | 0.9073 | 0.9567 |
-| single_doc_lookup | 0.9700 | 0.9900 | 0.9800 | 0.8007 | 0.8337 |
-| temporal_as_of | 0.9125 | 0.9333 | 0.9583 | 0.7599 | 0.8048 |
+| multi_doc_synthesis | 0.5963 | 0.6889 | 0.7222 | 0.7917 | 0.9147 |
+| procedural_exception_precedent | 0.9267 | 0.9467 | 0.9900 | 0.9207 | 0.9700 |
+| single_doc_lookup | 0.9700 | 1.0000 | 0.9800 | 0.8932 | 0.9263 |
+| temporal_as_of | 0.9181 | 0.9389 | 0.9583 | 0.8353 | 0.8760 |
 
 ## 2. Dev v2 Negative (60 queries)
 
@@ -39,8 +39,8 @@
 | false_premise_or_missing_evidence | 10 | 0 (0.0%) | 7 (70.0%) | 7 (70.0%) |
 | insufficient_facts | 15 | 0 (0.0%) | 6 (40.0%) | 6 (40.0%) |
 | legal_out_of_scope | 20 | 8 (40.0%) | 19 (95.0%) | 19 (95.0%) |
-| temporal_gap_or_repealed_trap | 15 | 2 (13.3%) | 8 (53.3%) | 9 (60.0%) |
-| **TOTAL** | **60** | **10 (16.7%)** | **40 (66.7%)** | **41 (68.3%)** |
+| temporal_gap_or_repealed_trap | 15 | 2 (13.3%) | 9 (60.0%) | 10 (66.7%) |
+| **TOTAL** | **60** | **10 (16.7%)** | **41 (68.3%)** | **42 (70.0%)** |
 
 ## 3. Router v5 Compatibility Diagnostic on Dev v2 Positive
 
