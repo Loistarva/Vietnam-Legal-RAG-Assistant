@@ -5,6 +5,7 @@ import json
 
 import pytest
 
+from evaluation import test_run_freeze as freeze
 from scripts.run_rag_batch import (
     BatchInputError,
     JsonlWriter,
@@ -332,7 +333,8 @@ def test_cli_refuses_execution_without_dev5_runner_adapter(tmp_path, capsys):
     assert "output-dir" in captured.err
 
 
-def test_test_split_is_refused_without_explicit_allow_flag(tmp_path):
+@pytest.fixture
+def test_split_inputs(tmp_path):
     ids = tmp_path / "ids.txt"
     benchmark = tmp_path / "queries_test.json"
     ids.write_text("HN_001\n", encoding="utf-8")
@@ -340,11 +342,53 @@ def test_test_split_is_refused_without_explicit_allow_flag(tmp_path):
         json.dumps([{"id": "HN_001", "question": "Q?", "as_of_date": "2020-01-01", "split": "test"}]),
         encoding="utf-8",
     )
+    return ids, benchmark
+
+
+def _use_registry(tmp_path, monkeypatch, consumed_id):
+    path = tmp_path / "consumed_test_sets.json"
+    entry = {
+        "test_set": "fixture_v1",
+        "questions_sha256": "a" * 64,
+        "test_ids": [consumed_id],
+        "consumed_by": ["fixture_run"],
+        "decision": "D-12",
+        "consumed_at": "2026-11-28",
+    }
+    path.write_text(
+        json.dumps({"schema": "consumed_test_sets_v1", "note": "Fixture", "sets": [entry]}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(freeze, "CONSUMED_TEST_SETS", path)
+
+
+@pytest.mark.req("FR3.2-AC11")
+def test_test_split_is_refused_without_explicit_allow_flag(tmp_path, monkeypatch, test_split_inputs):
+    _use_registry(tmp_path, monkeypatch, "HN_002")
+    ids, benchmark = test_split_inputs
     with pytest.raises(BatchInputError, match="Test split"):
         prepare_batch(ids, benchmark)
     queries, errors, _ = prepare_batch(ids, benchmark, allow_test_split=True)
     assert len(queries) == 1
     assert not errors
+
+
+@pytest.mark.req("FR3.2-AC11")
+def test_prepare_batch_refuses_two_official_test30_ids(tmp_path):
+    ids = tmp_path / "ids.txt"
+    ids.write_text("HN_005\nHN_006\n", encoding="utf-8")
+    benchmark = freeze.ROOT / "data" / "benchmark" / "queries_test.json"
+    with pytest.raises(BatchInputError, match="D-12") as exc:
+        prepare_batch(ids, benchmark, allow_test_split=True)
+    assert "test30_v1" in str(exc.value)
+
+
+@pytest.mark.req("FR3.2-AC11")
+def test_prepare_batch_refuses_consumed_id_with_different_hash(tmp_path, monkeypatch, test_split_inputs):
+    _use_registry(tmp_path, monkeypatch, "HN_001")
+    with pytest.raises(BatchInputError, match="D-12") as exc:
+        prepare_batch(*test_split_inputs, allow_test_split=True)
+    assert "HN_001" in str(exc.value)
 
 
 def test_run_manifest_rejects_resume_with_changed_signature(tmp_path):
