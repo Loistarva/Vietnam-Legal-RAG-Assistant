@@ -61,8 +61,8 @@ Cặp diễn đạt lại đúng (0,968) và cặp khác nghĩa pháp lý (0,961
 
 ### 3.5. Lượt chạy official và đánh giá
 
-- `scripts/run_rag_batch.py`: cache luôn tắt; `--allow-test-split` hoặc `official=True` mà cấu hình cache bật → lỗi trước khi chạy. Manifest ghi `cache_enabled = false` (đã có kiểm tra trong `model_gateway/run_metadata.py`), thêm `answer_cache_enabled`, `retrieval_cache_enabled`, `prompt_cache_enabled` (đều `false`).
-- API/CLI: bật theo `configs/cache.yaml`.
+- `scripts/run_rag_batch.py`: không bao giờ dựng cache, bất kể `configs/cache.yaml` (file đó là cấu hình của API/CLI, mặc định bật, và chạy lô không đọc nó). Lượt `--allow-test-split` hoặc `official=True` chỉ báo lỗi trước khi đọc input khi người chạy **yêu cầu bật cache cho chính lượt đó**: biến môi trường `LEGAL_RAG_CACHE=on`, hoặc `LEGAL_RAG_CACHE_CONFIG` trỏ tới file cấu hình có ít nhất một tầng `enabled: true` (`caching/backend.py::check_official_cache`). Không đặt hai biến này (hoặc `LEGAL_RAG_CACHE=off`) thì lượt official chạy bình thường. Manifest ghi `cache_enabled = false` (đã có kiểm tra trong `model_gateway/run_metadata.py`), thêm `answer_cache_enabled`, `retrieval_cache_enabled`, `prompt_cache_enabled` (đều `false`).
+- API/CLI: bật theo `configs/cache.yaml` (hoặc file trong `LEGAL_RAG_CACHE_CONFIG`); `LEGAL_RAG_CACHE=off` tắt cả ba tầng.
 
 ### 3.6. Xóa cache (FR8.9)
 
@@ -97,7 +97,7 @@ Cặp diễn đạt lại đúng (0,968) và cặp khác nghĩa pháp lý (0,961
 - **FR2.9-AC3** Given các cặp câu khác nghĩa ở bảng mục 3.1 (Vợ/Chồng, trước/sau, Nam/Nữ), Then cả ba tầng đều miss.
 - **FR2.9-AC4** Given lượt trả ABSTAIN, ERROR, NEEDS_CLARIFICATION, Gate FAIL, hoặc `fallback_status != "none"`, Then không ghi answer cache (lần sau vẫn chạy pipeline).
 - **FR2.9-AC5** Given retrieval cache hit, Then Confidence Filter, MMR, Parent-Context, sinh và Gate vẫn chạy (đếm lời gọi generator = 1), và kết quả Gate quyết định phản hồi.
-- **FR2.9-AC6** Given `scripts/run_rag_batch.py` với manifest official và cấu hình cache bật, Then lượt chạy dừng trước câu đầu tiên với lỗi nêu khóa cache; manifest official ghi ba cờ cache `false`.
+- **FR2.9-AC6** Given `scripts/run_rag_batch.py` chạy official và người chạy yêu cầu bật cache cho lượt đó (`LEGAL_RAG_CACHE=on`, hoặc `LEGAL_RAG_CACHE_CONFIG` trỏ tới cấu hình có một tầng bật), Then lượt chạy dừng trước khi đọc input với lỗi nêu khóa cache (ví dụ `answer_cache_enabled`); Given không đặt hai biến đó (dù `configs/cache.yaml` của API đang bật), Then lượt official chạy, không dựng cache nào, và manifest official ghi ba cờ cache `false`.
 - **FR2.9-AC7** Given lượt trả lời làm rõ (spec FR7), Then answer cache không đọc, không ghi.
 - **FR6.5-AC1** Given prompt cache hit với `LLMResponse` đã lưu mà Gate hiện tại kết luận FAIL (ví dụ đổi `gate_version` để Gate chặt hơn, hoặc evidence giả khác), Then phản hồi là ABSTAIN theo Gate, không trả nội dung đã lưu.
 - **FR6.5-AC2** Given prompt khác một byte, hoặc `model`/tham số sinh khác, Then prompt cache miss.
