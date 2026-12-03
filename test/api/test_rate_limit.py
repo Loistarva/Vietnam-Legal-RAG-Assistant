@@ -66,6 +66,28 @@ def test_shared_ip_quota_before_service_and_stream(api, limited, monkeypatch, pa
     assert client.post(path, json=BODY).status_code == 200
 
 
+@pytest.mark.req("NFR3.2-AC1")
+@pytest.mark.parametrize("hits, denied_at, expected_wait", [
+    pytest.param([1, 2, 3], 59, 2, id="near-window-end"),
+    pytest.param([0, 0, 0], 0, 61, id="exact-rollover"),
+    pytest.param([0, 0, 61, 61], 62, 29, id="previous-window-weight"),
+])
+def test_retry_after_is_first_accepted_second(limited, hits, denied_at, expected_wait):
+    client, clock, _ = limited
+    for now in hits:
+        clock.return_value = now
+        assert client.post(ASK, json=BODY).status_code == 200
+    clock.return_value = denied_at
+    response = client.post(ASK, json=BODY)
+    assert response.status_code == 429
+    wait = int(response.headers["Retry-After"])
+    assert wait == expected_wait
+    clock.return_value += wait - 1
+    assert client.post(ASK, json=BODY).status_code == 429
+    clock.return_value += 1
+    assert client.post(ASK, json=BODY).status_code == 200
+
+
 @pytest.mark.req("NFR3.2-AC2")
 @pytest.mark.req("NFR3.2-AC7")
 def test_session_across_peers_and_private_log(api, limited):
@@ -207,10 +229,10 @@ def test_weighted_retry_and_longest_blocked_scope():
     for _ in range(4):
         assert backend.check_and_hit(keys, now=0).allowed
     decision = backend.check_and_hit(keys, now=50)
-    assert (decision.scope, decision.retry_after_seconds) == ("session", 70)
+    assert (decision.scope, decision.retry_after_seconds) == ("session", 71)
     assert backend.check_and_hit(keys[:1], now=65).allowed
     decision = backend.check_and_hit(keys[:1], now=66)
-    assert (decision.scope, decision.retry_after_seconds) == ("ip", 9)
+    assert (decision.scope, decision.retry_after_seconds) == ("ip", 10)
     assert backend.check_and_hit(keys[:1], now=76).allowed
 
 

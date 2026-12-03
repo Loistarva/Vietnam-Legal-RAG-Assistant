@@ -72,6 +72,27 @@ class _Window:
     current: int = 0
 
 
+def _first_accepted_wait(now: float, window: _Window, limit: int) -> int:
+    """Smallest whole-second wait after which the estimate is strictly below the limit.
+
+    Assumes no further hits and simulates the rollover: once the current window ends,
+    its count becomes the weighted previous window of the next one.
+    """
+    seconds = window.seconds
+    end = window.start + seconds
+    for wait in range(1, 2 * seconds + 2):
+        moment = now + wait
+        if moment < end:
+            estimate = window.current + window.previous * (1 - (moment - window.start) / seconds)
+        elif moment < end + seconds:
+            estimate = window.current * (1 - (moment - end) / seconds)
+        else:
+            estimate = 0.0
+        if estimate < limit:
+            return wait
+    return 2 * seconds + 1
+
+
 class MemoryRateLimitBackend:
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -96,10 +117,7 @@ class MemoryRateLimitBackend:
                     window = _Window(start, seconds, previous)
                 elapsed = now - start
                 if window.current + window.previous * (1 - elapsed / seconds) >= limit:
-                    target = seconds
-                    if window.current < limit:
-                        target = seconds * (1 - (limit - window.current) / window.previous)
-                    retry = max(1, math.ceil(target - elapsed))
+                    retry = _first_accepted_wait(now, window, limit)
                     if retry > decision.retry_after_seconds:
                         decision = RateLimitDecision(False, key.partition(":")[0], retry)
                 pending.append((key, window))
