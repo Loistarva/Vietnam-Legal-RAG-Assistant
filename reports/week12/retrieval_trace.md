@@ -66,6 +66,14 @@ for case in fixture["cases"]:
     # Assert that final RAG trace preserves filters, versions, scores and dates.
 ```
 
+## Kiểm nhận sau merge Test 30 ngày 29/11/2026
+
+Kết quả A/B của Dev 5 đã merge qua PR #73 (`e7c4ac79`). [Receipt Dev 4](test30/dev4_acceptance.json) xác nhận checksum/ID/ngày/input/manifest, 30/30 trace có Top-5, 29 bản ghi có parent context và một câu dừng ở confidence. Test parent thiếu vẫn là bằng chứng fixture vì lượt Test 30 không phát sinh parent thiếu.
+
+**Không đánh đồng trace hiện hành với trace đã lưu:** Run B lịch sử thiếu `corpus_version`, `retrieval_config_version`, `filters` ở cả 30 trace; 150 candidate thiếu metadata ngoài `rank`, `chunk_id`, `reranker_score`. Các trường version có trong record/manifest không làm cho trường trace bị thiếu trở thành đã có. Test `test_retrieval_trace_records_candidates_versions_and_applied_filters` chứng minh code hiện hành; không sửa JSONL hoặc backfill trace như dữ liệu quan sát lúc chạy. Chờ Dev 3/Tech Lead kiểm nhận cách xử lý giới hạn bằng chứng trước khi đóng FR2.11-AC1. Metadata filter custom không xuất hiện trong lượt Test 30 nên chỉ có test fixture cho nhánh này.
+
+Các kết quả dưới đây là lịch sử kiểm tra producer; xem kết quả regression sau merge ở [bàn giao Dev 4](dev4_handoff.md).
+
 ## Kiểm thử và bàn giao còn lại
 
 Bộ tập trung sau thay đổi: **79 passed, 6 subtests passed**. Baseline cùng nhóm trước thay đổi: **67 passed, 6 subtests passed**. Ruff theo rule CI trên 8 file Python thay đổi đạt; `git diff --check` đạt tại lúc kiểm tra.
@@ -83,10 +91,10 @@ Các `tmp_path` ban đầu lỗi quyền truy cập thư mục Temp mặc địn
 - [x] Rà soát producer và bổ sung test FR2.11-AC1, FR2.4-AC4, FR4.1-AC2.
 - [x] Tạo fixture giả lập và test validate/roundtrip canonical bundle cùng trace.
 - [x] Kiểm hai đường parent thiếu và giữ kết quả fallback.
-- [ ] Dev 5 review phần thay đổi trong reranking/orchestration và dùng fixture cho consumer integration tests.
-- [ ] Dev 5 nối bộ lọc/điểm/provenance của adapter vào trace cuối của RAG; thay đổi này chưa thực hiện trong gói hiện tại.
+- [x] Consumer Dev 5 đã tích hợp, kiểm nhận và dùng artifact thật; xác nhận trong `dev4_handoff.md`. Fixture/test producer vẫn được giữ làm bằng chứng cho empty/filter/parent thiếu.
+- [ ] Đóng nghiệm thu FR2.11: code hiện tại đã có filter/version/metadata candidate, nhưng trace lịch sử thiếu các trường nêu ở mục kiểm nhận sau merge; cần xử lý giới hạn bằng chứng theo owner contract.
 - [ ] Chạy API/E2E trên môi trường đủ dependencies và dịch vụ thật khi nghiệm thu.
 - [x] Commit code/test/fixture local tại `9144dfdd`; ma trận bằng chứng local đã cập nhật.
-- [ ] Review, CI remote và tích hợp lên `testing`; ghi SHA nghiệm thu sau khi có kết quả.
+- [x] Code Dev 4 đã vào `testing` qua PR #67; kết quả Test 30 đã merge về Dev 4 qua PR #73. Các sửa checksum/hồ sơ sau merge còn cần commit/push và CI/review mới.
 
-Không đánh dấu toàn bộ FR2.11 hoàn tất chỉ từ test adapter. Không thay đổi corpus, benchmark hoặc cấu hình đã khóa; không chạy A/B Test 30.
+Không đánh dấu toàn bộ FR2.11 hoàn tất chỉ từ test adapter. Lượt kiểm Dev 4 sau merge không thay đổi corpus, benchmark hoặc cấu hình đã khóa và không chạy lại A/B Test 30.

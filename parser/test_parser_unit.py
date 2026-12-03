@@ -30,7 +30,13 @@ from typing import Dict, List, Optional, Tuple
 
 import pytest
 
-from parser.parser import extract_document_number, parse_text_to_articles
+from parser.parser import (
+    ARTICLE_MARKER_ANY_RE,
+    extract_document_number,
+    find_articles,
+    parse_text_to_articles,
+    strip_terminal_material,
+)
 
 
 # This test file lives inside <repo>/parser, so parents[1] is the repository root.
@@ -851,3 +857,78 @@ def test_document_number_allows_spaces_around_slash():
         "Sửa đổi, bổ sung một số điều của Thông tư số 02/2020/TT-BTP\n"
     )
     assert extract_document_number(text) == "04/2024/TT-BTP"
+
+
+def test_untitled_article_starting_with_clause_1_keeps_sequence():
+    # Hiến pháp 2013: "Điều 2." then "1. Nhà nước ..." on the next line; the article chain must not break.
+    text = (
+        "Chương I\nCHẾ ĐỘ CHÍNH TRỊ\n"
+        "Điều 1.\nNước Cộng hòa xã hội chủ nghĩa Việt Nam là một nước độc lập.\n"
+        "Điều 2.\n1. Nhà nước Cộng hòa xã hội chủ nghĩa Việt Nam là nhà nước pháp quyền.\n"
+        "2. Nước Cộng hòa xã hội chủ nghĩa Việt Nam do Nhân dân làm chủ.\n"
+        "Điều 3.\nNhà nước bảo đảm và phát huy quyền làm chủ của Nhân dân.\n"
+    )
+    articles, _ = parse_text_to_articles(text, "HP2013_TEST")
+    assert len(articles) == 3
+    assert [c["clause_number"] for c in articles[1]["clauses"]] == ["1", "2"]
+
+
+def test_article_marker_followed_by_lowercase_is_still_a_reference():
+    # "Điều 2. 1." only starts an article when Khoản 1 begins with a capital letter.
+    assert [n for n, _s, _e in find_articles("Điều 1. Phạm vi\nxem Điều 2. 1. a) và\nĐiều 2. Đối tượng\n")] == [1, 2]
+    assert ARTICLE_MARKER_ANY_RE.search("theo Điều 5. 1 năm") is None
+
+
+def test_chu_tich_quoc_hoi_in_body_does_not_end_the_document():
+    # Lower/title case "Chủ tịch Quốc hội" is body text; only the upper-case signer title ends the text.
+    text = (
+        "Điều 1. Quốc hội\nQuốc hội bầu Chủ tịch Quốc hội, Phó Chủ tịch Quốc hội.\n"
+        "Điều 2. Chủ tịch Quốc hội\nChủ tịch Quốc hội chủ tọa các phiên họp của Quốc hội.\n"
+        "CHỦ TỊCH QUỐC HỘI\nNguyễn Sinh Hùng\n"
+    )
+    kept = strip_terminal_material(text)
+    assert "chủ tọa các phiên họp" in kept
+    assert "Nguyễn Sinh Hùng" not in kept and not kept.rstrip().endswith("CHỦ TỊCH QUỐC HỘI")
+
+
+@pytest.mark.parametrize("suffix", [
+    " [39] (được bãi bỏ)", "[[17]] (được bãi bỏ)", "81 Hành vi",
+    " áp dụng", " á p dụng", "\n  (được sửa đổi)",
+])
+def test_line_start_article_preserves_text_and_sequence(suffix):
+    text = f"Điều 1. Phạm vi\n  Điều 2.{suffix}\nĐiều 3. Thi hành"
+    articles, _ = parse_text_to_articles(text, "PARSER2_TEST")
+    assert [a["article_number"] for a in articles] == ["1", "2", "3"]
+    assert articles[1]["clauses"][0]["clause_text"] == suffix.strip()
+
+
+def test_midline_lowercase_reference_stays_in_previous_article():
+    text = "Điều 1. Phạm vi\nxem Điều 2. áp dụng và theo Điều 2. 1 năm.\nĐiều 2. áp dụng"
+    markers = find_articles(text)
+    assert [(n, start) for n, start, _ in markers] == [(1, 0), (2, text.rindex("Điều 2."))]
+
+
+def test_terminal_material_after_single_repealed_article():
+    article = "Điều 1.[[17]] (được bãi bỏ)"
+    assert strip_terminal_material(article + "\nCHỦ TỊCH QUỐC HỘI\n") == article
+
+
+def test_space_before_article_dot_keeps_sequence():
+    # NĐ 53/2001: "Điều 14 ." must not break the article chain; "Điều 5 năm" stays a reference.
+    text = "Điều 13. Thẩm quyền\nNội dung.\nĐiều 14 . Hiệu lực\nNghị định có hiệu lực.\n"
+    assert [n for n, _s, _e in find_articles("Điều 1. A\n" + "".join(
+        f"Điều {i}. B\n" for i in range(2, 13)) + text)][-2:] == [13, 14]
+    assert ARTICLE_MARKER_ANY_RE.search("trong thời hạn Điều 5 năm") is None
+
+
+def test_articles_before_first_chapter_of_a_later_part_are_kept():
+    # Luật XLVPHC 15/2012: Phần thứ nhất has Điều 1-2 without chapters; "Chương I" first appears in Phần thứ hai.
+    text = (
+        "Phần thứ nhất\nNHỮNG QUY ĐỊNH CHUNG\n"
+        "Điều 1. Phạm vi điều chỉnh\nLuật này quy định về xử lý vi phạm hành chính.\n"
+        "Điều 2. Giải thích từ ngữ\nTrong Luật này, các từ ngữ dưới đây được hiểu như sau.\n"
+        "Phần thứ hai\nXỬ PHẠT VI PHẠM HÀNH CHÍNH\nChương I\nCÁC HÌNH THỨC XỬ PHẠT\n"
+        "Điều 3. Hình thức xử phạt\nCác hình thức xử phạt gồm cảnh cáo và phạt tiền.\n"
+    )
+    articles, _ = parse_text_to_articles(text, "XLVPHC_TEST")
+    assert [a["article_number"] for a in articles] == ["1", "2", "3"]

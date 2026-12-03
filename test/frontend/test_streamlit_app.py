@@ -18,6 +18,7 @@ def _request_error(code, status):
     return api_client.APIRequestError(code, response)
 
 
+@pytest.mark.req("IR1.7-AC1")
 def test_cloud_without_url_blocks_chat_submission(monkeypatch):
     monkeypatch.setenv("LEGAL_RAG_API_URL", "http://127.0.0.1:8012/api/v1/ask")
     monkeypatch.delenv("LEGAL_RAG_CLOUD_API_URL", raising=False)
@@ -40,17 +41,23 @@ def test_cloud_without_url_blocks_chat_submission(monkeypatch):
     assert not app.chat_input[0].proto.disabled
 
 
+@pytest.mark.req("IR1.5-AC1")
 @pytest.mark.parametrize(
-    ("source", "failure"),
+    ("source", "failure", "expected"),
     [
-        ("Local", _request_error("AUTH_REQUIRED", 401)),
-        ("Local", _request_error("INVALID_REQUEST", 422)),
-        ("Cloud", requests.ConnectionError("unreachable")),
-        ("Cloud", ValueError("invalid JSON")),
-        ("Mock URL", requests.Timeout()),
+        ("Local", _request_error("AUTH_REQUIRED", 401), "API key"),
+        ("Local", _request_error("INVALID_REQUEST", 422), "2.000 ký tự"),
+        (
+            "Local",
+            _request_error("INTERNAL_ERROR", 500),
+            "API gặp lỗi khi xử lý yêu cầu. Vui lòng thử lại sau.",
+        ),
+        ("Cloud", requests.ConnectionError("unreachable"), "Không gọi được API"),
+        ("Cloud", ValueError("invalid JSON"), "Không đọc được phản hồi từ API"),
+        pytest.param("Mock URL", requests.Timeout(), "quá chậm", marks=pytest.mark.req("IR1.3-AC2")),
     ],
 )
-def test_client_error_shows_disclaimer_on_submission(monkeypatch, source, failure):
+def test_client_error_shows_disclaimer_on_submission(monkeypatch, source, failure, expected):
     urls = {
         "Local": "http://localhost:8012/api/v1/ask",
         "Cloud": "https://cloud.example/api/v1/ask",
@@ -73,9 +80,8 @@ def test_client_error_shows_disclaimer_on_submission(monkeypatch, source, failur
     assert api_ask.call_args.kwargs["api_url"] == urls[source]
     assert api_ask.call_args.kwargs["timeout_seconds"] == 7
     assert len(app.error) == 1
+    assert expected in app.error[0].value
     if isinstance(failure, api_client.APIRequestError):
-        expected = "API key" if failure.error_code == "AUTH_REQUIRED" else "2.000 ký tự"
-        assert expected in app.error[0].value
         assert expected in app.session_state["messages"][-1]["content"]
     assert [caption.value for caption in app.caption].count(f"⚖️ {FALLBACK_DISCLAIMER}") == 1
     assert app.session_state["messages"][-1]["disclaimer"] == FALLBACK_DISCLAIMER
@@ -83,6 +89,8 @@ def test_client_error_shows_disclaimer_on_submission(monkeypatch, source, failur
     assert [caption.value for caption in app.caption].count(f"⚖️ {FALLBACK_DISCLAIMER}") == 1
 
 
+@pytest.mark.req("IR1.3-AC1")
+@pytest.mark.req("IR1.5-AC1")
 @pytest.mark.parametrize(
     ("query", "status", "element", "field"),
     [
@@ -103,6 +111,7 @@ def test_internal_mock_renders_response_without_evidence_panel(monkeypatch, quer
     assert f"⚖️ {payload['disclaimer']}" in [caption.value for caption in app.caption]
 
 
+@pytest.mark.req("IR1.4-AC1")
 def test_clicking_second_citation_opens_only_its_evidence(monkeypatch):
     monkeypatch.delenv("LEGAL_RAG_MOCK_URL", raising=False)
     app = AppTest.from_file(str(APP_PATH)).run()
