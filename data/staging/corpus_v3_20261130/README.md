@@ -37,3 +37,9 @@ Peripheral scope review 30/11 (user-approved): 137 docs dropped (THADS outside c
 - Parser bugs ("CHỦ TỊCH QUỐC HỘI" case-insensitive; `find_articles` needing a capital after "Điều N.") fixed in PR #76 (`fix/parser-terminal-articles`, not merged yet); `vendor/parser_testing.py` is that branch's parser. Hiến pháp 2013 now 120/120 articles.
 - Superscript footnote markers can be glued to the preceding word ("bản chính1"), ~200 cases; not auto-fixed (form codes like CT01 must stay).
 - Tone-mark placement (hoà/hòa, Uỷ/Ủy) is left as in the source; normalize on both index and query side in retrieval if needed.
+
+## Union text versions (03/12/2026)
+`text_versions.json` is read by `scripts/build_corpus_v3_chunks.py` when it merges this snapshot with the 85 core documents:
+- `vbhn_text_versions`: 46 pairs of an indexed VBHN and its base document. The VBHN is the text in force from its signing date (`ngay_ban_hanh`); the base document's chunks get `effective_to = min(existing, signing date)`. The two copies are never both effective at the same `as_of_date`. `effective_date`/`validity_status` stay as published. Exception kept on purpose: 115/VBHN-VPQH (Luật THADS) has no indexed base, so it keeps the inherited start date.
+- `union_drops`: exact duplicates removed from the union (NQ 326/2016 core excerpt, core Luật HNGĐ 1986, QĐ 120/2000/QĐ-CTN = the Hiệp định text).
+- Án lệ 82/2025/AL: `precedents/anle_82_2025.txt` is the official published text (anle.toaan.gov.vn, TAND373133), not the source GĐT decision.

@@ -1,0 +1,347 @@
+{
+ "description": "Corpus v3 union text-version rules applied by scripts/build_corpus_v3_chunks.py. vbhn_text_versions: a consolidated text (VBHN) is the text in force from its signing date; the base document's chunks stop at that date (effective_to = min(existing, text_from)), so the two copies never overlap at any as_of_date. Legal fields (effective_date, validity_status) are unchanged. union_drops: exact duplicates removed from the union.",
+ "vbhn_text_versions": [
+  {
+   "vbhn": "01vbhnbyt",
+   "base": "882008ndcp",
+   "text_from": "2019-01-30",
+   "base_number": "88/2008/NĐ-CP",
+   "vbhn_number": "01/VBHN-BYT"
+  },
+  {
+   "vbhn": "02vbhnbyt",
+   "base": "102015ndcp",
+   "text_from": "2019-01-30",
+   "base_number": "10/2015/NĐ-CP",
+   "vbhn_number": "02/VBHN-BYT"
+  },
+  {
+   "vbhn": "02vbhnvpqh",
+   "base": "282009qh12",
+   "text_from": "2026-02-05",
+   "base_number": "28/2009/QH12",
+   "vbhn_number": "02/VBHN-VPQH"
+  },
+  {
+   "vbhn": "03vbhnbca",
+   "base": "562021ttbca",
+   "text_from": "2024-01-12",
+   "base_number": "56/2021/TT-BCA",
+   "vbhn_number": "03/VBHN-BCA"
+  },
+  {
+   "vbhn": "06vbhnbca",
+   "base": "1372015ndcp",
+   "text_from": "2021-06-11",
+   "base_number": "137/2015/NĐ-CP",
+   "vbhn_number": "06/VBHN-BCA"
+  },
+  {
+   "vbhn": "09vbhnvpqh",
+   "base": "262023qh15",
+   "text_from": "2026-02-05",
+   "base_number": "26/2023/QH15",
+   "vbhn_number": "09/VBHN-VPQH"
+  },
+  {
+   "vbhn": "1066vbhnbtp",
+   "base": "162020ndcp",
+   "text_from": "2025-02-28",
+   "base_number": "16/2020/NĐ-CP",
+   "vbhn_number": "1066/VBHN-BTP"
+  },
+  {
+   "vbhn": "1068vbhnbtp",
+   "base": "872020ndcp",
+   "text_from": "2025-02-28",
+   "base_number": "87/2020/NĐ-CP",
+   "vbhn_number": "1068/VBHN-BTP"
+  },
+  {
+   "vbhn": "106vbhnvpqh",
+   "base": "112017qh14",
+   "text_from": "2026-05-19",
+   "base_number": "11/2017/QH14",
+   "vbhn_number": "106/VBHN-VPQH"
+  },
+  {
+   "vbhn": "108vbhnvpqh",
+   "base": "1022016qh13",
+   "text_from": "2025-08-27",
+   "base_number": "102/2016/QH13",
+   "vbhn_number": "108/VBHN-VPQH"
+  },
+  {
+   "vbhn": "109vbhnvpqh",
+   "base": "462024qh15",
+   "text_from": "2026-05-19",
+   "base_number": "46/2024/QH15",
+   "vbhn_number": "109/VBHN-VPQH"
+  },
+  {
+   "vbhn": "121vbhnvpqh",
+   "base": "522014qh13",
+   "text_from": "2025-08-27",
+   "base_number": "52/2014/QH13",
+   "vbhn_number": "121/VBHN-VPQH"
+  },
+  {
+   "vbhn": "122vbhnvpqh",
+   "base": "582020qh14",
+   "text_from": "2025-08-27",
+   "base_number": "58/2020/QH14",
+   "vbhn_number": "122/VBHN-VPQH"
+  },
+  {
+   "vbhn": "1449vbhnbtp",
+   "base": "052010ttltbtpbngbca",
+   "text_from": "2018-05-02",
+   "base_number": "05/2010/TTLT/BTP-BNG-BCA",
+   "vbhn_number": "1449/VBHN-BTP"
+  },
+  {
+   "vbhn": "16vbhnvpqh",
+   "base": "392009qh12",
+   "text_from": "2024-09-16",
+   "base_number": "39/2009/QH12",
+   "vbhn_number": "16/VBHN-VPQH"
+  },
+  {
+   "vbhn": "1934vbhnbtp",
+   "base": "182013ttbtp",
+   "text_from": "2017-06-07",
+   "base_number": "18/2013/TT-BTP",
+   "vbhn_number": "1934/VBHN-BTP"
+  },
+  {
+   "vbhn": "3350vbhnbtp",
+   "base": "082017ttbtp",
+   "text_from": "2026-05-18",
+   "base_number": "08/2017/TT-BTP",
+   "vbhn_number": "3350/VBHN-BTP"
+  },
+  {
+   "vbhn": "3489vbhnbtp",
+   "base": "102018ttltbtpbcabqpbtctandtcvksndtc",
+   "text_from": "2026-05-21",
+   "base_number": "10/2018/TTLT-BTP-BCA-BQP-BTC-TANDTC-VKSNDTC",
+   "vbhn_number": "3489/VBHN-BTP"
+  },
+  {
+   "vbhn": "3508vbhnbtp",
+   "base": "122018ttbtp",
+   "text_from": "2026-05-22",
+   "base_number": "12/2018/TT-BTP",
+   "vbhn_number": "3508/VBHN-BTP"
+  },
+  {
+   "vbhn": "3845vbhnbtp",
+   "base": "102020ttbtp",
+   "text_from": "2025-06-27",
+   "base_number": "10/2020/TT-BTP",
+   "vbhn_number": "3845/VBHN-BTP"
+  },
+  {
+   "vbhn": "3884vbhnbtp",
+   "base": "042020ttbtp",
+   "text_from": "2024-07-12",
+   "base_number": "04/2020/TT-BTP",
+   "vbhn_number": "3884/VBHN-BTP"
+  },
+  {
+   "vbhn": "3964vbhnbtp",
+   "base": "072007ndcp",
+   "text_from": "2015-10-29",
+   "base_number": "07/2007/NĐ-CP",
+   "vbhn_number": "3964/VBHN-BTP"
+  },
+  {
+   "vbhn": "401vbhnbtp",
+   "base": "1232015ndcp",
+   "text_from": "2026-01-22",
+   "base_number": "123/2015/NĐ-CP",
+   "vbhn_number": "401/VBHN-BTP"
+  },
+  {
+   "vbhn": "410vbhnbtp",
+   "base": "192011ndcp",
+   "text_from": "2026-01-22",
+   "base_number": "19/2011/NĐ-CP",
+   "vbhn_number": "410/VBHN-BTP"
+  },
+  {
+   "vbhn": "43vbhnbca",
+   "base": "552021ttbca",
+   "text_from": "2025-09-11",
+   "base_number": "55/2021/TT-BCA",
+   "vbhn_number": "43/VBHN-BCA"
+  },
+  {
+   "vbhn": "4449vbhnbng",
+   "base": "072023ttbng",
+   "text_from": "2025-07-16",
+   "base_number": "07/2023/TT-BNG",
+   "vbhn_number": "4449/VBHN-BNG"
+  },
+  {
+   "vbhn": "44vbhnbca",
+   "base": "172024ttbca",
+   "text_from": "2025-09-11",
+   "base_number": "17/2024/TT-BCA",
+   "vbhn_number": "44/VBHN-BCA"
+  },
+  {
+   "vbhn": "4510vbhnbtp",
+   "base": "012022ttbtp",
+   "text_from": "2023-09-27",
+   "base_number": "01/2022/TT-BTP",
+   "vbhn_number": "4510/VBHN-BTP"
+  },
+  {
+   "vbhn": "45vbhnvpqh",
+   "base": "732006qh11",
+   "text_from": "2026-03-17",
+   "base_number": "73/2006/QH11",
+   "vbhn_number": "45/VBHN-VPQH"
+  },
+  {
+   "vbhn": "462vbhnbtp",
+   "base": "1102013ndcp",
+   "text_from": "2016-02-22",
+   "base_number": "110/2013/NĐ-CP",
+   "vbhn_number": "462/VBHN-BTP"
+  },
+  {
+   "vbhn": "465vbhnbtp",
+   "base": "122011ttbtp",
+   "text_from": "2015-02-12",
+   "base_number": "12/2011/TT-BTP",
+   "vbhn_number": "465/VBHN-BTP"
+  },
+  {
+   "vbhn": "53vbhnvpqh",
+   "base": "242008qh12",
+   "text_from": "2025-07-24",
+   "base_number": "24/2008/QH12",
+   "vbhn_number": "53/VBHN-VPQH"
+  },
+  {
+   "vbhn": "5960vbhnbtp",
+   "base": "162013ttbtp",
+   "text_from": "2024-10-16",
+   "base_number": "16/2013/TT-BTP",
+   "vbhn_number": "5960/VBHN-BTP"
+  },
+  {
+   "vbhn": "61vbhnbtc",
+   "base": "2572016ttbtc",
+   "text_from": "2019-12-06",
+   "base_number": "257/2016/TT-BTC",
+   "vbhn_number": "61/VBHN-BTC"
+  },
+  {
+   "vbhn": "6545vbhnbtp",
+   "base": "822020ndcp",
+   "text_from": "2024-11-14",
+   "base_number": "82/2020/NĐ-CP",
+   "vbhn_number": "6545/VBHN-BTP"
+  },
+  {
+   "vbhn": "753vbhnbtp",
+   "base": "232015ndcp",
+   "text_from": "2026-02-04",
+   "base_number": "23/2015/NĐ-CP",
+   "vbhn_number": "753/VBHN-BTP"
+  },
+  {
+   "vbhn": "8013vbhnbtp",
+   "base": "1582005ndcp",
+   "text_from": "2013-12-11",
+   "base_number": "158/2005/NĐ-CP",
+   "vbhn_number": "8013/VBHN-BTP"
+  },
+  {
+   "vbhn": "8015vbhnbtp",
+   "base": "322002ndcp",
+   "text_from": "2013-12-11",
+   "base_number": "32/2002/NĐ-CP",
+   "vbhn_number": "8015/VBHN-BTP"
+  },
+  {
+   "vbhn": "8016vbhnbtp",
+   "base": "772001ndcp",
+   "text_from": "2013-12-11",
+   "base_number": "77/2001/NĐ-CP",
+   "vbhn_number": "8016/VBHN-BTP"
+  },
+  {
+   "vbhn": "8021vbhnbtp",
+   "base": "792007ndcp",
+   "text_from": "2013-12-11",
+   "base_number": "79/2007/NĐ-CP",
+   "vbhn_number": "8021/VBHN-BTP"
+  },
+  {
+   "vbhn": "8022vbhnbtp",
+   "base": "08a2010ttbtp",
+   "text_from": "2013-12-11",
+   "base_number": "08.a/2010/TT-BTP",
+   "vbhn_number": "8022/VBHN-BTP"
+  },
+  {
+   "vbhn": "8023vbhnbtp",
+   "base": "032008ttbtp",
+   "text_from": "2013-12-11",
+   "base_number": "03/2008/TT-BTP",
+   "vbhn_number": "8023/VBHN-BTP"
+  },
+  {
+   "vbhn": "8024vbhnbtp",
+   "base": "052008ttbtp",
+   "text_from": "2013-12-11",
+   "base_number": "05/2008/TT-BTP",
+   "vbhn_number": "8024/VBHN-BTP"
+  },
+  {
+   "vbhn": "8026vbhnbtp",
+   "base": "112008ttltbtpbng",
+   "text_from": "2013-12-13",
+   "base_number": "11/2008/TTLT-BTP-BNG",
+   "vbhn_number": "8026/VBHN-BTP"
+  },
+  {
+   "vbhn": "964vbhnbtp",
+   "base": "212011ttbtp",
+   "text_from": "2025-02-27",
+   "base_number": "21/2011/TT-BTP",
+   "vbhn_number": "964/VBHN-BTP"
+  },
+  {
+   "vbhn": "99vbhnvpqh",
+   "base": "922015qh13",
+   "text_from": "2025-08-26",
+   "base_number": "92/2015/QH13",
+   "vbhn_number": "99/VBHN-VPQH"
+  }
+ ],
+ "union_drops": [
+  {
+   "doc_key": "3262016ubtvqh14",
+   "corpus_source": "core_85",
+   "keep": "3262016nqubtvqh14",
+   "reason": "Same Nghị quyết 326/2016/NQ-UBTVQH14; core copy is a partial excerpt (18/48 articles) with number '326/2016/UBTVQH14', staging copy is full text"
+  },
+  {
+   "doc_key": "21lcthdnn7",
+   "corpus_source": "core_85",
+   "keep": "vbpl:2798",
+   "reason": "Same Luật Hôn nhân và gia đình 1986 (57 articles, orthographic differences only); Benchmark v2 cites the staging copy vbpl:2798, so the core copy is dropped"
+  },
+  {
+   "doc_key": "1202000qdctn",
+   "corpus_source": "corpus_v3",
+   "keep": "tvpl:113932",
+   "reason": "QĐ 120/2000/QĐ-CTN staging text is the Hiệp định nuôi con nuôi Việt Nam - Pháp itself (24 articles); keep the treaty record with its entry-into-force date"
+  }
+ ]
+}
