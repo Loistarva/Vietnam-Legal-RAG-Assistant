@@ -13,8 +13,12 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 from scripts.build_corpus_v3_chunks import (  # noqa: E402
+    TEXT_VERSIONS_FILE,
+    apply_text_versions,
     build_structured_v3_doc,
+    drop_core_documents,
     extract_precedent_date,
+    load_text_versions,
     map_validity_status,
     parse_keep_articles,
     parse_vn_date,
@@ -222,3 +226,111 @@ def test_long_single_sentence_clause_keeps_number_marker_attached():
     assert all(len(c.text) >= 10 for c in res.children)
     assert all(len(p.text) <= 1500 for p in res.parents)
 
+
+
+def _rec(doc_id: str, chunk_id: str, eff_from: str, eff_to: str | None = None) -> dict:
+    return {
+        "document_id": doc_id,
+        "chunk_id": chunk_id,
+        "effective_date": eff_from,
+        "metadata": {"effective_from": eff_from, "effective_to": eff_to, "effective_date": eff_from},
+    }
+
+
+def _summary(doc_id: str, doc_key: str, eff: str) -> dict:
+    return {"document_id": doc_id, "doc_key": doc_key, "effective_date": eff, "expiry_date": None}
+
+
+@pytest.mark.req("FR8.9")
+def test_apply_text_versions_makes_vbhn_and_base_disjoint():
+    children = [
+        _rec("l_52", "l_52_a", "2015-01-01"),
+        _rec("l_52", "l_52_b", "2015-01-01", "2020-01-01"),  # provision already ended earlier
+        _rec("v121", "v121_a", "2015-01-01"),
+    ]
+    parents = [{"doc_id": "l_52", "metadata": {"effective_from": "2015-01-01"}},
+               {"doc_id": "v121", "metadata": {"effective_from": "2015-01-01"}}]
+    summaries = [_summary("l_52", "522014qh13", "2015-01-01"), _summary("v121", "121vbhnvpqh", "2015-01-01")]
+    applied = apply_text_versions(
+        parents, children, summaries, [{"vbhn": "121vbhnvpqh", "base": "522014qh13", "text_from": "2025-08-27"}]
+    )
+    assert applied == [{"vbhn": "121vbhnvpqh", "base": "522014qh13", "text_from": "2025-08-27"}]
+    base_a, base_b, vb = children
+    assert base_a["metadata"]["effective_to"] == "2025-08-27"
+    assert base_b["metadata"]["effective_to"] == "2020-01-01"  # min(existing, text_from)
+    assert base_a["metadata"]["superseded_text_by"] == "121vbhnvpqh"
+    assert vb["metadata"]["effective_from"] == "2025-08-27"
+    assert vb["metadata"]["text_version_of"] == "522014qh13"
+    # legal fields untouched
+    assert vb["effective_date"] == "2015-01-01" and vb["metadata"]["effective_date"] == "2015-01-01"
+    assert parents[0]["metadata"]["effective_to"] == "2025-08-27"
+    assert parents[1]["metadata"]["effective_from"] == "2025-08-27"
+    assert summaries[0]["superseded_text_by"] == "121vbhnvpqh"
+    assert summaries[1]["text_effective_from"] == "2025-08-27"
+
+    from retrieval.temporal import is_effective_at
+
+    for as_of in ("2016-01-01", "2025-08-26", "2025-08-27", "2026-12-01"):
+        live = [c["chunk_id"] for c in children if is_effective_at(c["metadata"], as_of)]
+        assert not ({"l_52_a", "v121_a"} <= set(live)), as_of
+
+
+@pytest.mark.req("FR8.9")
+@pytest.mark.parametrize(
+    "pair, message",
+    [
+        ({"vbhn": "missing", "base": "522014qh13", "text_from": "2025-08-27"}, "not in union"),
+        ({"vbhn": "121vbhnvpqh", "base": "522014qh13", "text_from": "2014-01-01"}, "must be after base"),
+    ],
+)
+def test_apply_text_versions_rejects_bad_pairs(pair, message):
+    children = [_rec("l_52", "l_52_a", "2015-01-01"), _rec("v121", "v121_a", "2015-01-01")]
+    summaries = [_summary("l_52", "522014qh13", "2015-01-01"), _summary("v121", "121vbhnvpqh", "2015-01-01")]
+    with pytest.raises(ValueError, match=message):
+        apply_text_versions([], children, summaries, [pair])
+
+
+@pytest.mark.req("FR8.9")
+def test_apply_text_versions_rejects_vbhn_ending_before_its_text_date():
+    children = [_rec("l_52", "l_52_a", "2015-01-01"), _rec("v121", "v121_a", "2015-01-01", "2020-01-01")]
+    summaries = [_summary("l_52", "522014qh13", "2015-01-01"), _summary("v121", "121vbhnvpqh", "2015-01-01")]
+    with pytest.raises(ValueError, match="not before effective_to"):
+        apply_text_versions([], children, summaries, [{"vbhn": "121vbhnvpqh", "base": "522014qh13", "text_from": "2025-08-27"}])
+
+
+@pytest.mark.req("FR8.9")
+def test_drop_core_documents_and_load_text_versions(tmp_path: Path):
+    parents = [{"doc_id": "a"}, {"doc_id": "b"}]
+    chunks = [{"document_id": "a"}, {"document_id": "b"}]
+    summaries = [_summary("a", "ka", "2015-01-01"), _summary("b", "kb", "2015-01-01")]
+    p2, c2, s2, dropped = drop_core_documents(parents, chunks, summaries, {"kb"})
+    assert dropped == ["kb"]
+    assert [p["doc_id"] for p in p2] == ["a"] and [c["document_id"] for c in c2] == ["a"]
+    assert [s["doc_key"] for s in s2] == ["ka"]
+    with pytest.raises(ValueError, match="not found in core"):
+        drop_core_documents(parents, chunks, summaries, {"zz"})
+
+    assert load_text_versions(tmp_path) == {"vbhn_text_versions": [], "union_drops": []}
+    (tmp_path / TEXT_VERSIONS_FILE).write_text(
+        json.dumps({"union_drops": [{"doc_key": "x"}, {"doc_key": "x"}]}), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="Duplicate doc_key"):
+        load_text_versions(tmp_path)
+
+
+@pytest.mark.req("FR8.9")
+def test_staged_text_versions_config_is_consistent():
+    """The committed staging config must reference active staging rows or core keys, without duplicates."""
+    staging = REPO / "data/staging/corpus_v3_20261130"
+    cfg = load_text_versions(staging)
+    pairs = cfg["vbhn_text_versions"]
+    keys = [p["vbhn"] for p in pairs] + [p["base"] for p in pairs]
+    assert len(keys) == len(set(keys))
+    assert all(parse_vn_date(p["text_from"]) == p["text_from"] for p in pairs)
+    manifest = {r["doc_key"]: r for r in csv.DictReader((staging / "corpus_final_manifest.csv").open(encoding="utf-8-sig"))}
+    for p in pairs:
+        row = manifest[p["vbhn"]]
+        assert "VBHN" in row["so_ky_hieu"].upper()
+        assert parse_vn_date(row["ngay_ban_hanh"]) == p["text_from"]
+    for d in cfg["union_drops"]:
+        assert d["corpus_source"] in {"core_85", "corpus_v3"} and d["keep"] and d["reason"]

@@ -1,22 +1,271 @@
 {
   "corpus_version": "v3",
-  "num_documents": 595,
-  "num_core_documents": 85,
-  "num_v3_staging_documents": 510,
+  "num_documents": 592,
+  "num_core_documents": 83,
+  "num_v3_staging_documents": 509,
   "skipped_overlap_documents": [
+    {
+      "doc_key": "21lcthdnn7",
+      "so_ky_hieu": "",
+      "reason": "duplicate_of:vbpl:2798",
+      "corpus_source": "core_85"
+    },
+    {
+      "doc_key": "3262016ubtvqh14",
+      "so_ky_hieu": "",
+      "reason": "duplicate_of:3262016nqubtvqh14",
+      "corpus_source": "core_85"
+    },
     {
       "doc_key": "012016ttlttandtcvksndtcbtp",
       "so_ky_hieu": "01/2016/TTLT-TANDTC-VKSNDTC-BTP",
       "reason": "in_core_85"
+    },
+    {
+      "doc_key": "1202000qdctn",
+      "so_ky_hieu": "120/2000/QĐ-CTN",
+      "reason": "duplicate_of:tvpl:113932"
     }
   ],
-  "num_parents": 23570,
-  "num_children": 47080,
+  "vbhn_text_versions": [
+    {
+      "vbhn": "01vbhnbyt",
+      "base": "882008ndcp",
+      "text_from": "2019-01-30"
+    },
+    {
+      "vbhn": "02vbhnbyt",
+      "base": "102015ndcp",
+      "text_from": "2019-01-30"
+    },
+    {
+      "vbhn": "02vbhnvpqh",
+      "base": "282009qh12",
+      "text_from": "2026-02-05"
+    },
+    {
+      "vbhn": "03vbhnbca",
+      "base": "562021ttbca",
+      "text_from": "2024-01-12"
+    },
+    {
+      "vbhn": "06vbhnbca",
+      "base": "1372015ndcp",
+      "text_from": "2021-06-11"
+    },
+    {
+      "vbhn": "09vbhnvpqh",
+      "base": "262023qh15",
+      "text_from": "2026-02-05"
+    },
+    {
+      "vbhn": "1066vbhnbtp",
+      "base": "162020ndcp",
+      "text_from": "2025-02-28"
+    },
+    {
+      "vbhn": "1068vbhnbtp",
+      "base": "872020ndcp",
+      "text_from": "2025-02-28"
+    },
+    {
+      "vbhn": "106vbhnvpqh",
+      "base": "112017qh14",
+      "text_from": "2026-05-19"
+    },
+    {
+      "vbhn": "108vbhnvpqh",
+      "base": "1022016qh13",
+      "text_from": "2025-08-27"
+    },
+    {
+      "vbhn": "109vbhnvpqh",
+      "base": "462024qh15",
+      "text_from": "2026-05-19"
+    },
+    {
+      "vbhn": "121vbhnvpqh",
+      "base": "522014qh13",
+      "text_from": "2025-08-27"
+    },
+    {
+      "vbhn": "122vbhnvpqh",
+      "base": "582020qh14",
+      "text_from": "2025-08-27"
+    },
+    {
+      "vbhn": "1449vbhnbtp",
+      "base": "052010ttltbtpbngbca",
+      "text_from": "2018-05-02"
+    },
+    {
+      "vbhn": "16vbhnvpqh",
+      "base": "392009qh12",
+      "text_from": "2024-09-16"
+    },
+    {
+      "vbhn": "1934vbhnbtp",
+      "base": "182013ttbtp",
+      "text_from": "2017-06-07"
+    },
+    {
+      "vbhn": "3350vbhnbtp",
+      "base": "082017ttbtp",
+      "text_from": "2026-05-18"
+    },
+    {
+      "vbhn": "3489vbhnbtp",
+      "base": "102018ttltbtpbcabqpbtctandtcvksndtc",
+      "text_from": "2026-05-21"
+    },
+    {
+      "vbhn": "3508vbhnbtp",
+      "base": "122018ttbtp",
+      "text_from": "2026-05-22"
+    },
+    {
+      "vbhn": "3845vbhnbtp",
+      "base": "102020ttbtp",
+      "text_from": "2025-06-27"
+    },
+    {
+      "vbhn": "3884vbhnbtp",
+      "base": "042020ttbtp",
+      "text_from": "2024-07-12"
+    },
+    {
+      "vbhn": "3964vbhnbtp",
+      "base": "072007ndcp",
+      "text_from": "2015-10-29"
+    },
+    {
+      "vbhn": "401vbhnbtp",
+      "base": "1232015ndcp",
+      "text_from": "2026-01-22"
+    },
+    {
+      "vbhn": "410vbhnbtp",
+      "base": "192011ndcp",
+      "text_from": "2026-01-22"
+    },
+    {
+      "vbhn": "43vbhnbca",
+      "base": "552021ttbca",
+      "text_from": "2025-09-11"
+    },
+    {
+      "vbhn": "4449vbhnbng",
+      "base": "072023ttbng",
+      "text_from": "2025-07-16"
+    },
+    {
+      "vbhn": "44vbhnbca",
+      "base": "172024ttbca",
+      "text_from": "2025-09-11"
+    },
+    {
+      "vbhn": "4510vbhnbtp",
+      "base": "012022ttbtp",
+      "text_from": "2023-09-27"
+    },
+    {
+      "vbhn": "45vbhnvpqh",
+      "base": "732006qh11",
+      "text_from": "2026-03-17"
+    },
+    {
+      "vbhn": "462vbhnbtp",
+      "base": "1102013ndcp",
+      "text_from": "2016-02-22"
+    },
+    {
+      "vbhn": "465vbhnbtp",
+      "base": "122011ttbtp",
+      "text_from": "2015-02-12"
+    },
+    {
+      "vbhn": "53vbhnvpqh",
+      "base": "242008qh12",
+      "text_from": "2025-07-24"
+    },
+    {
+      "vbhn": "5960vbhnbtp",
+      "base": "162013ttbtp",
+      "text_from": "2024-10-16"
+    },
+    {
+      "vbhn": "61vbhnbtc",
+      "base": "2572016ttbtc",
+      "text_from": "2019-12-06"
+    },
+    {
+      "vbhn": "6545vbhnbtp",
+      "base": "822020ndcp",
+      "text_from": "2024-11-14"
+    },
+    {
+      "vbhn": "753vbhnbtp",
+      "base": "232015ndcp",
+      "text_from": "2026-02-04"
+    },
+    {
+      "vbhn": "8013vbhnbtp",
+      "base": "1582005ndcp",
+      "text_from": "2013-12-11"
+    },
+    {
+      "vbhn": "8015vbhnbtp",
+      "base": "322002ndcp",
+      "text_from": "2013-12-11"
+    },
+    {
+      "vbhn": "8016vbhnbtp",
+      "base": "772001ndcp",
+      "text_from": "2013-12-11"
+    },
+    {
+      "vbhn": "8021vbhnbtp",
+      "base": "792007ndcp",
+      "text_from": "2013-12-11"
+    },
+    {
+      "vbhn": "8022vbhnbtp",
+      "base": "08a2010ttbtp",
+      "text_from": "2013-12-11"
+    },
+    {
+      "vbhn": "8023vbhnbtp",
+      "base": "032008ttbtp",
+      "text_from": "2013-12-11"
+    },
+    {
+      "vbhn": "8024vbhnbtp",
+      "base": "052008ttbtp",
+      "text_from": "2013-12-11"
+    },
+    {
+      "vbhn": "8026vbhnbtp",
+      "base": "112008ttltbtpbng",
+      "text_from": "2013-12-13"
+    },
+    {
+      "vbhn": "964vbhnbtp",
+      "base": "212011ttbtp",
+      "text_from": "2025-02-27"
+    },
+    {
+      "vbhn": "99vbhnvpqh",
+      "base": "922015qh13",
+      "text_from": "2025-08-26"
+    }
+  ],
+  "num_parents": 23453,
+  "num_children": 46915,
   "num_duplicate_child_ids": 0,
   "chunks_path": "data/chunking_output_v3/chunks_v3.jsonl",
-  "chunks_sha256": "1b414b60af0430b079e17fd47ca5f101f37fa077af268bf533f3e3a8c6761137",
-  "parents_sha256": "d7c9080f3fca1a640f15501b5387a36ddb1fa48b6cc6ac7ab08011a53059e09a",
-  "staging_manifest_sha256": "5f3f6dd9fc8384a948c2fd8579729d8bd309db90edb10cac07e18e84b90c4e2e",
+  "chunks_sha256": "ef38ca6cbff956857416e0bcc25b4406b9ab6e4e261bab1358c9529cf12ea71f",
+  "parents_sha256": "f98ee4fa9119fed8c49c67621051d36d958e92f7a35cdcfa9d29680c9536cae9",
+  "staging_manifest_sha256": "ecd22de42bba58899b40e597dc50cf53178e458b714a6ac17c9e0dae0f1863f6",
   "core_git_ref": "origin/data/trial-13-documents",
   "chunker": "scripts/build_corpus_v3_chunks.py + chunking/chunking_rules.py",
   "chunking_config": {
@@ -31,28 +280,28 @@
   "tokenization_backend": "underthesea",
   "tokenization_version": "9.5.0",
   "domain_group_counts": {
-    "G1_hngd_hotich": 248,
+    "G1_hngd_hotich": 245,
     "G3_dan_su_lien_quan": 164,
     "G2_hanh_chinh_tu_phap": 183
   },
   "kind_counts": {
-    "legal_doc": 578,
+    "legal_doc": 575,
     "precedent": 17
   },
   "structure_counts": {
-    "core_parsed": 85,
+    "core_parsed": 83,
     "no_articles": 87,
-    "ok": 362,
+    "ok": 361,
     "ok_with_appendix": 40,
     "body_only": 3,
     "ok_short": 1,
     "precedent": 17
   },
   "validity_status_counts": {
-    "Không xác định": 23,
+    "Không xác định": 22,
     "Sửa đổi bổ sung": 97,
-    "Hết hiệu lực": 281,
-    "Còn hiệu lực": 191,
+    "Hết hiệu lực": 280,
+    "Còn hiệu lực": 190,
     "Sắp có hiệu lực": 3
   },
   "benchmark_v2_coverage": {
@@ -104,7 +353,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 73,
-      "num_children": 175
+      "num_children": 175,
+      "text_effective_to": "2025-08-26",
+      "superseded_text_by": "99vbhnvpqh"
     },
     {
       "document_id": "l_02_2007_qh12",
@@ -144,7 +395,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 82,
-      "num_children": 217
+      "num_children": 217,
+      "text_effective_to": "2025-08-27",
+      "superseded_text_by": "108vbhnvpqh"
     },
     {
       "document_id": "l_102_2025_qh15",
@@ -184,7 +437,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 12,
-      "num_children": 31
+      "num_children": 31,
+      "text_effective_to": "2026-05-19",
+      "superseded_text_by": "106vbhnvpqh"
     },
     {
       "document_id": "l_13_2022_qh15",
@@ -205,26 +460,6 @@
       "corpus_source": "core_85",
       "num_parents": 65,
       "num_children": 212
-    },
-    {
-      "document_id": "l_21_lct_hdnn7",
-      "doc_key": "21lcthdnn7",
-      "document_number": "21-LCT/HĐNN7",
-      "title": "Luật Hôn nhân và gia đình 1986",
-      "document_type": "Luật",
-      "issuing_body": "Quốc hội",
-      "issue_date": "1986-12-29",
-      "effective_date": "1987-01-03",
-      "expiry_date": "2001-01-01",
-      "validity_status": "Hết hiệu lực",
-      "source_status": "Hết hiệu lực toàn bộ",
-      "source_url": "https://vbpl.vn/TW/Pages/vbpq-toanvan.aspx?ItemID=2798",
-      "domain_group": "G1_hngd_hotich",
-      "kind": "legal_doc",
-      "structure": "core_parsed",
-      "corpus_source": "core_85",
-      "num_parents": 57,
-      "num_children": 58
     },
     {
       "document_id": "l_22_2000_qh10",
@@ -264,7 +499,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 5,
-      "num_children": 7
+      "num_children": 7,
+      "text_effective_to": "2025-07-24",
+      "superseded_text_by": "53vbhnvpqh"
     },
     {
       "document_id": "l_34_2024_qh15",
@@ -344,7 +581,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 139,
-      "num_children": 336
+      "num_children": 336,
+      "text_effective_to": "2025-08-27",
+      "superseded_text_by": "121vbhnvpqh"
     },
     {
       "document_id": "l_58_2020_qh14",
@@ -364,7 +603,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 52,
-      "num_children": 158
+      "num_children": 158,
+      "text_effective_to": "2025-08-27",
+      "superseded_text_by": "122vbhnvpqh"
     },
     {
       "document_id": "l_60_2014_qh13",
@@ -424,7 +665,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 11,
-      "num_children": 31
+      "num_children": 31,
+      "text_effective_to": "2026-03-17",
+      "superseded_text_by": "45vbhnvpqh"
     },
     {
       "document_id": "l_81_2025_qh15",
@@ -584,7 +827,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 30,
-      "num_children": 79
+      "num_children": 79,
+      "text_effective_to": "2019-01-30",
+      "superseded_text_by": "02vbhnbyt"
     },
     {
       "document_id": "nd_110_2009_nd_cp",
@@ -624,7 +869,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 20,
-      "num_children": 60
+      "num_children": 60,
+      "text_effective_to": "2016-02-22",
+      "superseded_text_by": "462vbhnbtp"
     },
     {
       "document_id": "nd_110_2025_nd_cp",
@@ -704,7 +951,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 59,
-      "num_children": 150
+      "num_children": 150,
+      "text_effective_to": "2026-01-22",
+      "superseded_text_by": "401vbhnbtp"
     },
     {
       "document_id": "nd_126_2014_nd_cp",
@@ -744,7 +993,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 19,
-      "num_children": 36
+      "num_children": 36,
+      "text_effective_to": "2013-12-11",
+      "superseded_text_by": "8013vbhnbtp"
     },
     {
       "document_id": "nd_158_2026_nd_cp",
@@ -824,7 +1075,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 64,
-      "num_children": 158
+      "num_children": 158,
+      "text_effective_to": "2026-01-22",
+      "superseded_text_by": "410vbhnbtp"
     },
     {
       "document_id": "nd_207_2025_nd_cp",
@@ -944,7 +1197,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 28,
-      "num_children": 50
+      "num_children": 50,
+      "text_effective_to": "2013-12-11",
+      "superseded_text_by": "8015vbhnbtp"
     },
     {
       "document_id": "nd_347_2026_nd_cp",
@@ -1064,7 +1319,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 12,
-      "num_children": 18
+      "num_children": 18,
+      "text_effective_to": "2013-12-11",
+      "superseded_text_by": "8016vbhnbtp"
     },
     {
       "document_id": "nd_83_1998_nd_cp",
@@ -1104,7 +1361,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 39,
-      "num_children": 99
+      "num_children": 99,
+      "text_effective_to": "2025-02-28",
+      "superseded_text_by": "1068vbhnbtp"
     },
     {
       "document_id": "nq_01_2024_nq_hdtp",
@@ -1127,26 +1386,6 @@
       "num_children": 41
     },
     {
-      "document_id": "nq_326_2016_ubtvqh14",
-      "doc_key": "3262016ubtvqh14",
-      "document_number": "326/2016/UBTVQH14",
-      "title": "Án phí và lệ phí Tòa án",
-      "document_type": "Nghị quyết",
-      "issuing_body": "Ủy ban Thường vụ Quốc hội",
-      "issue_date": "2016-12-30",
-      "effective_date": "2017-01-01",
-      "expiry_date": null,
-      "validity_status": "Không xác định",
-      "source_status": "Cần kiểm tra trạng thái mới nhất",
-      "source_url": "https://congbao.chinhphu.vn/van-ban/nghi-quyet-so-326-2016-ubtvqh14-22191/16544.htm",
-      "domain_group": "G1_hngd_hotich",
-      "kind": "legal_doc",
-      "structure": "core_parsed",
-      "corpus_source": "core_85",
-      "num_parents": 29,
-      "num_children": 80
-    },
-    {
       "document_id": "tt_01_2022_tt_btp",
       "doc_key": "012022ttbtp",
       "document_number": "01/2022/TT-BTP",
@@ -1164,7 +1403,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 29,
-      "num_children": 59
+      "num_children": 59,
+      "text_effective_to": "2023-09-27",
+      "superseded_text_by": "4510vbhnbtp"
     },
     {
       "document_id": "tt_01_2025_tt_btp",
@@ -1244,7 +1485,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 57,
-      "num_children": 130
+      "num_children": 130,
+      "text_effective_to": "2024-07-12",
+      "superseded_text_by": "3884vbhnbtp"
     },
     {
       "document_id": "tt_04_2024_tt_btp",
@@ -1404,7 +1647,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 13,
-      "num_children": 37
+      "num_children": 37,
+      "text_effective_to": "2025-06-27",
+      "superseded_text_by": "3845vbhnbtp"
     },
     {
       "document_id": "tt_10_2025_tt_btp",
@@ -1464,7 +1709,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 20,
-      "num_children": 41
+      "num_children": 41,
+      "text_effective_to": "2015-02-12",
+      "superseded_text_by": "465vbhnbtp"
     },
     {
       "document_id": "tt_15_2014_tt_btp",
@@ -1544,7 +1791,9 @@
       "structure": "core_parsed",
       "corpus_source": "core_85",
       "num_parents": 21,
-      "num_children": 52
+      "num_children": 52,
+      "text_effective_to": "2025-02-27",
+      "superseded_text_by": "964vbhnbtp"
     },
     {
       "document_id": "tt_22_2013_tt_btp",
@@ -2247,7 +2496,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 17,
       "num_parents": 17,
-      "num_children": 31
+      "num_children": 31,
+      "text_effective_from": "2019-01-30"
     },
     {
       "document_id": "021999ttltbvcstehlhpn",
@@ -2646,7 +2896,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 33,
       "num_parents": 64,
-      "num_children": 124
+      "num_children": 124,
+      "text_effective_from": "2019-01-30"
     },
     {
       "document_id": "02vbhnvpqh",
@@ -2667,7 +2918,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 59,
       "num_parents": 67,
-      "num_children": 79
+      "num_children": 79,
+      "text_effective_from": "2026-02-05"
     },
     {
       "document_id": "032001tpcc",
@@ -2751,7 +3003,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 1,
       "num_parents": 10,
-      "num_children": 15
+      "num_children": 15,
+      "text_effective_to": "2013-12-11",
+      "superseded_text_by": "8023vbhnbtp"
     },
     {
       "document_id": "032008ttltbcabqpbngbldtbxh",
@@ -2961,7 +3215,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 7,
       "num_parents": 11,
-      "num_children": 23
+      "num_children": 23,
+      "text_effective_from": "2024-01-12"
     },
     {
       "document_id": "042001ttbtp",
@@ -3234,7 +3489,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 1,
       "num_parents": 43,
-      "num_children": 68
+      "num_children": 68,
+      "text_effective_to": "2013-12-11",
+      "superseded_text_by": "8024vbhnbtp"
     },
     {
       "document_id": "052010ttltbtpbngbca",
@@ -3255,7 +3512,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 16,
       "num_parents": 23,
-      "num_children": 42
+      "num_children": 42,
+      "text_effective_to": "2018-05-02",
+      "superseded_text_by": "1449vbhnbtp"
     },
     {
       "document_id": "052012ndcp",
@@ -3759,7 +4018,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 21,
       "num_parents": 28,
-      "num_children": 56
+      "num_children": 56,
+      "text_effective_from": "2021-06-11"
     },
     {
       "document_id": "071998qh10",
@@ -3843,7 +4103,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 49,
       "num_parents": 64,
-      "num_children": 180
+      "num_children": 180,
+      "text_effective_to": "2015-10-29",
+      "superseded_text_by": "3964vbhnbtp"
     },
     {
       "document_id": "072008ttbtc",
@@ -3948,7 +4210,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 40,
       "num_parents": 54,
-      "num_children": 67
+      "num_children": 67,
+      "text_effective_to": "2025-07-16",
+      "superseded_text_by": "4449vbhnbng"
     },
     {
       "document_id": "081998ttltbtcbtpbng",
@@ -4074,7 +4338,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 36,
       "num_parents": 45,
-      "num_children": 125
+      "num_children": 125,
+      "text_effective_to": "2026-05-18",
+      "superseded_text_by": "3350vbhnbtp"
     },
     {
       "document_id": "082023ttbtp",
@@ -4116,7 +4382,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 16,
       "num_parents": 21,
-      "num_children": 50
+      "num_children": 50,
+      "text_effective_to": "2013-12-11",
+      "superseded_text_by": "8022vbhnbtp"
     },
     {
       "document_id": "08nqcp",
@@ -4326,7 +4594,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 46,
       "num_parents": 66,
-      "num_children": 235
+      "num_children": 235,
+      "text_effective_from": "2026-02-05"
     },
     {
       "document_id": "1002015qh13",
@@ -4515,7 +4784,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 25,
       "num_parents": 43,
-      "num_children": 100
+      "num_children": 100,
+      "text_effective_to": "2026-05-21",
+      "superseded_text_by": "3489vbhnbtp"
     },
     {
       "document_id": "102023ttbtp",
@@ -4683,7 +4954,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 39,
       "num_parents": 60,
-      "num_children": 121
+      "num_children": 121,
+      "text_effective_from": "2025-02-28"
     },
     {
       "document_id": "1068vbhnbtp",
@@ -4704,7 +4976,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 25,
       "num_parents": 37,
-      "num_children": 88
+      "num_children": 88,
+      "text_effective_from": "2025-02-28"
     },
     {
       "document_id": "106nv",
@@ -4746,7 +5019,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 48,
       "num_parents": 61,
-      "num_children": 165
+      "num_children": 165,
+      "text_effective_from": "2026-05-19"
     },
     {
       "document_id": "1072007ndcp",
@@ -4830,7 +5104,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 106,
       "num_parents": 122,
-      "num_children": 333
+      "num_children": 333,
+      "text_effective_from": "2025-08-27"
     },
     {
       "document_id": "1092026ndcp",
@@ -4872,7 +5147,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 76,
       "num_parents": 122,
-      "num_children": 309
+      "num_children": 309,
+      "text_effective_from": "2026-05-19"
     },
     {
       "document_id": "10nv",
@@ -4977,7 +5253,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 1,
       "num_parents": 33,
-      "num_children": 46
+      "num_children": 46,
+      "text_effective_to": "2013-12-13",
+      "superseded_text_by": "8026vbhnbtp"
     },
     {
       "document_id": "112011ttbtp",
@@ -5316,27 +5594,6 @@
       "num_children": 26
     },
     {
-      "document_id": "1202000qdctn",
-      "doc_key": "1202000qdctn",
-      "document_number": "120/2000/QĐ-CTN",
-      "title": "Quyết định 120/2000/QĐ-CTN về hợp tác về nuôi con nuôi giữa Chính phủ Việt Nam và Chính phủ Pháp do Chủ tịch nước ban hành",
-      "document_type": "Quyết định",
-      "issuing_body": "Chủ tịch nước",
-      "issue_date": "2000-07-14",
-      "effective_date": "2000-07-14",
-      "expiry_date": null,
-      "validity_status": "Còn hiệu lực",
-      "source_status": "Còn hiệu lực",
-      "source_url": "https://thuvienphapluat.vn/van-ban/Quyen-dan-su/Quyet-dinh-120-2000-QD-CTN-hop-tac-nuoi-con-nuoi-giua-Viet-Nam-va-Phap-49914.aspx",
-      "domain_group": "G1_hngd_hotich",
-      "kind": "legal_doc",
-      "structure": "ok",
-      "corpus_source": "corpus_v3",
-      "num_articles": 24,
-      "num_parents": 25,
-      "num_children": 34
-    },
-    {
       "document_id": "1202003ndcp",
       "doc_key": "1202003ndcp",
       "document_number": "120/2003/NĐ-CP",
@@ -5418,7 +5675,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 133,
       "num_parents": 139,
-      "num_children": 336
+      "num_children": 336,
+      "text_effective_from": "2025-08-27"
     },
     {
       "document_id": "122016ttltbtpbngtandtc",
@@ -5481,7 +5739,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 19,
       "num_parents": 21,
-      "num_children": 59
+      "num_children": 59,
+      "text_effective_to": "2026-05-22",
+      "superseded_text_by": "3508vbhnbtp"
     },
     {
       "document_id": "122025ttbtp",
@@ -5523,7 +5783,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 42,
       "num_parents": 57,
-      "num_children": 183
+      "num_children": 183,
+      "text_effective_from": "2025-08-27"
     },
     {
       "document_id": "1252021ndcp",
@@ -5775,7 +6036,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 21,
       "num_parents": 25,
-      "num_children": 50
+      "num_children": 50,
+      "text_effective_to": "2021-06-11",
+      "superseded_text_by": "06vbhnbca"
     },
     {
       "document_id": "1382006ndcp",
@@ -6006,7 +6269,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 16,
       "num_parents": 28,
-      "num_children": 45
+      "num_children": 45,
+      "text_effective_from": "2018-05-02"
     },
     {
       "document_id": "145hdbt",
@@ -6384,7 +6648,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 3,
       "num_parents": 39,
-      "num_children": 53
+      "num_children": 53,
+      "text_effective_to": "2024-10-16",
+      "superseded_text_by": "5960vbhnbtp"
     },
     {
       "document_id": "162020ndcp",
@@ -6405,7 +6671,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 39,
       "num_parents": 58,
-      "num_children": 123
+      "num_children": 123,
+      "text_effective_to": "2025-02-28",
+      "superseded_text_by": "1066vbhnbtp"
     },
     {
       "document_id": "162021ndcp",
@@ -6594,7 +6862,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 31,
       "num_parents": 32,
-      "num_children": 104
+      "num_children": 104,
+      "text_effective_from": "2024-09-16"
     },
     {
       "document_id": "1702015ttbtc",
@@ -6678,7 +6947,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 17,
       "num_parents": 19,
-      "num_children": 56
+      "num_children": 56,
+      "text_effective_to": "2025-09-11",
+      "superseded_text_by": "44vbhnbca"
     },
     {
       "document_id": "172026ndcp",
@@ -6741,7 +7012,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 7,
       "num_parents": 10,
-      "num_children": 21
+      "num_children": 21,
+      "text_effective_to": "2017-06-07",
+      "superseded_text_by": "1934vbhnbtp"
     },
     {
       "document_id": "1833qdbtp",
@@ -6867,7 +7140,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 10,
       "num_parents": 21,
-      "num_children": 32
+      "num_children": 32,
+      "text_effective_from": "2017-06-07"
     },
     {
       "document_id": "1qd",
@@ -7224,7 +7498,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 49,
       "num_parents": 59,
-      "num_children": 147
+      "num_children": 147,
+      "text_effective_to": "2026-02-04",
+      "superseded_text_by": "753vbhnbtp"
     },
     {
       "document_id": "23tttcd",
@@ -7455,7 +7731,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 7,
       "num_parents": 15,
-      "num_children": 39
+      "num_children": 39,
+      "text_effective_to": "2019-12-06",
+      "superseded_text_by": "61vbhnbtc"
     },
     {
       "document_id": "25qdbyt",
@@ -7518,7 +7796,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 46,
       "num_parents": 67,
-      "num_children": 234
+      "num_children": 234,
+      "text_effective_to": "2026-02-05",
+      "superseded_text_by": "09vbhnvpqh"
     },
     {
       "document_id": "2687qdbtp",
@@ -7644,7 +7924,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 57,
       "num_parents": 63,
-      "num_children": 161
+      "num_children": 161,
+      "text_effective_to": "2026-02-05",
+      "superseded_text_by": "02vbhnvpqh"
     },
     {
       "document_id": "282012ndcp",
@@ -8148,7 +8430,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 37,
       "num_parents": 47,
-      "num_children": 60
+      "num_children": 60,
+      "text_effective_from": "2026-05-18"
     },
     {
       "document_id": "337ttplqt",
@@ -8253,7 +8536,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 30,
       "num_parents": 67,
-      "num_children": 93
+      "num_children": 93,
+      "text_effective_from": "2026-05-21"
     },
     {
       "document_id": "3508vbhnbtp",
@@ -8274,7 +8558,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 23,
       "num_parents": 27,
-      "num_children": 38
+      "num_children": 38,
+      "text_effective_from": "2026-05-22"
     },
     {
       "document_id": "352000qh10",
@@ -8568,7 +8853,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 10,
       "num_parents": 25,
-      "num_children": 47
+      "num_children": 47,
+      "text_effective_from": "2025-06-27"
     },
     {
       "document_id": "3884vbhnbtp",
@@ -8589,7 +8875,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 39,
       "num_parents": 58,
-      "num_children": 127
+      "num_children": 127,
+      "text_effective_from": "2024-07-12"
     },
     {
       "document_id": "392009qh12",
@@ -8610,7 +8897,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 31,
       "num_parents": 32,
-      "num_children": 105
+      "num_children": 105,
+      "text_effective_to": "2024-09-16",
+      "superseded_text_by": "16vbhnvpqh"
     },
     {
       "document_id": "392009ttbgddt",
@@ -8673,7 +8962,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 50,
       "num_parents": 64,
-      "num_children": 96
+      "num_children": 96,
+      "text_effective_from": "2015-10-29"
     },
     {
       "document_id": "39lpqt",
@@ -8715,7 +9005,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 48,
       "num_parents": 63,
-      "num_children": 86
+      "num_children": 86,
+      "text_effective_from": "2026-01-22"
     },
     {
       "document_id": "402019ttbca",
@@ -8757,7 +9048,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 45,
       "num_parents": 71,
-      "num_children": 99
+      "num_children": 99,
+      "text_effective_from": "2026-01-22"
     },
     {
       "document_id": "412019ttbca",
@@ -8841,7 +9133,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 27,
       "num_parents": 36,
-      "num_children": 55
+      "num_children": 55,
+      "text_effective_from": "2025-09-11"
     },
     {
       "document_id": "4425qdbtp",
@@ -8883,7 +9176,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 40,
       "num_parents": 54,
-      "num_children": 67
+      "num_children": 67,
+      "text_effective_from": "2025-07-16"
     },
     {
       "document_id": "44lcthdnn8",
@@ -8946,7 +9240,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 17,
       "num_parents": 19,
-      "num_children": 53
+      "num_children": 53,
+      "text_effective_from": "2025-09-11"
     },
     {
       "document_id": "4510vbhnbtp",
@@ -8967,7 +9262,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 15,
       "num_parents": 29,
-      "num_children": 58
+      "num_children": 58,
+      "text_effective_from": "2023-09-27"
     },
     {
       "document_id": "452005qh11",
@@ -9009,7 +9305,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 44,
       "num_parents": 48,
-      "num_children": 148
+      "num_children": 148,
+      "text_effective_from": "2026-03-17"
     },
     {
       "document_id": "462024qh15",
@@ -9030,7 +9327,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 76,
       "num_parents": 118,
-      "num_children": 307
+      "num_children": 307,
+      "text_effective_to": "2026-05-19",
+      "superseded_text_by": "109vbhnvpqh"
     },
     {
       "document_id": "462vbhnbtp",
@@ -9051,7 +9350,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 76,
       "num_parents": 148,
-      "num_children": 190
+      "num_children": 190,
+      "text_effective_from": "2016-02-22"
     },
     {
       "document_id": "465vbhnbtp",
@@ -9072,7 +9372,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 10,
       "num_parents": 20,
-      "num_children": 43
+      "num_children": 43,
+      "text_effective_from": "2015-02-12"
     },
     {
       "document_id": "472004lpqt",
@@ -9429,7 +9730,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 44,
       "num_parents": 68,
-      "num_children": 120
+      "num_children": 120,
+      "text_effective_from": "2025-07-24"
     },
     {
       "document_id": "542015ttbtc",
@@ -9555,7 +9857,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 27,
       "num_parents": 34,
-      "num_children": 104
+      "num_children": 104,
+      "text_effective_to": "2025-09-11",
+      "superseded_text_by": "43vbhnbca"
     },
     {
       "document_id": "562010ndcp",
@@ -9660,7 +9964,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 7,
       "num_parents": 10,
-      "num_children": 31
+      "num_children": 31,
+      "text_effective_to": "2024-01-12",
+      "superseded_text_by": "03vbhnbca"
     },
     {
       "document_id": "572000qdbtc",
@@ -9828,7 +10134,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 37,
       "num_parents": 137,
-      "num_children": 206
+      "num_children": 206,
+      "text_effective_from": "2024-10-16"
     },
     {
       "document_id": "5ttbnv13",
@@ -10017,7 +10324,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 7,
       "num_parents": 16,
-      "num_children": 39
+      "num_children": 39,
+      "text_effective_from": "2019-12-06"
     },
     {
       "document_id": "622013ttltbtcbtp",
@@ -10206,7 +10514,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 94,
       "num_parents": 257,
-      "num_children": 322
+      "num_children": 322,
+      "text_effective_from": "2024-11-14"
     },
     {
       "document_id": "66142026nqcp",
@@ -10773,7 +11082,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 72,
       "num_parents": 155,
-      "num_children": 276
+      "num_children": 276,
+      "text_effective_from": "2026-02-04"
     },
     {
       "document_id": "762026ndcp",
@@ -10857,7 +11167,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 25,
       "num_parents": 28,
-      "num_children": 71
+      "num_children": 71,
+      "text_effective_to": "2013-12-11",
+      "superseded_text_by": "8021vbhnbtp"
     },
     {
       "document_id": "792025qh15",
@@ -10899,7 +11211,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 100,
       "num_parents": 121,
-      "num_children": 155
+      "num_children": 155,
+      "text_effective_from": "2013-12-11"
     },
     {
       "document_id": "8015vbhnbtp",
@@ -10920,7 +11233,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 28,
       "num_parents": 28,
-      "num_children": 50
+      "num_children": 50,
+      "text_effective_from": "2013-12-11"
     },
     {
       "document_id": "8016vbhnbtp",
@@ -10941,7 +11255,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 12,
       "num_parents": 12,
-      "num_children": 17
+      "num_children": 17,
+      "text_effective_from": "2013-12-11"
     },
     {
       "document_id": "802015ndcp",
@@ -10983,7 +11298,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 25,
       "num_parents": 28,
-      "num_children": 70
+      "num_children": 70,
+      "text_effective_from": "2013-12-11"
     },
     {
       "document_id": "8022vbhnbtp",
@@ -11004,7 +11320,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 17,
       "num_parents": 47,
-      "num_children": 87
+      "num_children": 87,
+      "text_effective_from": "2013-12-11"
     },
     {
       "document_id": "8023vbhnbtp",
@@ -11025,7 +11342,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 1,
       "num_parents": 17,
-      "num_children": 21
+      "num_children": 21,
+      "text_effective_from": "2013-12-11"
     },
     {
       "document_id": "8024vbhnbtp",
@@ -11046,7 +11364,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 1,
       "num_parents": 108,
-      "num_children": 146
+      "num_children": 146,
+      "text_effective_from": "2013-12-11"
     },
     {
       "document_id": "8026vbhnbtp",
@@ -11067,7 +11386,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 1,
       "num_parents": 55,
-      "num_children": 79
+      "num_children": 79,
+      "text_effective_from": "2013-12-13"
     },
     {
       "document_id": "812006qh11",
@@ -11172,7 +11492,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 91,
       "num_parents": 219,
-      "num_children": 487
+      "num_children": 487,
+      "text_effective_to": "2024-11-14",
+      "superseded_text_by": "6545vbhnbtp"
     },
     {
       "document_id": "842005lpqt",
@@ -11340,7 +11662,9 @@
       "corpus_source": "corpus_v3",
       "num_articles": 17,
       "num_parents": 17,
-      "num_children": 33
+      "num_children": 33,
+      "text_effective_to": "2019-01-30",
+      "superseded_text_by": "01vbhnbyt"
     },
     {
       "document_id": "882025qh15",
@@ -11529,7 +11853,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 21,
       "num_parents": 43,
-      "num_children": 61
+      "num_children": 61,
+      "text_effective_from": "2025-02-27"
     },
     {
       "document_id": "972014ndcp",
@@ -11634,7 +11959,8 @@
       "corpus_source": "corpus_v3",
       "num_articles": 517,
       "num_parents": 635,
-      "num_children": 1551
+      "num_children": 1551,
+      "text_effective_from": "2025-08-26"
     },
     {
       "document_id": "anle032016al",
@@ -11811,8 +12137,8 @@
       "title": "Án lệ số 41/2021/AL về chấm dứt hôn nhân thực tế",
       "document_type": "Án lệ",
       "issuing_body": "Hội đồng Thẩm phán TANDTC",
-      "issue_date": "2021-03-18",
-      "effective_date": "2021-03-18",
+      "issue_date": "2021-02-23",
+      "effective_date": "2021-02-23",
       "expiry_date": null,
       "validity_status": "Còn hiệu lực",
       "source_status": "Còn hiệu lực",
@@ -11853,8 +12179,8 @@
       "title": "Án lệ số 54/2022/AL về xác định quyền nuôi con dưới 36 tháng tuổi trong trường hợp người mẹ không trực tiếp chăm sóc, nuôi dưỡng, giáo dục con",
       "document_type": "Án lệ",
       "issuing_body": "Hội đồng Thẩm phán TANDTC",
-      "issue_date": "2022-10-25",
-      "effective_date": "2022-10-25",
+      "issue_date": "2022-09-07",
+      "effective_date": "2022-09-07",
       "expiry_date": null,
       "validity_status": "Còn hiệu lực",
       "source_status": "Còn hiệu lực",
@@ -11979,19 +12305,19 @@
       "title": "Án lệ số 82/2025/AL về xác định tài sản chung của vợ chồng trước khi đăng ký kết hôn",
       "document_type": "Án lệ",
       "issuing_body": "Hội đồng Thẩm phán TANDTC",
-      "issue_date": "2025-01-01",
-      "effective_date": "2025-01-01",
+      "issue_date": "2025-12-24",
+      "effective_date": "2025-12-24",
       "expiry_date": null,
       "validity_status": "Còn hiệu lực",
       "source_status": "Còn hiệu lực",
-      "source_url": "https://anle.toaan.gov.vn/webcenter/portal/anle/chitietnguonanle?dDocName=TAND284145",
+      "source_url": "http://anle.toaan.gov.vn/webcenter/portal/anle/chitietanle?dDocName=TAND373133",
       "domain_group": "G1_hngd_hotich",
       "kind": "precedent",
       "structure": "precedent",
       "corpus_source": "corpus_v3",
       "num_articles": 1,
-      "num_parents": 35,
-      "num_children": 45
+      "num_parents": 29,
+      "num_children": 52
     },
     {
       "document_id": "khongso01",

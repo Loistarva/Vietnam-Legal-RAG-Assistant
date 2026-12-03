@@ -64,6 +64,7 @@ DEFAULT_STAGING_DIR = REPO / "data/staging/corpus_v3_20261130"
 DEFAULT_OUTPUT_DIR = REPO / "data/chunking_output_v3"
 DEFAULT_BENCHMARK_DIR = REPO / "data/staging/benchmark_v2_20261201/drafts"
 DEFAULT_CORE_REF = "origin/data/trial-13-documents"
+TEXT_VERSIONS_FILE = "text_versions.json"
 # Supplemental scoped articles explicitly cited in Benchmark v2 alongside keep_articles.
 EXTRA_KEEP_ARTICLES: dict[str, set[str]] = {
     "1002015qh13": {"2"},
@@ -754,6 +755,94 @@ def load_core_85_from_git(core_ref: str, repo_dir: Path) -> tuple[list[dict[str,
     return parents, chunks, doc_summaries
 
 
+def load_text_versions(staging_dir: Path) -> dict[str, Any]:
+    """Load explicit union rules (VBHN text versions, duplicate drops) from the staging snapshot."""
+    path = staging_dir / TEXT_VERSIONS_FILE
+    if not path.exists():
+        return {"vbhn_text_versions": [], "union_drops": []}
+    cfg = json.loads(path.read_text(encoding="utf-8-sig"))
+    keys = [d["doc_key"] for d in cfg.get("union_drops", [])]
+    if len(keys) != len(set(keys)):
+        raise ValueError(f"Duplicate doc_key in {path.name} union_drops")
+    return cfg
+
+
+def drop_core_documents(
+    parents: list[dict[str, Any]],
+    chunks: list[dict[str, Any]],
+    summaries: list[dict[str, Any]],
+    drop_keys: set[str],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+    """Remove core documents listed in union_drops (by doc_key); fail if a listed key is not in core."""
+    drop_ids = {s["document_id"] for s in summaries if s["doc_key"] in drop_keys}
+    found = {s["doc_key"] for s in summaries if s["doc_key"] in drop_keys}
+    if found != drop_keys:
+        raise ValueError(f"union_drops core doc_keys not found in core 85: {sorted(drop_keys - found)}")
+    return (
+        [p for p in parents if p["doc_id"] not in drop_ids],
+        [c for c in chunks if c["document_id"] not in drop_ids],
+        [s for s in summaries if s["document_id"] not in drop_ids],
+        sorted(found),
+    )
+
+
+def apply_text_versions(
+    parents: list[dict[str, Any]],
+    children: list[dict[str, Any]],
+    summaries: list[dict[str, Any]],
+    pairs: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Make a VBHN and its base document non-overlapping in time.
+
+    The VBHN is the text in force from ``text_from`` (its signing date); every base chunk/parent
+    gets ``effective_to = min(existing, text_from)``. Only metadata.effective_from/effective_to
+    (which retrieval, ES and Qdrant read first) change; legal fields stay as published.
+    """
+    summary_by_key = {s["doc_key"]: s for s in summaries}
+    key_by_doc_id = {s["document_id"]: s["doc_key"] for s in summaries}
+    records_by_key: dict[str, list[dict[str, Any]]] = {}
+    for rec in [*children, *parents]:
+        doc_id = rec.get("document_id") or rec.get("doc_id")
+        records_by_key.setdefault(key_by_doc_id[doc_id], []).append(rec)
+
+    applied = []
+    seen: set[str] = set()
+    for pair in pairs:
+        vb, base, start = pair["vbhn"], pair["base"], pair["text_from"]
+        if vb in seen or base in seen:
+            raise ValueError(f"Document listed in more than one VBHN text-version pair: {vb}/{base}")
+        seen.update((vb, base))
+        if vb not in summary_by_key or base not in summary_by_key:
+            raise ValueError(f"VBHN text-version pair not in union: {vb} / {base}")
+        base_from = summary_by_key[base]["effective_date"]
+        if not base_from or base_from >= start:
+            raise ValueError(f"{vb} text_from {start} must be after base {base} effective_date {base_from}")
+
+        for rec in records_by_key[vb]:
+            meta = rec.setdefault("metadata", {})
+            cur = meta.get("effective_from") or rec.get("effective_date") or meta.get("effective_date")
+            new_from = max(cur or start, start)
+            end = meta.get("effective_to")
+            if end and end <= new_from:
+                raise ValueError(f"{vb}: text_from {new_from} not before effective_to {end}")
+            meta["effective_from"] = new_from
+            meta["text_version_of"] = base
+        for rec in records_by_key[base]:
+            meta = rec.setdefault("metadata", {})
+            cur_from = meta.get("effective_from") or rec.get("effective_date") or meta.get("effective_date")
+            if cur_from and cur_from >= start:
+                raise ValueError(f"{base}: record starts {cur_from} on/after VBHN {vb} text_from {start}")
+            cur_to = meta.get("effective_to")
+            meta["effective_to"] = min(cur_to, start) if cur_to else start
+            meta["superseded_text_by"] = vb
+
+        summary_by_key[vb]["text_effective_from"] = start
+        summary_by_key[base]["text_effective_to"] = start
+        summary_by_key[base]["superseded_text_by"] = vb
+        applied.append({"vbhn": vb, "base": base, "text_from": start})
+    return applied
+
+
 def validate_union_output(
     parents: list[dict[str, Any]],
     children: list[dict[str, Any]],
@@ -912,6 +1001,19 @@ def main() -> int:
     backend_version = tokenizer_version()
     print(f"[1/5] Loading 85 core documents from {args.core_ref} (underthesea {backend_version})...")
     core_parents, core_chunks, core_summaries = load_core_85_from_git(args.core_ref, REPO)
+    text_versions = load_text_versions(args.staging_dir)
+    drops = {d["doc_key"]: d for d in text_versions.get("union_drops", [])}
+    core_parents, core_chunks, core_summaries, dropped_core = drop_core_documents(
+        core_parents,
+        core_chunks,
+        core_summaries,
+        {k for k, d in drops.items() if d["corpus_source"] == "core_85"},
+    )
+    skipped_overlap: list[dict[str, str]] = [
+        {"doc_key": k, "so_ky_hieu": "", "reason": f"duplicate_of:{drops[k]['keep']}", "corpus_source": "core_85"}
+        for k in dropped_core
+    ]
+    v3_drop_keys = {k for k, d in drops.items() if d["corpus_source"] == "corpus_v3"}
     core_num_keys = {
         number_key(s["document_number"]) for s in core_summaries if number_key(s["document_number"])
     }
@@ -928,9 +1030,16 @@ def main() -> int:
         if r["readiness"] == "ready" and r["status_provenance"] != "vbhn_superseded_by_newer"
     ]
     v3_rows: list[dict[str, str]] = []
-    skipped_overlap: list[dict[str, str]] = []
     seen_v3_doc_ids: set[str] = set()
+    missing_v3_drops = v3_drop_keys - {r["doc_key"] for r in v3_ready}
+    if missing_v3_drops:
+        raise ValueError(f"union_drops corpus_v3 doc_keys not active in staging: {sorted(missing_v3_drops)}")
     for r in sorted(v3_ready, key=lambda x: x["doc_key"]):
+        if r["doc_key"] in v3_drop_keys:
+            skipped_overlap.append(
+                {"doc_key": r["doc_key"], "so_ky_hieu": r["so_ky_hieu"], "reason": f"duplicate_of:{drops[r['doc_key']]['keep']}"}
+            )
+            continue
         nk = number_key(r["so_ky_hieu"])
         if nk and nk in core_num_keys:
             skipped_overlap.append({"doc_key": r["doc_key"], "so_ky_hieu": r["so_ky_hieu"], "reason": "in_core_85"})
@@ -971,6 +1080,11 @@ def main() -> int:
     all_parents = core_parents + v3_parents
     all_children = core_chunks + v3_children
     all_summaries = core_summaries + v3_summaries
+
+    applied_versions = apply_text_versions(
+        all_parents, all_children, all_summaries, text_versions.get("vbhn_text_versions", [])
+    )
+    print(f"      Applied {len(applied_versions)} VBHN text-version pairs from {TEXT_VERSIONS_FILE}")
 
     print(f"[4/5] Validating union contract ({len(all_summaries)} docs, {len(all_parents)} parents, {len(all_children)} children)...")
     validate_union_output(all_parents, all_children, all_summaries)
@@ -1016,6 +1130,7 @@ def main() -> int:
         "num_core_documents": len(core_summaries),
         "num_v3_staging_documents": len(v3_summaries),
         "skipped_overlap_documents": skipped_overlap,
+        "vbhn_text_versions": applied_versions,
         "num_parents": len(all_parents),
         "num_children": len(all_children),
         "num_duplicate_child_ids": 0,
