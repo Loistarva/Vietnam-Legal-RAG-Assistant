@@ -7,7 +7,7 @@
 | Người viết | Dev 5 |
 | Người duyệt | Tech Lead |
 | Trạng thái | Ready (bản gọn: giữ SQLite + Multi-turn 2 vòng + API phiên; hoãn custom JS `browser_store/` `IR1.8`) |
-| Sprint dự kiến | Sprint 14, đợt 3 (08–10/12/2026) |
+| Sprint dự kiến | GĐ3 (01–13/12), đợt 3 (08–10/12/2026) |
 | Owner code | Session store, API phiên, nối AskService: Dev 5 (`sessions/` mới, `api/`, `orchestration/`). Contract: Dev 3. Thay đổi tối giản ở `frontend/` (Dev 2): chỉ giữ `session_id` do server cấp và nút "Cuộc trò chuyện mới" |
 
 ## 1. Mục tiêu
@@ -72,7 +72,7 @@ class SessionStore(Protocol):
 
 ### 4.2. Lưu trữ (D-16)
 
-- Bản giao trong Sprint 14: `SqliteSessionStore` (thư viện chuẩn `sqlite3`, không thêm dependency), file theo `LEGAL_RAG_SESSION_DB` (mặc định `data/runtime/sessions.sqlite3`; thêm `/data/runtime/` vào `.gitignore` trong cùng PR), bật **`PRAGMA foreign_keys = ON`** trên **mỗi kết nối** (bắt buộc để `ON DELETE CASCADE` có hiệu lực trong SQLite), `PRAGMA journal_mode = WAL`, một kết nối + khóa (`threading.Lock`) hoặc kết nối theo luồng.
+- Bản giao trong đợt GĐ3 (01–13/12): `SqliteSessionStore` (thư viện chuẩn `sqlite3`, không thêm dependency), file theo `LEGAL_RAG_SESSION_DB` (mặc định `data/runtime/sessions.sqlite3`; thêm `/data/runtime/` vào `.gitignore` trong cùng PR), bật **`PRAGMA foreign_keys = ON`** trên **mỗi kết nối** (bắt buộc để `ON DELETE CASCADE` có hiệu lực trong SQLite), `PRAGMA journal_mode = WAL`, một kết nối + khóa (`threading.Lock`) hoặc kết nối theo luồng.
 - `InMemorySessionStore` cho test.
 - PostgreSQL (khối sơ đồ): SQL viết theo cú pháp chung; adapter `PostgresSessionStore` là phần mở rộng khi duyệt thêm dependency `psycopg`.
 - Lược đồ (SQL chung):
@@ -276,7 +276,7 @@ Lượt mới trong phiên có trạng thái chờ làm rõ, round_hiện_tại 
 | Câu hỏi | Phương án đề xuất | Kết quả |
 | --- | --- | --- |
 | D-14 | Phương án A như mục 3; hoãn `IR1.8` Recents JS UI ở SRS 2.3.0 | **Đã chốt** |
-| D-16 (phiên) | SQLite (`PRAGMA foreign_keys = ON`, WAL) trong Sprint 14; PostgreSQL mở rộng sau | **Đã chốt** |
+| D-16 (phiên) | SQLite (`PRAGMA foreign_keys = ON`, WAL) trong đợt GĐ3 (01–13/12); PostgreSQL mở rộng sau | **Đã chốt** |
 | Băm `session_id` trong log, đổi FR7.1-AC1 | Có (HMAC; tự sinh khóa tạm ở chế độ `mock`) | **Đã chốt** |
 | `SESSION_NOT_FOUND` HTTP 404 và `CLARIFICATION_LIMIT` | Thêm vào `ErrorCode` `week14_v1.0` | **Đã chốt** |
 | Hạn lưu | 30 ngày cho phiên và log (dọn lúc startup + CLI) | **Đã chốt** |
