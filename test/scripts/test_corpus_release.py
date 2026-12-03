@@ -1,4 +1,5 @@
 """Release CLI acceptance checks with isolated corpus and backend fixtures."""
+from copy import deepcopy
 import json
 
 import pytest
@@ -64,6 +65,8 @@ def registry(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "BENCHMARK", tmp_path)
     monkeypatch.setattr(cli, "git", lambda *args: "tester" if args[0] == "config" else "abc")
     monkeypatch.setattr(cli, "build_indexes", lambda record: (2, 2))
+    monkeypatch.setattr(cli, "collection_mismatches", lambda record: [])
+    monkeypatch.setattr(cli, "load_reranking", lambda: {"parent_context": {"parents_file": reg.records[-1]["parents_path"]}})
     monkeypatch.setattr(cli, "run_pytest", lambda fast: {"returncode": 0, "fast": fast})
     monkeypatch.setattr(cli, "retrieval_metrics", lambda *args: {"recall@5": 1, "mrr@5": 1})
     assert reg.stage("baseline", [child("a"), child("b")], "--baseline") == 0
@@ -199,27 +202,121 @@ def test_unapproved_release_protected(registry):
     assert [r["status"] for r in registry.records] == ["active", "staged"]
 
 
-@pytest.mark.req("FR8.10-AC3")
-def test_activation_checks_disk_and_head_and_flushes(registry, monkeypatch, capsys):
+@pytest.fixture
+def activation_configs(registry, monkeypatch):
     registry.approved()
-    old, candidate = registry.records
-    calls = []
-    monkeypatch.setattr(cli, "flush", calls.append)
-    cfg = cli.load_settings()
-    monkeypatch.setattr(cli, "git", lambda *args: "tester" if args[0] == "config" else cli.yaml.safe_dump(cfg))
+    record = registry.records[-1]
+    retrieval = cli.load_settings()
+    retrieval["bm25"]["index"] = record["index"]["es_index"]
+    retrieval["dense"]["collection"] = record["index"]["qdrant_collection"]
+    retrieval["retrieval"]["corpus_path"] = record["chunks_path"]
+    disk = {"retrieval/config.yaml": retrieval, "reranking/config.yaml": cli.load_reranking()}
+    head = deepcopy(disk)
+
+    def git(command, ref):
+        if command == "config":
+            return "tester"
+        assert command == "show" and ref.startswith("HEAD:")
+        return cli.yaml.safe_dump(head[ref.removeprefix("HEAD:")])
+
+    monkeypatch.setattr(cli, "git", git)
+    monkeypatch.setattr(cli, "load_settings", lambda path: disk["retrieval/config.yaml"])
+    monkeypatch.setattr(cli, "load_reranking", lambda: disk["reranking/config.yaml"])
+    return head, disk
+
+
+@pytest.mark.req("FR8.10-AC3")
+def test_activation_checks_disk_and_head_and_requires_restart(registry, activation_configs, monkeypatch, capsys):
+    head, disk = activation_configs
+    candidate = registry.records[-1]
+    index = candidate["index"]
+    monkeypatch.setattr(cli, "run", lambda *args, **kwargs: pytest.fail(f"Unexpected subprocess: {args}"))
     assert registry.command("activate") == 0
+    patch = registry.records[-1]["activation_patch"]
+    retrieval, reranking = [cli.yaml.safe_load(block.split("```")[0]) for block in patch.split("```yaml")[1:]]
+    assert retrieval["dense"] == {"collection": index["qdrant_collection"], "model": index["dense_model"],
+                                  "index_dir": index["index_dir"]}
+    assert reranking["parent_context"]["parents_file"] == candidate["parents_path"]
+    assert "docs/test_run_config_freeze.json" in patch
+    capsys.readouterr()
+    before = registry.path.read_bytes()
+    head["retrieval/config.yaml"]["bm25"]["index"] = "old"
     assert registry.command("activate", "--confirm") == 1
-    assert candidate["index"]["es_index"] in capsys.readouterr().out
-    assert "docs/test_run_config_freeze.json" in registry.records[-1]["activation_patch"]
-    cfg["bm25"]["index"] = candidate["index"]["es_index"]
-    cfg["dense"]["collection"] = candidate["index"]["qdrant_collection"]
-    cfg["retrieval"]["corpus_path"] = candidate["chunks_path"]
+    output = capsys.readouterr()
+    assert patch in output.out and "HEAD: bm25.index" in output.err
+    assert registry.path.read_bytes() == before
+    head["retrieval/config.yaml"]["bm25"]["index"] = index["es_index"]
+    disk["retrieval/config.yaml"]["dense"]["collection"] = "old"
     assert registry.command("activate", "--confirm") == 1
-    assert calls == []
-    monkeypatch.setattr(cli, "load_settings", lambda *_: cfg)
+    assert "đĩa: dense.collection" in capsys.readouterr().err
+    assert registry.path.read_bytes() == before
+    disk["retrieval/config.yaml"]["dense"]["collection"] = index["qdrant_collection"]
     assert registry.command("activate", "--confirm") == 0
-    assert calls == [old["corpus_sha256"]]
+    assert "khởi động lại API" in capsys.readouterr().out
     assert [r["status"] for r in registry.records] == ["superseded", "active"]
+    assert registry.records[-1]["cache_invalidation"] == "api_restart_required"
+
+
+@pytest.mark.req("FR8.10-AC4")
+@pytest.mark.parametrize("mismatch", ["parents_sha256", "dense.model", "dimension", "dense.index_dir",
+                                      "parent_context.parents_file", "Qdrant"])
+def test_activation_refuses_drift(registry, activation_configs, mismatch, monkeypatch, capsys):
+    head, disk = activation_configs
+    record = registry.records[-1]
+    dense = disk["retrieval/config.yaml"]["dense"]
+    if mismatch == "parents_sha256":
+        cli.write(cli.ROOT / record["parents_path"], "[]")
+    elif mismatch == "dense.model":
+        dense["supported_models"]["other"] = dense["supported_models"][dense["model"]]
+        dense["model"] = "other"
+    elif mismatch == "dimension":
+        dense["supported_models"][dense["model"]]["dimension"] += 1
+    elif mismatch == "dense.index_dir":
+        head["retrieval/config.yaml"]["dense"]["index_dir"] = "other"
+    elif mismatch == "parent_context.parents_file":
+        head["reranking/config.yaml"]["parent_context"]["parents_file"] = "other"
+    else:
+        monkeypatch.setattr(cli, "collection_mismatches", lambda record: ["Metadata Qdrant đã thay đổi"])
+
+    before = registry.path.read_bytes()
+    assert registry.command("activate", "--confirm") == 1
+    assert mismatch in capsys.readouterr().err
+    assert registry.path.read_bytes() == before
+    assert [r["status"] for r in registry.records] == ["active", "approved"]
+    assert all("cache_invalidation" not in r for r in registry.records)
+
+
+@pytest.mark.req("FR8.10-AC4")
+def test_activation_reports_all_mismatches(registry, activation_configs, capsys):
+    head, disk = activation_configs
+    head["retrieval/config.yaml"]["retrieval"]["corpus_path"] = "other"
+    disk["reranking/config.yaml"]["parent_context"]["parents_file"] = "other"
+    cli.write(cli.ROOT / registry.records[-1]["chunks_path"], "{}")
+    before = registry.path.read_bytes()
+    assert registry.command("activate", "--confirm") == 1
+    errors = capsys.readouterr().err
+    assert all(key in errors for key in ("HEAD: retrieval.corpus_path", "đĩa: parent_context.parents_file",
+                                         "corpus_sha256"))
+    assert registry.path.read_bytes() == before
+
+
+@pytest.mark.req("FR8.10-AC4")
+@pytest.mark.parametrize("changes", [{}, {"model_name": "other"}, {"mock_mode": True}])
+def test_collection_mismatches(changes, monkeypatch):
+    index = dict(index_dir="release-index", qdrant_collection="collection", dense_model="model", dimension=128)
+    record = dict(index=index, corpus_sha256="digest")
+
+    def metadata(storage, collection):
+        assert storage == cli.ROOT / "release-index/qdrant_storage"
+        assert collection == "collection"
+        return dict(corpus_sha256="digest", collection_name=collection, model_name="model",
+                    dimension=128, mock_mode=False) | changes
+
+    monkeypatch.setattr(cli, "read_index_metadata", metadata)
+    errors = cli.collection_mismatches(record)
+    assert len(errors) == len(changes)
+    for key in changes:
+        assert key in errors[0]
 
 
 @pytest.mark.req("FR8.9-AC9")
@@ -236,6 +333,7 @@ def test_baseline(tmp_path):
 
 # Captured at import, before the registry fixture replaces it with a stub.
 _REAL_BUILD_INDEXES = cli.build_indexes
+_REAL_COLLECTION_MISMATCHES = cli.collection_mismatches
 
 
 class _FakeIndices:
@@ -297,6 +395,7 @@ def test_index_writes_only_new_backends_and_rejects_short_es(registry, monkeypat
     records[-1]["index"]["index_dir"] = str(tmp_path / "index")  # keep Qdrant storage out of the repo
     cli.write(registry.path, cli.dump(records))
     monkeypatch.setattr(cli, "build_indexes", _REAL_BUILD_INDEXES)
+    monkeypatch.setattr(cli, "collection_mismatches", _REAL_COLLECTION_MISMATCHES)
     monkeypatch.setattr(cli, "es_client", lambda: _FakeEs(log))
     monkeypatch.setattr(qdrant_client, "QdrantClient", lambda path: _FakeQdrant(log, 2))
     monkeypatch.setattr(bm25, "build_bm25_index", lambda path, index_name, expected_corpus_sha256, client:
