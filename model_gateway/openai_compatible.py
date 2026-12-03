@@ -35,7 +35,7 @@ class OpenAICompatibleConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, str_strip_whitespace=True)
     model_alias: str = Field(default="legal-rag-primary", min_length=1)
     primary_model_name: str = Field(default="qwen2.5:7b", min_length=1)
-    timeout_seconds: float = Field(default=180, gt=0)
+    timeout_seconds: float = Field(default=260, gt=0)
     structured_output_mode: Literal["json_schema", "json_object"] = "json_schema"
     external_fallback_enabled: bool = False
     temperature: float = Field(default=0.0, ge=0, le=2)
@@ -162,12 +162,12 @@ class OpenAICompatibleGateway:
         latency_ms = round((time.perf_counter() - start) * 1000, 2)
         try:
             envelope = response.json()
-            model = envelope["model"]
+            model = envelope.get("model")
             choice = envelope["choices"][0]
             raw = choice["message"]["content"]
             reason = choice.get("finish_reason") or "unknown"
             counts = envelope.get("usage") or {}
-            if not (isinstance(model, str) and model.strip() and isinstance(raw, str)
+            if not ((model is None or isinstance(model, str)) and isinstance(raw, str)
                     and isinstance(reason, str) and isinstance(counts, dict)):
                 raise ValueError
         except (ValueError, TypeError, KeyError, IndexError, AttributeError):
@@ -177,7 +177,11 @@ class OpenAICompatibleGateway:
         usage = TokenUsage(input=_optional_non_negative_int(counts.get("prompt_tokens")),
                            output=_optional_non_negative_int(counts.get("completion_tokens")))
         context_truncated = bool(usage.input is not None and usage.input >= cfg.num_ctx)
-        fallback = "none" if _model_key(model) == _model_key(cfg.primary_model_name) else "fallback"
+        if model is None or not model.strip():
+            model = cfg.model_alias
+            fallback = "unknown"
+        else:
+            fallback = "none" if _model_key(model) == _model_key(cfg.primary_model_name) else "fallback"
         if structured_output:
             parsed = parse_structured_rag_output(raw, reason, max_evidence_index=max_evidence_index,
                                                  allowed_missing_facts=allowed_missing_facts)

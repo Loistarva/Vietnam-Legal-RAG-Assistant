@@ -1,13 +1,22 @@
+# Ollama generation parameters match model_gateway/config/local_qwen.yaml.
 model_list:
   - model_name: legal-rag-primary
     litellm_params:
       model: ollama/qwen2.5:7b
       api_base: os.environ/OLLAMA_BASE_URL
-      timeout: 120
+      num_ctx: 8192
+      num_predict: 1024
+      temperature: 0.0
+      repeat_penalty: 1.0
+      timeout: 150
   - model_name: legal-rag-fallback
     litellm_params:
       model: ollama/qwen2.5:3b
       api_base: os.environ/OLLAMA_BASE_URL
+      num_ctx: 8192
+      num_predict: 1024
+      temperature: 0.0
+      repeat_penalty: 1.0
       timeout: 90
   # When adding a cloud route, enable external_fallback_enabled in the client
   # and pass the provider key to the proxy via its environment.
@@ -19,8 +28,7 @@ model_list:
 
 router_settings:
   routing_strategy: simple-shuffle
-  num_retries: 1
-  timeout: 120
+  num_retries: 0
   allowed_fails: 2
   cooldown_time: 60
   fallbacks:

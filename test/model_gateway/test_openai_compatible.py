@@ -186,21 +186,31 @@ def test_openai_compatible_json_object_mode_and_unstructured_mode(monkeypatch):
 
 
 @pytest.mark.req("FR6.1-AC2")
+@pytest.mark.req("FR6.3-AC6")
 def test_litellm_yaml_configs_and_docker_compose_service():
     client_cfg = load_litellm_client_config()
     assert client_cfg.model_alias == "legal-rag-primary"
     assert client_cfg.primary_model_name == "qwen2.5:7b"
-    assert client_cfg.timeout_seconds == 180
+    assert client_cfg.timeout_seconds == OpenAICompatibleConfig().timeout_seconds == 260
     assert client_cfg.structured_output_mode == "json_schema"
     assert client_cfg.external_fallback_enabled is False
     assert client_cfg.max_retries == 0
 
     proxy_cfg = yaml.safe_load((ROOT / "configs" / "litellm_config.yaml").read_text(encoding="utf-8"))
+    local = yaml.safe_load((ROOT / "model_gateway/config/local_qwen.yaml").read_text(encoding="utf-8"))
+    assert client_cfg.temperature == local["temperature"]
+    assert client_cfg.max_tokens == local["num_predict"]
+    for entry in proxy_cfg["model_list"]:
+        params = entry["litellm_params"]
+        if params["model"].startswith("ollama/"):
+            for key in ("num_ctx", "num_predict", "temperature", "repeat_penalty"):
+                assert params[key] == local[key], (entry["model_name"], key)
     model_names = [entry["model_name"] for entry in proxy_cfg["model_list"]]
     assert "legal-rag-primary" in model_names
     assert "legal-rag-fallback" in model_names
     router = proxy_cfg["router_settings"]
-    assert router["num_retries"] == 1
+    assert router["num_retries"] == 0
+    assert "timeout" not in router
     assert router["allowed_fails"] == 2
     assert router["cooldown_time"] == 60
     assert {"legal-rag-primary": ["legal-rag-fallback"]} in router["fallbacks"]
@@ -219,8 +229,37 @@ def test_litellm_yaml_configs_and_docker_compose_service():
         OpenAICompatibleGateway("not-a-url")
 
 
+def _assert_timeout_budget(client: dict[str, Any], proxy: dict[str, Any]) -> None:
+    tier_seconds = sum(entry["litellm_params"]["timeout"] for entry in proxy["model_list"])
+    attempts = 1 + proxy["router_settings"]["num_retries"]
+    assert client["timeout_seconds"] >= tier_seconds * attempts + 15
+
+
+@pytest.mark.req("FR6.3-AC7")
+def test_client_timeout_covers_tiers_retries_and_margin():
+    client = yaml.safe_load((ROOT / "configs/litellm_client.yaml").read_text(encoding="utf-8"))
+    proxy = yaml.safe_load((ROOT / "configs/litellm_config.yaml").read_text(encoding="utf-8"))
+    _assert_timeout_budget(client, proxy)
+
+    proxy["router_settings"]["num_retries"] += 1
+    with pytest.raises(AssertionError):
+        _assert_timeout_budget(client, proxy)
+
+
 @pytest.mark.req("FR6.3-AC1")
-def test_fallback_model_sets_fallback_status_and_passes_through_grounding_gate(monkeypatch):
+@pytest.mark.parametrize(("model_field", "expected_status"), [
+    ({"model": "qwen2.5:7b"}, "none"),
+    ({"model": "ollama/qwen2.5:7b"}, "none"),
+    ({"model": "qwen2.5:3b"}, "fallback"),
+    ({"model": "ollama/qwen2.5:3b"}, "fallback"),
+    ({}, "unknown"),
+    ({"model": None}, "unknown"),
+    ({"model": ""}, "unknown"),
+    ({"model": "  "}, "unknown"),
+])
+def test_fallback_model_sets_fallback_status_and_passes_through_grounding_gate(
+    monkeypatch, model_field, expected_status,
+):
     valid_json = json.dumps(
         {
             "answer": "Theo [1], nam từ đủ 20 tuổi trở lên mới đủ điều kiện kết hôn.",
@@ -230,16 +269,21 @@ def test_fallback_model_sets_fallback_status_and_passes_through_grounding_gate(m
         ensure_ascii=False,
     )
 
+    envelope = _completion_envelope(valid_json)
+    del envelope["model"]
+    envelope.update(model_field)
+
     def fake_post(url: str, *, json: dict[str, Any], headers: dict[str, str], timeout: float, allow_redirects: bool):
-        return _make_response(body=_completion_envelope(valid_json, model="qwen2.5:3b"))
+        return _make_response(body=envelope)
 
     monkeypatch.setattr(requests, "post", fake_post)
     gateway = OpenAICompatibleGateway("http://127.0.0.1:4000", load_litellm_client_config())
 
     resp = gateway.generate("Prompt", "q_fb", "C_production_rag", PROMPT_B_VERSION, structured_output=True)
-    assert resp.model == "qwen2.5:3b"
-    assert resp.fallback_status == "fallback"
-    assert gateway.last_call_metadata["fallback_status"] == "fallback"
+    expected_model = gateway.config.model_alias if expected_status == "unknown" else model_field["model"]
+    assert resp.model == expected_model
+    assert resp.fallback_status == expected_status
+    assert gateway.last_call_metadata["fallback_status"] == expected_status
 
     # Verify fallback response goes through Grounding Gate and marks fallback_status in trace + events
     sink = ListEventSink()
@@ -252,13 +296,13 @@ def test_fallback_model_sets_fallback_status_and_passes_through_grounding_gate(m
         events=StageEmitter("q_fb_gate", sink),
     )
     assert result.grounding.grounding_status == "PASS"
-    assert result.record.model == "qwen2.5:3b"
-    assert result.record.fallback_status == "fallback"
-    assert result.record.retrieval_trace["llm"]["fallback_status"] == "fallback"
+    assert result.record.model == expected_model
+    assert result.record.fallback_status == expected_status
+    assert result.record.retrieval_trace["llm"]["fallback_status"] == expected_status
     assert result.record.retrieval_trace["llm"]["provider"] == "litellm"
     finished = [e for e in sink.events if e.event_type == "generation_finished"]
     assert len(finished) == 1
-    assert finished[0].masked_metadata["fallback_status"] == "fallback"
+    assert finished[0].masked_metadata["fallback_status"] == expected_status
 
 
 @pytest.mark.req("FR6.3-AC2")
