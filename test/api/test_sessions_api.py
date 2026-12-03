@@ -200,3 +200,20 @@ def test_delete_sqlite_session_and_repeat(api, tmp_path):
     store.close()
     with sqlite3.connect(db) as connection:
         assert connection.execute("SELECT COUNT(*) FROM turns").fetchone() == (0,)
+
+
+@pytest.mark.req("FR7.2-AC1")
+def test_versions_follow_completed_run_not_cache_lookup(api, manager, monkeypatch):
+    from caching.backend import MemoryCacheBackend
+    from caching.layers import AnswerCache
+
+    service = api.client.app.state.ask_service
+    service.pipeline.configure_caches()
+    lookup = service.pipeline.answer_versions()
+    # A cache miss whose lookup identity names the primary model while the run used another one.
+    monkeypatch.setattr(service.pipeline, "answer_versions", lambda: {**lookup, "model": "lookup-primary"})
+    monkeypatch.setattr(service, "answer_cache", AnswerCache(MemoryCacheBackend()))
+    body = api.client.post(ASK, headers=api.auth, json={"query": LEGAL}).json()
+    stored = manager.store.list_turns(body["session_id"], now=manager.clock())[0]
+    model = json.loads(stored.versions_json)["model"]
+    assert model and model != "lookup-primary"

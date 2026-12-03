@@ -66,3 +66,23 @@ def test_rate_limit_error_shows_retry_after_and_keeps_session(monkeypatch):
     assert app.session_state["session_id"] == sid
     assert app.error[0].value == retry_msg
     assert app.session_state["messages"][-1]["content"] == retry_msg
+
+
+@pytest.mark.req("FR7.2-AC7")
+def test_answered_request_with_null_session_drops_saved_id(monkeypatch):
+    sid = "s_" + "a" * 32
+    ask = Mock(side_effect=[
+        {"session_id": sid, "status": "SUCCESS", "answer": "Xin chào"},
+        {"session_id": None, "status": "SUCCESS", "answer": "Xin chào"},
+        {"session_id": None, "status": "SUCCESS", "answer": "Xin chào"},
+    ])
+    monkeypatch.setattr(api_client, "ask", ask)
+    app = AppTest.from_file(str(APP_PATH)).run()
+    app.radio[0].set_value("API").run()
+    app.chat_input[0].set_value("Xin chào").run()
+    app.chat_input[0].set_value("Câu hỏi tiếp theo").run()
+    assert ask.call_args.kwargs["session_id"] == sid
+    assert "session_id" not in app.session_state
+    app.chat_input[0].set_value("Câu hỏi mới").run()
+    assert ask.call_args.kwargs.get("session_id") is None
+    assert not app.exception

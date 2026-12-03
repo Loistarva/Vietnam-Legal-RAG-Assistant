@@ -119,9 +119,25 @@ def test_previous_display_never_enters_retrieval_or_prompt(conversation, monkeyp
         response.answer += " Previous answer sentinel."
         return response
 
+    original_fetch = source.fetch
+
+    def first_fetch(*, query_id, query, as_of_date):
+        envelope = original_fetch(query_id=query_id, query=query, as_of_date=as_of_date)
+        rows = []
+        for row in envelope.get("results", []):
+            row = dict(row)
+            for key in ("chunk_text", "parent_text", "candidate_text", "content"):
+                if isinstance(row.get(key), str):
+                    row[key] += " Previous evidence sentinel."
+            rows.append(row)
+        return {**envelope, "results": rows}
+
     monkeypatch.setattr(generator, "generate", first_generation)
+    monkeypatch.setattr(source, "fetch", first_fetch)
     first = ask(LEGAL)
     assert first.response.status == "SUCCESS"
+    assert any("Previous evidence sentinel" in item.content for item in first.response.evidence)
+    monkeypatch.setattr(source, "fetch", original_fetch)
     fetch = create_autospec(source.fetch, wraps=source.fetch)
     generate = create_autospec(original, wraps=original)
     monkeypatch.setattr(source, "fetch", fetch)
@@ -129,5 +145,8 @@ def test_previous_display_never_enters_retrieval_or_prompt(conversation, monkeyp
     second = ask("Tài sản chung khi ly hôn?")
     assert second.effective_query is None and second.response.status == "SUCCESS"
     assert service.router.calls[-1]["query"] == fetch.call_args.kwargs["query"] == "Tài sản chung khi ly hôn?"
-    assert "Previous answer sentinel" not in str(generate.call_args)
+    for sentinel in ("Previous answer sentinel", "Previous evidence sentinel"):
+        assert sentinel not in str(generate.call_args)
+        assert sentinel not in str(fetch.call_args)
+    assert "Previous evidence sentinel" not in str(second.response.evidence)
     assert LEGAL not in str(generate.call_args)
