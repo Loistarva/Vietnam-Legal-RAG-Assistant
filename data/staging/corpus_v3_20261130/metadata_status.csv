@@ -454,7 +454,7 @@ vbpl:32801,vbpl,Không số,Hết hiệu lực một phần,,Hết hiệu lực 
 299qdbtp,tvpl,299/QĐ-BTP,Hết hiệu lực toàn bộ,04/09/2020,Hết hiệu lực toàn bộ,29/02/2016,04/09/2020,vbpl_metadata,
 3458qdbtp,tvpl,3458/QĐ-BTP,Còn hiệu lực,,Còn hiệu lực,10/12/2025,,vbpl_metadata,
 163qdbtp,tvpl,163/QĐ-BTP,Còn hiệu lực,,Còn hiệu lực,15/01/2026,,vbpl_metadata,
-71qdbtp,tvpl,71/QĐ-BTP,Hết hiệu lực một phần,,Hết hiệu lực một phần,10/01/2025,,vbpl_metadata,
+71qdbtp,tvpl,71/QĐ-BTP,Hết hiệu lực một phần,,Hết hiệu lực toàn bộ,10/01/2025,01/07/2025,vbpl_metadata,"Điều 2 QĐ 1848/QĐ-BTP (hiệu lực 01/07/2025) bãi bỏ QĐ 71, 2687, 169/QĐ-BTP"
 643qdbtp,tvpl,643/QĐ-BTP,Hết hiệu lực toàn bộ,04/02/2021,Hết hiệu lực toàn bộ,05/05/2017,04/02/2021,vbpl_metadata,
 361qdbtp,tvpl,361/QĐ-BTP,,,Chưa xác minh,,,unverified,
 1079qdbtp,tvpl,1079/QĐ-BTP,Hết hiệu lực một phần,,Hết hiệu lực một phần,11/06/2024,,vbpl_metadata,
@@ -464,7 +464,7 @@ vbpl:32801,vbpl,Không số,Hết hiệu lực một phần,,Hết hiệu lực 
 528qdbtp,tvpl,528/QĐ-BTP,Hết hiệu lực một phần,,Hết hiệu lực một phần,10/04/2023,,vbpl_metadata,
 296qdvpcp,tvpl,296/QĐ-VPCP,Còn hiệu lực,,Còn hiệu lực,12/06/2024,,vbpl_metadata,
 1848qdbtp,tvpl,1848/QĐ-BTP,Hết hiệu lực một phần,,Hết hiệu lực một phần,01/07/2025,,vbpl_metadata,
-2687qdbtp,tvpl,2687/QĐ-BTP,Hết hiệu lực một phần,,Hết hiệu lực một phần,30/11/2023,,vbpl_metadata,
+2687qdbtp,tvpl,2687/QĐ-BTP,Hết hiệu lực một phần,,Hết hiệu lực toàn bộ,30/11/2023,01/07/2025,vbpl_metadata,"Điều 2 QĐ 1848/QĐ-BTP (hiệu lực 01/07/2025) bãi bỏ QĐ 71, 2687, 169/QĐ-BTP"
 85qdbtp,tvpl,85/QĐ-BTP,Hết hiệu lực một phần,,Hết hiệu lực một phần,14/01/2025,,vbpl_metadata,
 1872qdbtp,tvpl,1872/QĐ-BTP,Hết hiệu lực một phần,,Hết hiệu lực một phần,04/09/2020,,vbpl_metadata,
 2228qdbtp,tvpl,2228/QĐ-BTP,Hết hiệu lực một phần,,Hết hiệu lực một phần,14/11/2022,,vbpl_metadata,
@@ -472,7 +472,7 @@ vbpl:32801,vbpl,Không số,Hết hiệu lực một phần,,Hết hiệu lực 
 1519qdbtp,tvpl,1519/QĐ-BTP,Hết hiệu lực toàn bộ,01/01/2016,Hết hiệu lực toàn bộ,20/06/2013,01/01/2016,vbpl_metadata,
 3673qdbtp,tvpl,3673/QĐ-BTP,Còn hiệu lực,,Còn hiệu lực,01/01/2026,,vbpl_metadata,
 2258qdbtp,tvpl,2258/QĐ-BTP,Hết hiệu lực toàn bộ,01/01/2016,Hết hiệu lực toàn bộ,09/09/2013,01/01/2016,vbpl_metadata,
-169qdbtp,tvpl,169/QĐ-BTP,Hết hiệu lực một phần,,Hết hiệu lực một phần,04/02/2021,,vbpl_metadata,
+169qdbtp,tvpl,169/QĐ-BTP,Hết hiệu lực một phần,,Hết hiệu lực toàn bộ,04/02/2021,01/07/2025,vbpl_metadata,"Điều 2 QĐ 1848/QĐ-BTP (hiệu lực 01/07/2025) bãi bỏ QĐ 71, 2687, 169/QĐ-BTP"
 4425qdbtp,tvpl,4425/QĐ-BTP,Hết hiệu lực toàn bộ,05/05/2017,Hết hiệu lực toàn bộ,12/12/2011,05/05/2017,vbpl_metadata,
 3671qdbtp,tvpl,3671/QĐ-BTP,Còn hiệu lực,,Còn hiệu lực,01/01/2026,,vbpl_metadata,
 2466qdbtp,tvpl,2466/QĐ-BTP,Hết hiệu lực một phần,,Hết hiệu lực một phần,20/10/2023,,vbpl_metadata,

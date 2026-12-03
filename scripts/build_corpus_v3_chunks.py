@@ -843,6 +843,82 @@ def apply_text_versions(
     return applied
 
 
+def _article_code(rec: dict[str, Any]) -> str:
+    ref = str(rec.get("article_ref") or "").strip()
+    return ref[len("Điều "):].strip() if ref.startswith("Điều ") else ref
+
+
+def apply_procedure_versions(
+    parents: list[dict[str, Any]],
+    children: list[dict[str, Any]],
+    summaries: list[dict[str, Any]],
+    rules: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """End procedures of a TTHC publication decision when a later decision republishes them.
+
+    Each rule says ``successor`` republishes procedures of ``base`` from ``text_from`` (the
+    successor's own effective date). Without ``base_articles`` every base record ends at
+    ``text_from``; with it, only records whose ``article_ref`` is ``Điều <article>`` end there.
+    Chains are allowed: a document can be the successor in one rule and the base in the next.
+    Only metadata.effective_to and provenance fields change, as in apply_text_versions.
+    """
+    summary_by_key = {s["doc_key"]: s for s in summaries}
+    key_by_doc_id = {s["document_id"]: s["doc_key"] for s in summaries}
+    records_by_key: dict[str, list[dict[str, Any]]] = {}
+    for rec in [*children, *parents]:
+        doc_id = rec.get("document_id") or rec.get("doc_id")
+        records_by_key.setdefault(key_by_doc_id[doc_id], []).append(rec)
+
+    applied = []
+    seen: set[tuple[str, str]] = set()
+    for rule in rules:
+        succ, base, start = rule["successor"], rule["base"], rule["text_from"]
+        if succ == base or (succ, base) in seen:
+            raise ValueError(f"Duplicate or self procedure-version rule: {succ}/{base}")
+        seen.add((succ, base))
+        if succ not in summary_by_key or base not in summary_by_key:
+            raise ValueError(f"Procedure-version rule not in union: {succ} / {base}")
+        base_from = summary_by_key[base]["effective_date"]
+        if not base_from or base_from >= start:
+            raise ValueError(f"{succ} text_from {start} must be after base {base} effective_date {base_from}")
+        if summary_by_key[succ]["effective_date"] != start:
+            raise ValueError(
+                f"{succ} text_from {start} must equal its effective_date {summary_by_key[succ]['effective_date']}"
+            )
+
+        articles = rule.get("base_articles") or []
+        targets = records_by_key[base]
+        if articles:
+            wanted = set(articles)
+            if len(wanted) != len(articles):
+                raise ValueError(f"{base}: duplicate base_articles in rule for {succ}")
+            targets = [r for r in targets if _article_code(r) in wanted]
+            missing = wanted - {_article_code(r) for r in targets}
+            if missing:
+                raise ValueError(f"{base}: base_articles not found: {sorted(missing)}")
+
+        for rec in targets:
+            meta = rec.setdefault("metadata", {})
+            cur_from = meta.get("effective_from") or rec.get("effective_date") or meta.get("effective_date")
+            if cur_from and cur_from >= start:
+                raise ValueError(f"{base}: record starts {cur_from} on/after {succ} text_from {start}")
+            cur_to = meta.get("effective_to")
+            meta["effective_to"] = min(cur_to, start) if cur_to else start
+            meta["superseded_text_by"] = succ
+        for rec in records_by_key[succ]:
+            rec.setdefault("metadata", {})["text_version_of"] = base
+
+        entry = {"successor": succ, "base": base, "text_from": start, "base_articles": articles or "all"}
+        summary_by_key[base].setdefault("procedure_versions", []).append(
+            {"superseded_by": succ, "text_from": start, "base_articles": articles or "all"}
+        )
+        if not articles:
+            summary_by_key[base]["text_effective_to"] = start
+            summary_by_key[base]["superseded_text_by"] = succ
+        applied.append({**entry, "records_ended": len(targets)})
+    return applied
+
+
 def validate_union_output(
     parents: list[dict[str, Any]],
     children: list[dict[str, Any]],
@@ -1085,6 +1161,10 @@ def main() -> int:
         all_parents, all_children, all_summaries, text_versions.get("vbhn_text_versions", [])
     )
     print(f"      Applied {len(applied_versions)} VBHN text-version pairs from {TEXT_VERSIONS_FILE}")
+    applied_procedures = apply_procedure_versions(
+        all_parents, all_children, all_summaries, text_versions.get("procedure_versions", [])
+    )
+    print(f"      Applied {len(applied_procedures)} TTHC procedure-version rules from {TEXT_VERSIONS_FILE}")
 
     print(f"[4/5] Validating union contract ({len(all_summaries)} docs, {len(all_parents)} parents, {len(all_children)} children)...")
     validate_union_output(all_parents, all_children, all_summaries)
@@ -1131,6 +1211,7 @@ def main() -> int:
         "num_v3_staging_documents": len(v3_summaries),
         "skipped_overlap_documents": skipped_overlap,
         "vbhn_text_versions": applied_versions,
+        "procedure_versions": applied_procedures,
         "num_parents": len(all_parents),
         "num_children": len(all_children),
         "num_duplicate_child_ids": 0,

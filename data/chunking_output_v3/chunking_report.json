@@ -259,13 +259,62 @@
       "text_from": "2025-08-26"
     }
   ],
+  "procedure_versions": [
+    {
+      "successor": "2687qdbtp",
+      "base": "169qdbtp",
+      "text_from": "2023-11-30",
+      "base_articles": "all",
+      "records_ended": 403
+    },
+    {
+      "successor": "71qdbtp",
+      "base": "2687qdbtp",
+      "text_from": "2025-01-10",
+      "base_articles": "all",
+      "records_ended": 756
+    },
+    {
+      "successor": "1848qdbtp",
+      "base": "71qdbtp",
+      "text_from": "2025-07-01",
+      "base_articles": "all",
+      "records_ended": 709
+    },
+    {
+      "successor": "3671qdbtp",
+      "base": "1848qdbtp",
+      "text_from": "2026-01-01",
+      "base_articles": [
+        "PL31",
+        "PL32",
+        "PL33",
+        "PL34",
+        "PL35",
+        "PL36",
+        "PL37",
+        "PL38",
+        "PL39",
+        "PL40",
+        "PL41",
+        "PL42",
+        "PL48",
+        "PL49",
+        "PL50",
+        "PL51",
+        "PL52",
+        "PL53"
+      ],
+      "records_ended": 228
+    }
+  ],
   "num_parents": 23453,
   "num_children": 46915,
   "num_duplicate_child_ids": 0,
   "chunks_path": "data/chunking_output_v3/chunks_v3.jsonl",
-  "chunks_sha256": "ef38ca6cbff956857416e0bcc25b4406b9ab6e4e261bab1358c9529cf12ea71f",
-  "parents_sha256": "f98ee4fa9119fed8c49c67621051d36d958e92f7a35cdcfa9d29680c9536cae9",
-  "staging_manifest_sha256": "ecd22de42bba58899b40e597dc50cf53178e458b714a6ac17c9e0dae0f1863f6",
+  "chunks_sha256": "4ae872b21b54761678e0331a15a3e6625ef9be7c8a60a7420162a1029da46827",
+  "parents_sha256": "f774042a7d4c526816c623f4581c2439a7e0bb113441ca146f0186f9eb27c3c9",
+  "staging_manifest_sha256": "c2f27f545c3799c42d0cb39e3149397845726821264cf2de908081acbbddbff4",
   "core_git_ref": "origin/data/trial-13-documents",
   "chunker": "scripts/build_corpus_v3_chunks.py + chunking/chunking_rules.py",
   "chunking_config": {
@@ -299,8 +348,8 @@
   },
   "validity_status_counts": {
     "Không xác định": 22,
-    "Sửa đổi bổ sung": 97,
-    "Hết hiệu lực": 280,
+    "Sửa đổi bổ sung": 94,
+    "Hết hiệu lực": 283,
     "Còn hiệu lực": 190,
     "Sắp có hiệu lực": 3
   },
@@ -6810,9 +6859,9 @@
       "issuing_body": "Bộ Tư pháp",
       "issue_date": "2021-02-04",
       "effective_date": "2021-02-04",
-      "expiry_date": null,
-      "validity_status": "Sửa đổi bổ sung",
-      "source_status": "Hết hiệu lực một phần",
+      "expiry_date": "2025-07-01",
+      "validity_status": "Hết hiệu lực",
+      "source_status": "Hết hiệu lực toàn bộ",
       "source_url": "https://thuvienphapluat.vn/van-ban/Bo-may-hanh-chinh/Quyet-dinh-169-QD-BTP-2021-cong-bo-thu-tuc-hanh-chinh-duoc-chuan-hoa-linh-vuc-nuoi-con-nuoi-466664.aspx",
       "domain_group": "G1_hngd_hotich",
       "kind": "legal_doc",
@@ -6820,7 +6869,16 @@
       "corpus_source": "corpus_v3",
       "num_articles": 25,
       "num_parents": 170,
-      "num_children": 233
+      "num_children": 233,
+      "procedure_versions": [
+        {
+          "superseded_by": "2687qdbtp",
+          "text_from": "2023-11-30",
+          "base_articles": "all"
+        }
+      ],
+      "text_effective_to": "2023-11-30",
+      "superseded_text_by": "2687qdbtp"
     },
     {
       "document_id": "16a2010ttbtp",
@@ -7056,7 +7114,33 @@
       "corpus_source": "corpus_v3",
       "num_articles": 56,
       "num_parents": 357,
-      "num_children": 414
+      "num_children": 414,
+      "procedure_versions": [
+        {
+          "superseded_by": "3671qdbtp",
+          "text_from": "2026-01-01",
+          "base_articles": [
+            "PL31",
+            "PL32",
+            "PL33",
+            "PL34",
+            "PL35",
+            "PL36",
+            "PL37",
+            "PL38",
+            "PL39",
+            "PL40",
+            "PL41",
+            "PL42",
+            "PL48",
+            "PL49",
+            "PL50",
+            "PL51",
+            "PL52",
+            "PL53"
+          ]
+        }
+      ]
     },
     {
       "document_id": "184cp",
@@ -7809,9 +7893,9 @@
       "issuing_body": "Bộ Tư pháp",
       "issue_date": "2023-11-09",
       "effective_date": "2023-11-30",
-      "expiry_date": null,
-      "validity_status": "Sửa đổi bổ sung",
-      "source_status": "Hết hiệu lực một phần",
+      "expiry_date": "2025-07-01",
+      "validity_status": "Hết hiệu lực",
+      "source_status": "Hết hiệu lực toàn bộ",
       "source_url": "https://thuvienphapluat.vn/van-ban/Bo-may-hanh-chinh/Quyet-dinh-2687-QD-BTP-2023-cong-bo-thu-tuc-hanh-chinh-nuoi-con-nuoi-tai-co-quan-dang-ky-ho-tich-587068.aspx",
       "domain_group": "G1_hngd_hotich",
       "kind": "legal_doc",
@@ -7819,7 +7903,16 @@
       "corpus_source": "corpus_v3",
       "num_articles": 80,
       "num_parents": 328,
-      "num_children": 428
+      "num_children": 428,
+      "procedure_versions": [
+        {
+          "superseded_by": "71qdbtp",
+          "text_from": "2025-01-10",
+          "base_articles": "all"
+        }
+      ],
+      "text_effective_to": "2025-01-10",
+      "superseded_text_by": "71qdbtp"
     },
     {
       "document_id": "272022ttbldtbxh",
@@ -10883,9 +10976,9 @@
       "issuing_body": "Bộ Tư pháp",
       "issue_date": "2025-01-10",
       "effective_date": "2025-01-10",
-      "expiry_date": null,
-      "validity_status": "Sửa đổi bổ sung",
-      "source_status": "Hết hiệu lực một phần",
+      "expiry_date": "2025-07-01",
+      "validity_status": "Hết hiệu lực",
+      "source_status": "Hết hiệu lực toàn bộ",
       "source_url": "https://thuvienphapluat.vn/van-ban/Bo-may-hanh-chinh/Quyet-dinh-71-QD-BTP-2025-cong-bo-thu-tuc-hanh-chinh-duoc-sua-doi-Nuoi-con-nuoi-642492.aspx",
       "domain_group": "G1_hngd_hotich",
       "kind": "legal_doc",
@@ -10893,7 +10986,16 @@
       "corpus_source": "corpus_v3",
       "num_articles": 73,
       "num_parents": 309,
-      "num_children": 400
+      "num_children": 400,
+      "procedure_versions": [
+        {
+          "superseded_by": "1848qdbtp",
+          "text_from": "2025-07-01",
+          "base_articles": "all"
+        }
+      ],
+      "text_effective_to": "2025-07-01",
+      "superseded_text_by": "1848qdbtp"
     },
     {
       "document_id": "722026ttbtc",

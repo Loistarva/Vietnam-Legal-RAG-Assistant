@@ -319,9 +319,10 @@
     "evidence": "Điều 2 effective on signing (04/09/2020); domestic civil-status TTHC subsequently amended in part by 2228/528/2466/1079/85/1833/3673/163-QĐ-BTP"
   },
   "169qdbtp": {
-    "tinh_trang": "Hết hiệu lực một phần",
+    "tinh_trang": "Hết hiệu lực toàn bộ",
     "hieu_luc_tu": "04/02/2021",
-    "evidence": "Điều 2 effective on signing (04/02/2021); standardized adoption TTHC catalog amended in part by 2687/71/1848/3671-QĐ-BTP"
+    "evidence": "Điều 2 effective on signing (04/02/2021); all 15 procedures republished by 2687/QĐ-BTP from 30/11/2023; repealed in full by Điều 2 of 1848/QĐ-BTP from 01/07/2025",
+    "het_hieu_luc": "01/07/2025"
   },
   "2228qdbtp": {
     "tinh_trang": "Hết hiệu lực một phần",
@@ -344,9 +345,10 @@
     "evidence": "Điều 2 effective on signing (20/10/2023); civil-status TTHC amended in part by 1079/85/1833/3673/163-QĐ-BTP"
   },
   "2687qdbtp": {
-    "tinh_trang": "Hết hiệu lực một phần",
+    "tinh_trang": "Hết hiệu lực toàn bộ",
     "hieu_luc_tu": "30/11/2023",
-    "evidence": "Điều 2 effective 30/11/2023; adoption TTHC amended in part by 71/1848/3671-QĐ-BTP"
+    "evidence": "Điều 2 effective 30/11/2023; all 15 procedures republished by 71/QĐ-BTP from 10/01/2025; repealed in full by Điều 2 of 1848/QĐ-BTP from 01/07/2025",
+    "het_hieu_luc": "01/07/2025"
   },
   "1079qdbtp": {
     "tinh_trang": "Hết hiệu lực một phần",
@@ -359,9 +361,10 @@
     "evidence": "Điều 2 effective on signing (12/06/2024); interconnected electronic birth & death TTHC announcement"
   },
   "71qdbtp": {
-    "tinh_trang": "Hết hiệu lực một phần",
+    "tinh_trang": "Hết hiệu lực toàn bộ",
     "hieu_luc_tu": "10/01/2025",
-    "evidence": "Điều 2 effective on signing (10/01/2025); adoption TTHC amended in part by 1848/3671-QĐ-BTP"
+    "evidence": "Điều 2 effective on signing (10/01/2025); repealed in full by Điều 2 of 1848/QĐ-BTP from 01/07/2025",
+    "het_hieu_luc": "01/07/2025"
   },
   "85qdbtp": {
     "tinh_trang": "Hết hiệu lực một phần",
@@ -376,7 +379,7 @@
   "1848qdbtp": {
     "tinh_trang": "Hết hiệu lực một phần",
     "hieu_luc_tu": "01/07/2025",
-    "evidence": "Điều 2 effective 01/07/2025; adoption TTHC amended in part by 3671-QĐ-BTP"
+    "evidence": "Điều 2 effective 01/07/2025 and repeals 71, 2687, 169/QĐ-BTP; procedures 1.003198, 2.001263, 2.002349, 2.002363 republished by 3671/QĐ-BTP from 01/01/2026"
   },
   "3458qdbtp": {
     "tinh_trang": "Còn hiệu lực",

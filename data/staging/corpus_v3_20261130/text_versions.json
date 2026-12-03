@@ -1,5 +1,5 @@
 {
- "description": "Corpus v3 union text-version rules applied by scripts/build_corpus_v3_chunks.py. vbhn_text_versions: a consolidated text (VBHN) is the text in force from its signing date; the base document's chunks stop at that date (effective_to = min(existing, text_from)), so the two copies never overlap at any as_of_date. Legal fields (effective_date, validity_status) are unchanged. union_drops: exact duplicates removed from the union.",
+ "description": "Corpus v3 union text-version rules applied by scripts/build_corpus_v3_chunks.py. vbhn_text_versions: a consolidated text (VBHN) is the text in force from its signing date; the base document's chunks stop at that date (effective_to = min(existing, text_from)), so the two copies never overlap at any as_of_date. Legal fields (effective_date, validity_status) are unchanged. union_drops: exact duplicates removed from the union. procedure_versions: successive Bộ Tư pháp decisions publishing administrative procedures (QĐ công bố TTHC); the successor republishes procedures of the base from its own effective date (text_from), so the base records (all, or only base_articles = appendix articles of the replaced procedures) stop at text_from.",
  "vbhn_text_versions": [
   {
    "vbhn": "01vbhnbyt",
@@ -342,6 +342,58 @@
    "corpus_source": "corpus_v3",
    "keep": "tvpl:113932",
    "reason": "QĐ 120/2000/QĐ-CTN staging text is the Hiệp định nuôi con nuôi Việt Nam - Pháp itself (24 articles); keep the treaty record with its entry-into-force date"
+  }
+ ],
+ "procedure_versions": [
+  {
+   "successor": "2687qdbtp",
+   "base": "169qdbtp",
+   "text_from": "2023-11-30",
+   "evidence": "Điều 1 QĐ 2687/QĐ-BTP công bố sửa đổi, bổ sung các TTHC đã công bố tại QĐ 169/QĐ-BTP; Phần I liệt kê lại đủ 15/15 thủ tục của QĐ 169 kèm nội dung cụ thể; Điều 2: hiệu lực từ 30/11/2023"
+  },
+  {
+   "successor": "71qdbtp",
+   "base": "2687qdbtp",
+   "text_from": "2025-01-10",
+   "evidence": "Điều 1 QĐ 71/QĐ-BTP công bố sửa đổi, bổ sung các TTHC đã công bố tại QĐ 2687/QĐ-BTP; Phần I liệt kê lại đủ 15/15 thủ tục (cùng mã hồ sơ TTHC); Điều 2: hiệu lực từ ngày ký 10/01/2025"
+  },
+  {
+   "successor": "1848qdbtp",
+   "base": "71qdbtp",
+   "text_from": "2025-07-01",
+   "evidence": "Điều 2 QĐ 1848/QĐ-BTP: hiệu lực từ 01/07/2025; bãi bỏ QĐ 71/QĐ-BTP, QĐ 2687/QĐ-BTP và QĐ 169/QĐ-BTP"
+  },
+  {
+   "successor": "3671qdbtp",
+   "base": "1848qdbtp",
+   "text_from": "2026-01-01",
+   "base_articles": [
+    "PL31",
+    "PL32",
+    "PL33",
+    "PL34",
+    "PL35",
+    "PL36",
+    "PL37",
+    "PL38",
+    "PL39",
+    "PL40",
+    "PL41",
+    "PL42",
+    "PL48",
+    "PL49",
+    "PL50",
+    "PL51",
+    "PL52",
+    "PL53"
+   ],
+   "procedures": {
+    "1.003198": "Cấp giấy xác nhận công dân Việt Nam ở trong nước đủ điều kiện nhận trẻ em nước ngoài làm con nuôi (1848: PL31–PL35)",
+    "2.001263": "Đăng ký việc nuôi con nuôi trong nước (1848: PL36–PL42)",
+    "2.002349": "Cấp giấy xác nhận công dân Việt Nam thường trú ở khu vực biên giới đủ điều kiện nhận trẻ em của nước láng giềng làm con nuôi (1848: PL48–PL52)",
+    "2.002363": "Ghi vào Sổ đăng ký nuôi con nuôi việc nuôi con nuôi đã được giải quyết tại cơ quan có thẩm quyền của nước ngoài (1848: PL53)"
+   },
+   "evidence": "Điều 1 QĐ 3671/QĐ-BTP công bố sửa đổi, bổ sung 4 TTHC đã công bố tại QĐ 1848/QĐ-BTP (Phần I: 1.003198, 2.001263, 2.002349, 2.002363); Điều 2: hiệu lực từ 01/01/2026. Các thủ tục còn lại của QĐ 1848 vẫn còn hiệu lực"
   }
  ]
 }

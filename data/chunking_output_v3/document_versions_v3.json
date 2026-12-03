@@ -6494,9 +6494,9 @@
     "issuing_body": "Bộ Tư pháp",
     "issue_date": "2021-02-04",
     "effective_date": "2021-02-04",
-    "expiry_date": null,
-    "validity_status": "Sửa đổi bổ sung",
-    "source_status": "Hết hiệu lực một phần",
+    "expiry_date": "2025-07-01",
+    "validity_status": "Hết hiệu lực",
+    "source_status": "Hết hiệu lực toàn bộ",
     "source_url": "https://thuvienphapluat.vn/van-ban/Bo-may-hanh-chinh/Quyet-dinh-169-QD-BTP-2021-cong-bo-thu-tuc-hanh-chinh-duoc-chuan-hoa-linh-vuc-nuoi-con-nuoi-466664.aspx",
     "domain_group": "G1_hngd_hotich",
     "kind": "legal_doc",
@@ -6504,7 +6504,16 @@
     "corpus_source": "corpus_v3",
     "num_articles": 25,
     "num_parents": 170,
-    "num_children": 233
+    "num_children": 233,
+    "procedure_versions": [
+      {
+        "superseded_by": "2687qdbtp",
+        "text_from": "2023-11-30",
+        "base_articles": "all"
+      }
+    ],
+    "text_effective_to": "2023-11-30",
+    "superseded_text_by": "2687qdbtp"
   },
   {
     "document_id": "16a2010ttbtp",
@@ -6740,7 +6749,33 @@
     "corpus_source": "corpus_v3",
     "num_articles": 56,
     "num_parents": 357,
-    "num_children": 414
+    "num_children": 414,
+    "procedure_versions": [
+      {
+        "superseded_by": "3671qdbtp",
+        "text_from": "2026-01-01",
+        "base_articles": [
+          "PL31",
+          "PL32",
+          "PL33",
+          "PL34",
+          "PL35",
+          "PL36",
+          "PL37",
+          "PL38",
+          "PL39",
+          "PL40",
+          "PL41",
+          "PL42",
+          "PL48",
+          "PL49",
+          "PL50",
+          "PL51",
+          "PL52",
+          "PL53"
+        ]
+      }
+    ]
   },
   {
     "document_id": "184cp",
@@ -7493,9 +7528,9 @@
     "issuing_body": "Bộ Tư pháp",
     "issue_date": "2023-11-09",
     "effective_date": "2023-11-30",
-    "expiry_date": null,
-    "validity_status": "Sửa đổi bổ sung",
-    "source_status": "Hết hiệu lực một phần",
+    "expiry_date": "2025-07-01",
+    "validity_status": "Hết hiệu lực",
+    "source_status": "Hết hiệu lực toàn bộ",
     "source_url": "https://thuvienphapluat.vn/van-ban/Bo-may-hanh-chinh/Quyet-dinh-2687-QD-BTP-2023-cong-bo-thu-tuc-hanh-chinh-nuoi-con-nuoi-tai-co-quan-dang-ky-ho-tich-587068.aspx",
     "domain_group": "G1_hngd_hotich",
     "kind": "legal_doc",
@@ -7503,7 +7538,16 @@
     "corpus_source": "corpus_v3",
     "num_articles": 80,
     "num_parents": 328,
-    "num_children": 428
+    "num_children": 428,
+    "procedure_versions": [
+      {
+        "superseded_by": "71qdbtp",
+        "text_from": "2025-01-10",
+        "base_articles": "all"
+      }
+    ],
+    "text_effective_to": "2025-01-10",
+    "superseded_text_by": "71qdbtp"
   },
   {
     "document_id": "272022ttbldtbxh",
@@ -10567,9 +10611,9 @@
     "issuing_body": "Bộ Tư pháp",
     "issue_date": "2025-01-10",
     "effective_date": "2025-01-10",
-    "expiry_date": null,
-    "validity_status": "Sửa đổi bổ sung",
-    "source_status": "Hết hiệu lực một phần",
+    "expiry_date": "2025-07-01",
+    "validity_status": "Hết hiệu lực",
+    "source_status": "Hết hiệu lực toàn bộ",
     "source_url": "https://thuvienphapluat.vn/van-ban/Bo-may-hanh-chinh/Quyet-dinh-71-QD-BTP-2025-cong-bo-thu-tuc-hanh-chinh-duoc-sua-doi-Nuoi-con-nuoi-642492.aspx",
     "domain_group": "G1_hngd_hotich",
     "kind": "legal_doc",
@@ -10577,7 +10621,16 @@
     "corpus_source": "corpus_v3",
     "num_articles": 73,
     "num_parents": 309,
-    "num_children": 400
+    "num_children": 400,
+    "procedure_versions": [
+      {
+        "superseded_by": "1848qdbtp",
+        "text_from": "2025-07-01",
+        "base_articles": "all"
+      }
+    ],
+    "text_effective_to": "2025-07-01",
+    "superseded_text_by": "1848qdbtp"
   },
   {
     "document_id": "722026ttbtc",

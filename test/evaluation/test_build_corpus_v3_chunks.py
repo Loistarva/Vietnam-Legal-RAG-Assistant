@@ -14,6 +14,7 @@ if str(REPO) not in sys.path:
 
 from scripts.build_corpus_v3_chunks import (  # noqa: E402
     TEXT_VERSIONS_FILE,
+    apply_procedure_versions,
     apply_text_versions,
     build_structured_v3_doc,
     drop_core_documents,
@@ -334,3 +335,89 @@ def test_staged_text_versions_config_is_consistent():
         assert parse_vn_date(row["ngay_ban_hanh"]) == p["text_from"]
     for d in cfg["union_drops"]:
         assert d["corpus_source"] in {"core_85", "corpus_v3"} and d["keep"] and d["reason"]
+    for rule in cfg.get("procedure_versions", []):
+        assert rule["evidence"]
+        succ, base = manifest[rule["successor"]], manifest[rule["base"]]
+        assert parse_vn_date(succ["hieu_luc_tu"]) == rule["text_from"]
+        assert parse_vn_date(base["hieu_luc_tu"]) < rule["text_from"]
+        if base["het_hieu_luc"]:
+            assert parse_vn_date(base["het_hieu_luc"]) >= rule["text_from"]
+        if rule.get("base_articles"):
+            assert len(rule["base_articles"]) == len(set(rule["base_articles"]))
+            assert base["tinh_trang"] != "Hết hiệu lực toàn bộ" or base["het_hieu_luc"]
+
+
+def _proc_rec(doc_id: str, chunk_id: str, article: str, eff_from: str, eff_to: str | None = None) -> dict:
+    return {**_rec(doc_id, chunk_id, eff_from, eff_to), "article_ref": f"Điều {article}"}
+
+
+def _proc_union():
+    children = [
+        _proc_rec("q169", "q169_pl3", "PL3", "2021-02-04", "2025-07-01"),
+        _proc_rec("q2687", "q2687_pl3", "PL3", "2023-11-30", "2025-07-01"),
+        _proc_rec("q1848", "q1848_pl6", "PL6", "2025-07-01"),
+        _proc_rec("q1848", "q1848_pl31", "PL31", "2025-07-01"),
+        _proc_rec("q1848", "q1848_pl32", "PL32", "2025-07-01"),
+        _proc_rec("q3671", "q3671_pl3", "PL3", "2026-01-01"),
+    ]
+    parents = [{"doc_id": "q1848", "article_ref": "Điều PL31", "metadata": {"effective_from": "2025-07-01"}}]
+    summaries = [
+        _summary("q169", "169qdbtp", "2021-02-04"),
+        _summary("q2687", "2687qdbtp", "2023-11-30"),
+        _summary("q1848", "1848qdbtp", "2025-07-01"),
+        _summary("q3671", "3671qdbtp", "2026-01-01"),
+    ]
+    return parents, children, summaries
+
+
+@pytest.mark.req("FR8.9")
+def test_apply_procedure_versions_chains_whole_and_partial_supersession():
+    parents, children, summaries = _proc_union()
+    rules = [
+        {"successor": "2687qdbtp", "base": "169qdbtp", "text_from": "2023-11-30"},
+        {"successor": "3671qdbtp", "base": "1848qdbtp", "text_from": "2026-01-01", "base_articles": ["PL31", "PL32"]},
+    ]
+    applied = apply_procedure_versions(parents, children, summaries, rules)
+    assert [a["records_ended"] for a in applied] == [1, 3]
+    assert applied[0]["base_articles"] == "all"
+    meta = {c["chunk_id"]: c["metadata"] for c in children}
+    assert meta["q169_pl3"]["effective_to"] == "2023-11-30"  # min(2025-07-01 repeal, republication)
+    assert meta["q169_pl3"]["superseded_text_by"] == "2687qdbtp"
+    assert meta["q2687_pl3"]["text_version_of"] == "169qdbtp"
+    assert meta["q1848_pl31"]["effective_to"] == meta["q1848_pl32"]["effective_to"] == "2026-01-01"
+    assert meta["q1848_pl6"].get("effective_to") is None  # procedure not republished stays in force
+    assert "superseded_text_by" not in meta["q1848_pl6"]
+    assert parents[0]["metadata"]["effective_to"] == "2026-01-01"
+    by_key = {s["doc_key"]: s for s in summaries}
+    assert by_key["169qdbtp"]["text_effective_to"] == "2023-11-30"
+    assert "text_effective_to" not in by_key["1848qdbtp"]
+    assert by_key["1848qdbtp"]["procedure_versions"][0]["base_articles"] == ["PL31", "PL32"]
+
+    from retrieval.temporal import is_effective_at
+
+    live = {as_of: {c["chunk_id"] for c in children if is_effective_at(c["metadata"], as_of)}
+            for as_of in ("2022-01-01", "2024-01-01", "2025-12-31", "2026-06-01")}
+    assert live["2022-01-01"] == {"q169_pl3"}
+    assert live["2024-01-01"] == {"q2687_pl3"}
+    assert live["2025-12-31"] == {"q1848_pl6", "q1848_pl31", "q1848_pl32"}
+    assert live["2026-06-01"] == {"q1848_pl6", "q3671_pl3"}
+
+
+@pytest.mark.req("FR8.9")
+@pytest.mark.parametrize(
+    "rule, message",
+    [
+        ({"successor": "missing", "base": "169qdbtp", "text_from": "2023-11-30"}, "not in union"),
+        ({"successor": "2687qdbtp", "base": "169qdbtp", "text_from": "2020-01-01"}, "must be after base"),
+        ({"successor": "2687qdbtp", "base": "169qdbtp", "text_from": "2024-01-01"}, "must equal its effective_date"),
+        ({"successor": "3671qdbtp", "base": "1848qdbtp", "text_from": "2026-01-01", "base_articles": ["PL99"]},
+         "not found"),
+        ({"successor": "3671qdbtp", "base": "1848qdbtp", "text_from": "2026-01-01", "base_articles": ["PL31", "PL31"]},
+         "duplicate base_articles"),
+        ({"successor": "169qdbtp", "base": "169qdbtp", "text_from": "2021-02-04"}, "self"),
+    ],
+)
+def test_apply_procedure_versions_rejects_bad_rules(rule, message):
+    parents, children, summaries = _proc_union()
+    with pytest.raises(ValueError, match=message):
+        apply_procedure_versions(parents, children, summaries, [rule])
