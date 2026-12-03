@@ -247,18 +247,29 @@ def test_client_timeout_covers_tiers_retries_and_margin():
 
 
 @pytest.mark.req("FR6.3-AC1")
-@pytest.mark.parametrize(("model_field", "expected_status"), [
-    ({"model": "qwen2.5:7b"}, "none"),
-    ({"model": "ollama/qwen2.5:7b"}, "none"),
-    ({"model": "qwen2.5:3b"}, "fallback"),
-    ({"model": "ollama/qwen2.5:3b"}, "fallback"),
-    ({}, "unknown"),
-    ({"model": None}, "unknown"),
-    ({"model": ""}, "unknown"),
-    ({"model": "  "}, "unknown"),
+@pytest.mark.parametrize(("model_field", "proxy_headers", "expected_model", "expected_status"), [
+    ({"model": "qwen2.5:7b"}, None, "qwen2.5:7b", "none"),
+    ({"model": "ollama/qwen2.5:7b"}, None, "ollama/qwen2.5:7b", "none"),
+    ({"model": "qwen2.5:3b"}, None, "qwen2.5:3b", "fallback"),
+    ({"model": "ollama/qwen2.5:3b"}, None, "ollama/qwen2.5:3b", "fallback"),
+    ({}, None, "legal-rag-primary", "unknown"),
+    ({"model": None}, None, "legal-rag-primary", "unknown"),
+    ({"model": ""}, None, "legal-rag-primary", "unknown"),
+    ({"model": "  "}, None, "legal-rag-primary", "unknown"),
+    # LiteLLM 1.111.1 answers with the alias in the body and names the served deployment in headers.
+    ({"model": "legal-rag-primary"}, None, "legal-rag-primary", "unknown"),
+    ({"model": "legal-rag-primary"},
+     {"x-litellm-model-name": "ollama/qwen2.5:7b", "x-litellm-attempted-fallbacks": "0"},
+     "ollama/qwen2.5:7b", "none"),
+    ({"model": "legal-rag-primary"},
+     {"x-litellm-model-name": "ollama/qwen2.5:3b", "x-litellm-attempted-fallbacks": "1"},
+     "ollama/qwen2.5:3b", "fallback"),
+    ({"model": "legal-rag-primary"},
+     {"x-litellm-model-name": "ollama/qwen2.5:7b", "x-litellm-attempted-fallbacks": "1"},
+     "ollama/qwen2.5:7b", "fallback"),
 ])
 def test_fallback_model_sets_fallback_status_and_passes_through_grounding_gate(
-    monkeypatch, model_field, expected_status,
+    monkeypatch, model_field, proxy_headers, expected_model, expected_status,
 ):
     valid_json = json.dumps(
         {
@@ -274,13 +285,12 @@ def test_fallback_model_sets_fallback_status_and_passes_through_grounding_gate(
     envelope.update(model_field)
 
     def fake_post(url: str, *, json: dict[str, Any], headers: dict[str, str], timeout: float, allow_redirects: bool):
-        return _make_response(body=envelope)
+        return _make_response(body=envelope, headers=proxy_headers)
 
     monkeypatch.setattr(requests, "post", fake_post)
     gateway = OpenAICompatibleGateway("http://127.0.0.1:4000", load_litellm_client_config())
 
     resp = gateway.generate("Prompt", "q_fb", "C_production_rag", PROMPT_B_VERSION, structured_output=True)
-    expected_model = gateway.config.model_alias if expected_status == "unknown" else model_field["model"]
     assert resp.model == expected_model
     assert resp.fallback_status == expected_status
     assert gateway.last_call_metadata["fallback_status"] == expected_status
