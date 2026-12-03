@@ -848,6 +848,9 @@
             "minimum": 1.0,
             "title": "Turn Index",
             "type": "integer"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/SessionTurnVersions"
           }
         },
         "required": [
@@ -855,9 +858,73 @@
           "query_id",
           "asked_at",
           "question",
-          "display"
+          "display",
+          "versions"
         ],
         "title": "SessionTurn",
+        "type": "object"
+      },
+      "SessionTurnVersions": {
+        "additionalProperties": false,
+        "description": "Configuration versions stored with a turn (FR7.2 versions_json); null when the branch ran no RAG.",
+        "properties": {
+          "corpus_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corpus Version"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "retrieval_config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieval Config Version"
+          },
+          "threshold_config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold Config Version"
+          }
+        },
+        "title": "SessionTurnVersions",
         "type": "object"
       },
       "SessionTurnsRequest": {
