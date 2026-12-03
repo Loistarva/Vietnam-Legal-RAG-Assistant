@@ -125,3 +125,7 @@ Không có cơ sở đánh dấu toàn bộ Dev 4 DONE khi các cổng live và 
 - Ruff toàn repo theo bộ CI `--select E9,F63,F7,F82`: PASS; Ruff đầy đủ trên file mới: PASS; `git diff --check`: PASS.
 - Môi trường test sử dụng `.venv` hiện có, Streamlit đã cài sẵn được thêm cuối `sys.path` để không che các dependency API trong venv; không cài model/dependency mới.
 - Corpus v1 vẫn có SHA LF `7105c484061399010b0f087c6c0d457cd688030b8184b0071f1291a036b6b023`. Trong diff PR không có thay đổi ở Router, YAML retrieval/reranker, schema/gateway/UI, freeze hoặc raw Test.
+
+### Sửa CI ngày 03/12
+
+Run `47092172677` dừng ở Gitleaks trước bước pytest: rule `generic-api-key` nhận nhầm 24 mã văn bản ở trường xuất `doc_key` của receipt. Checker đổi tên trường báo cáo thành `document_slug` (giữ nguyên định dạng input và toàn bộ giá trị ánh xạ); sinh lại receipt và kiểm lại snapshot bằng Gitleaks 8.24.2. Không thay allowlist, rule quét, workflow hoặc dữ liệu corpus.

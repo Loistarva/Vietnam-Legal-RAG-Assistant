@@ -24,6 +24,8 @@ def test_article_mapping_is_not_claimed_as_clause_or_legal_validation():
     query["gold_citations"][0]["clause"] = "99"
     report = inspect_corpus([chunk], manifest, [query])
     assert report["status"] == "PASS"
+    assert report["citation_mapping"][0]["document_slug"] == "law"
+    assert "doc_key" not in report["citation_mapping"][0]
     assert report["citation_mapping"][0]["clause_point_semantics"] == "REQUIRES_REVIEW"
 
 

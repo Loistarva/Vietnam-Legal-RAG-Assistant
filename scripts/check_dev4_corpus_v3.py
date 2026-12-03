@@ -48,7 +48,7 @@ def inspect_corpus(chunks: list[dict], manifest: dict[str, dict], items: list[di
         if key in manifest:
             row = manifest[key]
             if row.get("readiness") != "ready" or row.get("status_provenance") == "vbhn_superseded_by_newer":
-                errors.append({"code": "EXCLUDED_DOCUMENT_INDEXED", "doc_key": key})
+                errors.append({"code": "EXCLUDED_DOCUMENT_INDEXED", "document_slug": key})
     ids = set()
     details = []
     for item in items:
@@ -64,7 +64,7 @@ def inspect_corpus(chunks: list[dict], manifest: dict[str, dict], items: list[di
             key = citation["doc_key"]
             article = str(citation.get("article") or "").strip().casefold()
             if not article:
-                errors.append({"code": "EMPTY_ARTICLE", "query_id": qid, "doc_key": key})
+                errors.append({"code": "EMPTY_ARTICLE", "query_id": qid, "document_slug": key})
             structure = manifest.get(key, {}).get("structure")
             document_level = article in {"toàn văn", "nội dung án lệ", "trạng thái hiệu lực"}
             candidates = by_document.get(key, [])
@@ -78,8 +78,8 @@ def inspect_corpus(chunks: list[dict], manifest: dict[str, dict], items: list[di
             ]
             state = "MATCH" if eligible else "TEMPORAL_MISMATCH" if candidates else "MISSING"
             if state != "MATCH":
-                errors.append({"code": state, "query_id": qid, "doc_key": key, "article": article})
-            details.append({"query_id": qid, "doc_key": key, "article": article,
+                errors.append({"code": state, "query_id": qid, "document_slug": key, "article": article})
+            details.append({"query_id": qid, "document_slug": key, "article": article,
                             "as_of_date": item["as_of_date"], "status": state,
                             "matching_chunk_ids": [c["chunk_id"] for c in eligible],
                             "granularity": "document" if document_level else "article",
