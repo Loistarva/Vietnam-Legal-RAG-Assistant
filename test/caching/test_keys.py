@@ -105,3 +105,13 @@ def test_official_manifest_records_and_validates_each_layer(monkeypatch):
         runtime[flag] = True
         assert any(flag in error for error in run_metadata.validate_run_manifest(manifest, official=True))
         runtime[flag] = False
+
+
+@pytest.mark.req("FR2.9-AC6")
+def test_official_ignores_api_cache_config_without_run_override(monkeypatch):
+    from caching.backend import check_official_cache
+
+    monkeypatch.delenv("LEGAL_RAG_CACHE", raising=False)
+    monkeypatch.delenv("LEGAL_RAG_CACHE_CONFIG", raising=False)
+    assert load_cache_config().answer.enabled  # the API default stays on
+    check_official_cache()  # the batch never builds caches, so the official run is not refused
