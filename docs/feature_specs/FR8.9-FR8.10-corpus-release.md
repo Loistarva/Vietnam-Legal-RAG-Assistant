@@ -63,11 +63,23 @@ Bản ghi đầu tiên (`stage --baseline`) mô tả kho hiện hành `7105c484�
 | `index` | Build ES vào index **mới** `bm25-<sha12>` (`retrieval/build_bm25_index.py --chunks <path> --index bm25-<sha12> --expected-corpus-sha256 <sha>`) và Qdrant collection **mới** `vietnam_legal_chunks_<sha12>` (`scripts/build_index.py --input <path> --collection vietnam_legal_chunks_<sha12> --expected-corpus-sha256 <sha>`, lưu ý cờ là `--input` và dùng `--index-dir` local trừ khi bổ sung `--qdrant-url`); kiểm FR8.8-AC1 (số tài liệu ES = số điểm Qdrant = số child; metadata index có hash corpus, model, số chiều) | `staged`; ES/Qdrant chạy | `index.*`, `indexed` |
 | `regress` | (1) `pytest -q` toàn bộ (hoặc `--fast`: `test/test_chunking.py`, `test/schema_test.py`, `test/test_provision_periods.py`, `test/test_corpus_scope.py`); (2) **Gold anchor**: mọi `chunk_id`/`clause_id`/`article_id` Gold trong `data/benchmark/` (Dev và Test) tồn tại trong kho mới và còn trỏ tới cùng `document_id`; (3) retrieval Dev-45: trích tạm file 45 câu Dev-45 rồi chạy **hai bước** Hybrid (`retrieval/run_dev_retrieval.py --queries <dev45> --elasticsearch-index … --collection …`) tiếp nối Cross-Encoder + MMR (`scripts/run_reranker_dev.py`) → tính Recall@5, MRR@5 so với bản `active` | `indexed` | `regression.*`; `pass` khi (1) xanh, (2) 0 anchor Dev hỏng, (3) Recall@5 không giảm quá `max_recall_drop` (nếu chỉ anchor Test v1 hỏng thì ghi `fail_test_anchor` và nhắc khóa Test v2) |
 | `approve --reviewer "<tên>" --scope "<phạm vi>" [--reject] [--notes …]` | Ghi xác nhận của người duyệt pháp lý (FR8.10) | `regressed` với `pass` hoặc `fail_test_anchor` (hoặc `--allow-failed-regression` kèm `--notes` giải thích) | `review.*`, `approved`/`rejected` |
-| `activate` | **Không tự sửa config.** In ra (và ghi vào báo cáo) bản vá cho `retrieval/config.yaml` (`bm25.index`, `dense.collection`, `retrieval.corpus_path`) và nhắc cập nhật `docs/test_run_config_freeze.json` (sau khi lưu bản freeze cũ vào `docs/freezes/`) khi lên Corpus v3 / Test v2; sau khi PR merge, `activate --confirm` đối chiếu config trên HEAD trỏ đúng index/collection của bản này rồi mới đổi trạng thái, chuyển bản cũ `superseded`, gọi `scripts/cache_admin.py flush --corpus-version <cũ>` (spec FR2.9-AC9) | `approved`; config trên HEAD khớp | `active` |
+| `activate` | **Không tự sửa config.** In ra (và ghi vào báo cáo) bản vá cho `retrieval/config.yaml` (`bm25.index`, `dense.collection`, `retrieval.corpus_path`) và nhắc cập nhật `docs/test_run_config_freeze.json` (sau khi lưu bản freeze cũ vào `docs/freezes/`) khi lên Corpus v3 / Test v2; bản vá gồm `bm25.index`, `dense.collection`, `dense.model`, `dense.index_dir`, `retrieval.corpus_path` và `reranking/config.yaml` `parent_context.parents_file`. Sau khi PR merge, `activate --confirm` kiểm **toàn bộ** điều kiện ở mục 3.4a; chỉ khi tất cả khớp mới đổi trạng thái, chuyển bản cũ `superseded`, ghi `cache_invalidation = "api_restart_required"` và in bước khởi động lại API (cache bộ nhớ chỉ sống trong tiến trình API, xem spec FR2.9 mục 3.6). Không gọi `scripts/cache_admin.py` | `approved`; mọi điều kiện 3.4a khớp | `active` |
 
 - Mọi bước ghi `history` với `git config user.name` và thời điểm UTC.
 - Không bước nào xóa index cũ; dọn index là việc tay có xác nhận (`scripts/corpus_release.py prune --release-id … --yes`), chỉ cho bản `superseded`/`rejected`.
 - `chunk_file_sha256` dùng đúng hàm hiện có (README mục 3: không đổi cách hash).
+
+### 3.4a. Điều kiện của `activate --confirm`
+
+So với bản ghi đã duyệt, trên cả `retrieval/config.yaml` + `reranking/config.yaml` ở HEAD và trên đĩa (hai bên phải giống nhau):
+
+1. `bm25.index` = `index.es_index`; `dense.collection` = `index.qdrant_collection`; `retrieval.corpus_path` trỏ cùng file với `chunks_path`.
+2. `dense.model` = `index.dense_model`; `dense.supported_models[dense.model].dimension` = `index.dimension`; `dense.index_dir` trỏ cùng thư mục với `index.index_dir`.
+3. `parent_context.parents_file` trỏ cùng file với `parents_path`.
+4. Hash file trên đĩa: `chunk_file_sha256(chunks_path)` = `corpus_sha256`, `chunk_file_sha256(parents_path)` = `parents_sha256`.
+5. Metadata của Qdrant collection trong `<index_dir>/qdrant_storage` (`read_index_metadata`): `corpus_sha256`, `collection_name`, `model_name`, `dimension` khớp bản ghi và `mock_mode = false`.
+
+Một điều kiện sai → lỗi nêu điều kiện đó, sổ phát hành không đổi (bản mới giữ `approved`, bản cũ giữ `active`, không ghi `cache_invalidation`).
 
 ### 3.4. Bảo vệ khi chạy
 
@@ -96,7 +108,8 @@ Bản ghi đầu tiên (`stage --baseline`) mô tả kho hiện hành `7105c484�
 - **FR8.9-AC7** Given Recall@5 Dev-45 trên B thấp hơn A quá `max_recall_drop` (số giả), Then `regress` `fail`.
 - **FR8.10-AC1** Given bản `regressed` `pass`, When `approve` thiếu `--reviewer` hoặc `--scope`, Then lỗi; When đủ, Then `review.status = approved`, có tên, ngày, phạm vi.
 - **FR8.10-AC2** Given bản chưa `approved`, When `activate`, Then lỗi và không đổi trạng thái.
-- **FR8.10-AC3** Given bản `approved` nhưng `retrieval/config.yaml` trên HEAD chưa trỏ tới index/collection của bản đó, When `activate --confirm`, Then lỗi in bản vá cần thiết; Given config khớp, Then bản này `active`, bản cũ `superseded`, `cache_admin flush` được gọi với `corpus_version` cũ.
+- **FR8.10-AC3** Given bản `approved` nhưng `retrieval/config.yaml` trên HEAD chưa trỏ tới index/collection của bản đó, When `activate --confirm`, Then lỗi in bản vá cần thiết; Given config khớp, Then bản này `active`, bản cũ `superseded`, bản ghi có `cache_invalidation = "api_restart_required"`, đầu ra nêu bước khởi động lại API, và `scripts/cache_admin.py` không được gọi.
+- **FR8.10-AC4** Given bản `approved` và config đã khớp điều kiện 1 ở mục 3.4a, When `activate --confirm` với đúng một sai lệch trong số: file parents đổi sau khi duyệt, `dense.model` khác, số chiều khác, `dense.index_dir` khác, `parent_context.parents_file` khác, metadata Qdrant collection khác (mỗi trường hợp một test), Then lỗi nêu sai lệch, sổ phát hành giữ nguyên trạng thái của cả hai bản và không có `cache_invalidation`.
 - **FR8.9-AC8** Manifest lượt chạy lô có `corpus_release_id` khi `corpus_sha256` có trong sổ, `null` khi không.
 - **FR8.9-AC9** `stage --baseline` trên repo hiện tại tạo đúng bản ghi kho `7105c484…` với 28 văn bản, 1.079 parent, 2.322 child, `review.status = pending`.
 
