@@ -7,7 +7,7 @@
 | Người viết | Dev 5 |
 | Người duyệt | Tech Lead |
 | Trạng thái | Ready (bản gọn exact-match, bỏ Semantic Retrieval Cache) |
-| Sprint dự kiến | Sprint 14, đợt 2 (05–07/12/2026) |
+| Sprint dự kiến | GĐ3 (01–13/12), đợt 2 (05–07/12/2026) |
 | Owner code | Dev 5 (`caching/` mới, `orchestration/`, `model_gateway/` phần bọc generator) |
 
 ## 1. Mục tiêu
@@ -67,7 +67,7 @@ Cặp diễn đạt lại đúng (0,968) và cặp khác nghĩa pháp lý (0,961
 ### 3.6. Xóa cache (FR8.9)
 
 - Khóa chứa `corpus_version` và hash cấu hình, nên đổi kho/cấu hình thì tự miss.
-- Thêm `python scripts/cache_admin.py flush --corpus-version <sha>` / `--all`; `scripts/corpus_release.py` (spec FR8.9-FR8.10) gọi `flush` cho phiên bản kho cũ. Với backend bộ nhớ, flush = khởi động lại API hoặc endpoint nội bộ không mở ra ngoài (không làm trong Sprint 14).
+- Thêm `python scripts/cache_admin.py flush --corpus-version <sha>` / `--all`; `scripts/corpus_release.py` (spec FR8.9-FR8.10) gọi `flush` cho phiên bản kho cũ. Với backend bộ nhớ, flush = khởi động lại API hoặc endpoint nội bộ không mở ra ngoài (không làm trong đợt GĐ3 (01–13/12)).
 - TTL mặc định 24 giờ cho cả ba tầng.
 
 ### 3.7. Log, trace và SSE

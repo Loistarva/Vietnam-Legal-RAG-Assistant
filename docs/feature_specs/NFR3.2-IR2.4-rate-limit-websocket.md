@@ -7,7 +7,7 @@
 | Người viết | Dev 5 |
 | Người duyệt | Tech Lead |
 | Trạng thái | Ready (đã sửa P0-3 `ApiError.details` và P1-6) |
-| Sprint dự kiến | Sprint 14, đợt 2 (05–07/12/2026) |
+| Sprint dự kiến | GĐ3 (01–13/12), đợt 2 (05–07/12/2026) |
 | Owner code | Dev 5 (`api/rate_limit.py`, `api/routes/`, `api/errors.py`, `frontend/api_client.py` phần thông báo 429) |
 
 ## 1. Mục tiêu
@@ -18,7 +18,7 @@
 ## 2. Phạm vi
 
 - **Làm:** dependency rate limit cho `/api/v1/ask`, `/api/v1/ask/stream`, `/api/v1/sessions/*`; backend bộ nhớ in-memory (mặc định, D-16) kèm Protocol `RateLimitBackend` sạch để cắm Redis sau; contract `RATE_LIMITED` (HTTP 429); cập nhật OpenAPI và xử lý thông báo 429 trên `frontend/api_client.py`.
-- **Không làm:** WebSocket `GET /api/v1/ask/ws` (`Deferred`); rate limit theo từng API key/tenant; chặn IP vĩnh viễn; cài dependency `redis` trong Sprint 14 (D-16).
+- **Không làm:** WebSocket `GET /api/v1/ask/ws` (`Deferred`); rate limit theo từng API key/tenant; chặn IP vĩnh viễn; cài dependency `redis` trong đợt GĐ3 (01–13/12) (D-16).
 
 ## 3. Thiết kế: Rate Limiter (`api/rate_limit.py`, mới)
 
@@ -132,7 +132,7 @@ Cửa sổ trượt xấp xỉ bằng hai cửa sổ cố định (sliding windo
 
 | Câu hỏi | Phương án chốt | Kết quả |
 | --- | --- | --- |
-| D-16 (rate limit) | Bộ nhớ in-memory trong Sprint 14; Redis mở rộng sau | **Đã chốt** |
+| D-16 (rate limit) | Bộ nhớ in-memory trong đợt GĐ3 (01–13/12); Redis mở rộng sau | **Đã chốt** |
 | Body 429 `ApiError.details` | Dùng `ValidationDetail(loc=["rate_limit", scope], msg=..., type="rate_limited")` + header `Retry-After` | **Đã chốt** |
 | `IR2.4` WebSocket | **Hoãn (`Deferred` trong SRS 2.3.0)** — giữ SSE `sse_v2` | **Đã chốt** |
 | Fail-open khi backend lỗi | Có | **Đã chốt** |
