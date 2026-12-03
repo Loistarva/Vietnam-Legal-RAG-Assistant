@@ -20,20 +20,26 @@ Căn cứ: SRS 2.2.0 trên `testing` `0e1bb3d` (phần Q&A kế thừa 2.1.3), B
 
 ### 1.2. Các khối hoãn (`Deferred` trong SRS 2.3.0 — không tạo file spec trong PR này)
 
-| Khối | Yêu cầu SRS | Lý do hoãn |
-| --- | --- | --- |
-| HyDE / Query Rewriting | FR2.3 ("nên") | Thêm 1 LLM call trước Retrieval gây swap VRAM trên GPU 4 GB (Qwen ↔ BGE-M3/Reranker) và tăng latency; giữ kiến trúc 1 LLM call/câu, chỉ đánh giá lại sau khi có LiteLLM Proxy + số đo Corpus v3 |
-| LLM Judge & Semantic Gate | FR3.1 (LLM Judge), FR5.3 ("nên") | Thêm 1–2 LLM call/câu (đẩy p95 > 120 s trên GPU 4 GB), Qwen 7B tự chấm dễ self-bias/false-fail, đòi gán nhãn tay từng claim, và đụng sâu `grounding/` (Dev 1) + `QwenGateway` (Dev 3). Prompt `v1.3` (`abstained` + `missing_facts`) + Deterministic Gate + MMR đã đạt chuẩn RAG |
-| Web UI ReactJS | IR1.7 (ReactJS) | D-20 Phương án A: giữ 1 UI Streamlit duy nhất, không nhân đôi toolchain Node/TS song song với code Dev 2 |
-| Dashboard đánh giá | FR9.11 ("nên") | Công cụ phụ trợ, không ảnh hưởng chất lượng RAG; báo cáo Markdown + metrics JSON hiện đã đủ |
-| WebSocket *(trong NFR3.2-IR2.4)* | IR2.4 (WebSocket) | SRS ghi WebSocket chỉ là phương án thay thế cho SSE; SSE `sse_v2` đã hoàn chỉnh và đang dùng |
-| Recents JS `localStorage` *(trong FR7)* | IR1.8 (Recents JS `localStorage`) | Tránh viết custom HTML/JS component `postMessage` dễ lỗi rerun trong `frontend/` của Dev 2; chỉ giữ API phiên backend + luồng hội thoại nhiều lượt tối giản trên Streamlit |
+Hai loại hoãn được ghi khác nhau trong SRS 2.3.0:
+
+- **Loại 1 — mục "nên", phương án thay thế hoặc chưa duyệt:** hoãn không làm thiếu yêu cầu bắt buộc.
+- **Loại 2 — lệch yêu cầu "phải"/`Approved` hoặc khối bắt buộc của sơ đồ:** TL chấp nhận lệch có chủ đích; SRS 2.3.0 ghi rõ là lệch (không gọi là mục "nên"), kèm lý do và điều kiện mở lại.
+
+| Khối | Yêu cầu SRS | Loại | Lý do hoãn |
+| --- | --- | --- | --- |
+| HyDE / Query Rewriting | FR2.3 ("nên") | 1 | Thêm 1 LLM call trước Retrieval gây swap VRAM trên GPU 4 GB (Qwen ↔ BGE-M3/Reranker) và tăng latency; giữ kiến trúc 1 LLM call/câu, chỉ đánh giá lại sau khi có LiteLLM Proxy + số đo Corpus v3 |
+| LLM Judge trong Confidence Filter | FR3.1 phần GĐ3 ("**phải**"; khối Confidence Threshold Filter thuộc phần Retrieval bắt buộc của sơ đồ) | **2** | Thêm 1 LLM call/câu trên đường chính khi p95 live hiện đã 103 s trên GPU 4 GB (`reports/week12/nfr21_ttfb.md`); chưa có tập nhãn liên quan để hiệu chỉnh ngưỡng Judge; Qwen 7B vừa sinh vừa chấm dễ thiên lệch. Code sẽ nằm ở `reranking/` (Dev 5) nên không phải vấn đề xâm lấn module dev khác. Phần GĐ1 của FR3.1 (ngưỡng điểm hạng 1, ngưỡng bằng chứng) giữ nguyên; MMR (FR3.2) là phần còn lại của khối được làm. **Mở lại khi:** có tầng model ngoài qua LiteLLM Proxy hoặc GPU ≥ 8 GB, và có tập nhãn liên quan trên Dev-45 |
+| Semantic Gate | FR5.3 ("nên") | 1 | Thêm 1–2 LLM call/câu; SRS tự yêu cầu đánh giá trên tập có nhãn trước khi bật (chưa có nhãn từng khẳng định); đụng sâu `grounding/` (Dev 1). Prompt `v1.3` (`abstained` + `missing_facts`) + Deterministic Gate giữ vai trò kiểm chứng |
+| Web UI ReactJS | IR1.7 (`Approved`: "giao diện production dùng ReactJS theo sơ đồ") | **2** | D-20 Phương án A: giữ 1 UI Streamlit duy nhất, không nhân đôi toolchain Node/TS song song với code Dev 2. Contract API không đổi nên làm ReactJS sau không phải sửa backend. **Mở lại khi:** có người làm frontend riêng sau 13/12 |
+| Dashboard đánh giá | FR9.11 ("nên") | 1 | Công cụ phụ trợ, không ảnh hưởng chất lượng RAG; báo cáo Markdown + metrics JSON hiện đã đủ |
+| WebSocket *(trong NFR3.2-IR2.4)* | IR2.4 (WebSocket) | 1 | SRS ghi WebSocket chỉ là phương án thay thế cho SSE; SSE `sse_v2` đã hoàn chỉnh và đang dùng |
+| Recents JS `localStorage` *(trong FR7)* | IR1.8 (`Proposed (2.1.3)`, chưa duyệt) | 1 | Tránh viết custom HTML/JS component `postMessage` dễ lỗi rerun trong `frontend/` của Dev 2; chỉ giữ API phiên backend + luồng hội thoại nhiều lượt tối giản trên Streamlit |
 
 ## 2. Thứ tự làm (01/12–13/12)
 
 | Đợt | Ngày | Việc | Điều kiện bắt đầu |
 | --- | --- | --- | --- |
-| 0 | 01/12 | Merge PR #78 vào `testing` (nền `StageEmitter.context`, FR7.1); duyệt PR #79 này; SRS 2.3.0 (mục 5.2); contract `week14_v1.0` (kế thừa từ `week10_v1.1`, không chờ PR #72) vào `schemas/models.py`, `schemas/generated/`, `api/openapi.json`; hợp nhất `SAFE_METADATA_KEYS`; lưu bản freeze v1 (`docs/freezes/v1_28docs/`); thêm script kiểm marker NFR6.2 + đăng ký marker `live` trong `pytest.ini` | PR #78 & PR #79 sẵn sàng |
+| 0 | 01/12 | Merge PR #78 vào `testing` (nền `StageEmitter.context`, FR7.1); duyệt PR #79 này; SRS 2.3.0 (mục 5.2); contract `week14_v1.0` (kế thừa từ `week10_v1.1`, không chờ PR #72) vào `schemas/models.py`, `schemas/generated/`, `api/openapi.json`; hợp nhất `SAFE_METADATA_KEYS`; lưu bản freeze v1 (`docs/freezes/v1_28docs/`) và chốt tập Test đã dùng (`docs/freezes/consumed_test_sets.json`, mục 3 điểm 5); thêm script kiểm marker NFR6.2 + đăng ký marker `live` trong `pytest.ini` | PR #78 & PR #79 sẵn sàng |
 | 1 | 02–04/12 | `FR3.2` MMR + Top-10 (cập nhật `reranking/config.yaml`, 4 script, freeze manifest); `FR2.2` Metadata Filter Extraction; `FR6.3` LiteLLM Proxy (Docker) + `OpenAICompatibleGateway` | Đợt 0 xong |
 | 2 | 05–07/12 | `NFR3.2` Rate Limiter; `FR2.9` + `FR6.5` Exact-match Caches | Đợt 1 xong (`FR3.2` + `FR6.3` đã merge) |
 | 3 | 08–10/12 | `FR7` + `FR3.5` SQLite Sessions & Multi-turn Clarification 2 vòng; `FR8.9`/`FR8.10` Corpus Release CLI | Đợt 2 xong (nối 1 lần với Cache & Rate Limit) |
@@ -49,7 +55,12 @@ Mỗi khối ra PR riêng base `testing`. Một khối xong khi đạt mục *B�
 4. **Lượt chạy official không đổi:** `scripts/run_rag_batch.py` với `--allow-test-split` hoặc manifest `official=True` luôn dùng `QwenGateway` (Ollama native, giữ trọn `model_digest`, `ollama_version`, duration metrics), cache tắt, fallback khóa (`fallback_locked=true`), metadata extraction tắt mặc định. `model_gateway/run_metadata.py::validate_run_manifest` kiểm các cờ mới; manifest cũ thiếu cờ được đọc là "tắt".
 5. **Quản lý cấu hình đã khóa (Freeze v1 → v2, SRS 12.1):**
    - Bản freeze Test 30 (28 văn bản, `7105c484…`) được sao lưu chỉ đọc vào `docs/freezes/v1_28docs/` làm hồ sơ tái lập cho kết quả official `evaluation/results/test/20261128_*` (không bao giờ ghi đè kết quả cũ).
-   - `docs/test_run_config_freeze.json` là manifest của cấu hình Test hiện hành: được cập nhật kèm commit riêng khi `FR3.2` đổi `reranking/config.yaml`, và cập nhật tiếp cùng `test_questions_freeze.json` + `test_gold_freeze.json` khi lên Corpus v3 / Test v2. Nhờ đó `test/test_run_final_test.py::test_committed_freeze_manifests_match_current_test_inputs` luôn xanh trên CI.
+   - `docs/test_run_config_freeze.json` là manifest của cấu hình Test hiện hành: được cập nhật kèm commit riêng khi `FR3.2` đổi `reranking/config.yaml`, và cập nhật tiếp cùng `test_questions_freeze.json` + `test_gold_freeze.json` khi lên Corpus v3 / Test v2.
+   - **Chốt chống chạy lại tập Test đã dùng (D-12).** `verify_test_run` chỉ so hash câu hỏi, Gold và cấu hình; nếu chỉ cập nhật freeze cho cấu hình mới thì `scripts/run_final_test.py` sẽ chạy được Test 30 trên cấu hình Top-10/MMR, trái D-12. Vì vậy Đợt 0 làm thêm, **trước** commit đầu tiên cập nhật freeze:
+     - File mới chỉ thêm `docs/freezes/consumed_test_sets.json`: mỗi phần tử `{"test_set": "test30_v1", "questions_sha256": "9dd472f5…" (đúng giá trị `sha256` trong `docs/test_questions_freeze.json` hiện hành), "consumed_by": ["evaluation/results/test/20261128_controlled_rag_qwen25_test30", "evaluation/results/test/20261128_zero_shot_qwen25_test30"], "decision": "D-12", "consumed_at": "2026-11-28"}`.
+     - `evaluation/test_run_freeze.py` tách hai hàm: `check_test_freeze_hashes(...)` (chỉ so hash, không có hiệu ứng phụ) và `require_test_set_not_consumed(question_sha256)` (ném `ValueError` nêu `test_set` và D-12 khi SHA nằm trong danh sách). `verify_test_run` gọi cả hai. `scripts/run_rag_batch.py --allow-test-split` gọi `require_test_set_not_consumed` trên tập câu hỏi đầu vào trước câu đầu tiên (hiện chỉ có cờ, không kiểm gì). Không có cờ vượt chốt: muốn dùng lại một tập thì TL sửa file danh sách bằng commit riêng.
+     - `test/test_run_final_test.py::test_committed_freeze_manifests_match_current_test_inputs` chuyển sang gọi `check_test_freeze_hashes` (CI vẫn xanh sau mỗi lần cập nhật freeze); thêm test `verify_test_run` và `run_rag_batch --allow-test-split` trên Test 30 hiện hành đều bị từ chối với thông báo nêu D-12.
+     - Khi Test v2 đóng băng: SHA mới không nằm trong danh sách nên chạy được; sau lượt official Test v2, thêm SHA của nó vào danh sách trong cùng PR kết quả.
 6. **Test không cần dịch vụ thật** (NFR6.3): LiteLLM Proxy, Ollama, ES, Qdrant đều có bản giả trong bộ nhớ / HTTP mock; SQLite dùng `InMemorySessionStore` hoặc `tmp_path`. Test cần dịch vụ thật đánh dấu `@pytest.mark.live` (đăng ký trong `pytest.ini` ở Đợt 0) và không chạy trong CI mặc định (`HF_HUB_OFFLINE=1`).
 7. **Marker yêu cầu (NFR6.2):** mỗi tiêu chí trong spec có ít nhất một test gắn `@pytest.mark.req("<mã>-ACk")`. Mã AC tiếp nối AC đã có trong SRS và **duy nhất trên toàn bộ thư mục `docs/feature_specs/`**. Đợt 0 tạo `scripts/check_req_markers.py` (quét `docs/SRS.md` + `docs/feature_specs/*.md` đối chiếu `test/`) để CI kiểm NFR6.2.
 8. **Log & `SAFE_METADATA_KEYS`:** Dùng `orchestration/events.py::StageEmitter` và `monitoring/structured_logger.py`. Đợt 0 **hợp nhất một nguồn `SAFE_METADATA_KEYS` duy nhất** (import từ `orchestration/events.py` hoặc test bắt buộc `events.SAFE_METADATA_KEYS <= structured_logger.SAFE_METADATA_KEYS`) để tránh `sanitize_event` âm thầm xóa khóa metadata mới của GĐ3. Không ghi nguyên văn câu hỏi, prompt hay câu trả lời khi chưa bật debug (`NFR7.2`).
@@ -87,11 +98,13 @@ Test 30 v1 (28 văn bản) đã đóng băng và không chạy lại trên cấu
 
 | Chỗ sửa | Nội dung |
 | --- | --- |
-| Lịch sử phiên bản | Thêm 2.3.0: duyệt các feature spec GĐ3 (7 khối lõi), hoãn 7 mục ngoài trọng tâm/quá tải GPU 4 GB, chốt contract `week14_v1.0` |
+| Lịch sử phiên bản | Thêm 2.3.0: duyệt các feature spec GĐ3 (7 khối lõi), hoãn 7 mục (5 mục "nên"/thay thế/chưa duyệt, 2 lệch có chủ đích khỏi yêu cầu bắt buộc: `FR3.1` LLM Judge, `IR1.7`), chốt contract `week14_v1.0` |
 | FR7.5, D-14 | Chuyển trạng thái `FR7.5` (API phiên) và `D-14` từ `Proposed (2.1.3)` sang `Approved` để đạt DoR (SRS 10.1 #1) |
-| Các mục `Deferred` | Đánh dấu `Deferred (SRS 2.3.0)` kèm lý do cho: `FR2.3` (HyDE), `FR3.1` (phần LLM Judge), `FR5.3` (Semantic Gate), `FR9.11` (Dashboard), `IR1.7` (ReactJS, D-20 A), `IR1.8` (Recents JS UI), `IR2.4` (phần WebSocket — giữ SSE) |
+| Các mục `Deferred` | Đánh dấu `Deferred (SRS 2.3.0)` kèm lý do theo hai loại ở mục 1.2. Loại 1: `FR2.3` (HyDE), `FR5.3` (Semantic Gate), `FR9.11` (Dashboard), `IR1.8` (Recents JS UI), `IR2.4` (phần WebSocket — giữ SSE). Loại 2, ghi là **lệch có chủ đích** khỏi yêu cầu bắt buộc/sơ đồ, kèm điều kiện mở lại: `FR3.1` (phần LLM Judge GĐ3; khối Confidence Threshold Filter của sơ đồ chỉ hiện thực phần ngưỡng + MMR), `IR1.7` (ReactJS, D-20 A). Sơ đồ `architecture/system_architecture.drawio` giữ nguyên (đích dài hạn) |
+| NFR3.2 | Ghi lệch: rate limit dùng backend bộ nhớ trong tiến trình thay cho Redis trong GĐ3 (D-16), giữ Protocol `RateLimitBackend` để cắm Redis sau |
 | FR2.2 | Ghi rõ cơ quan ban hành và năm ban hành được quy về tập `document_ids` qua danh mục văn bản, và bỏ lọc khi số văn bản khớp vượt trần (`filter_too_broad`) |
-| FR2.8, D-04, D-13 | Ghi `rerank_output_k = 10` và `max_evidence = 5` trong `reranking/config.yaml`, có hiệu lực cùng MMR (`FR3.2`), kèm chính sách lưu trữ freeze v1 và cập nhật freeze v2 |
+| FR2.8, D-04, D-13 | Ghi `rerank_output_k = 10` và `max_evidence = 5` trong `reranking/config.yaml`, có hiệu lực cùng MMR (`FR3.2`), kèm chính sách lưu trữ freeze v1, cập nhật freeze và chốt tập Test đã dùng (mục 3 điểm 5) |
+| D-12 | Thêm câu: tập Test đã dùng cho lượt official được ghi trong `docs/freezes/consumed_test_sets.json`; công cụ chạy Test từ chối tập đó trên mọi cấu hình |
 | FR2.9 | Làm rõ: cache câu trả lời và cache truy xuất dùng **khớp chính xác sau chuẩn hóa** để bảo đảm an toàn ngữ nghĩa pháp lý; cache ngữ nghĩa là tùy chọn (không bật trong GĐ3) |
 | FR6.1, FR6.3 | Ghi rõ triển khai **LiteLLM Proxy (Docker)** làm tầng Model Router + Cascading Fallback + OpenAI-Compatible Interface cho Production API; giữ `QwenGateway` (Ollama native) cho Official Run |
 | FR7.1-AC1 | Đổi thành: mọi sự kiện log của request mang cùng một giá trị nhận diện phiên (`session_hash` HMAC khi Session Manager bật); sửa mục 5.6 bỏ trường top-level `LogEvent.session_id` (lưu `session_hash` trong `masked_metadata`) |
@@ -99,7 +112,7 @@ Test 30 v1 (28 văn bản) đã đóng băng và không chạy lại trên cấu
 | 5.3.4 & 5.3.5 | 5.3.4 thêm: `RATE_LIMITED` → HTTP 429 (`ApiError` + header `Retry-After`); `SESSION_NOT_FOUND` → HTTP 404 (chỉ endpoint phiên); `CLARIFICATION_LIMIT` → `status = ABSTAIN`, HTTP 200, `grounding_status = NOT_RUN`. 5.3.5 thêm: `CLARIFICATION_ROUNDS_EXCEEDED` → `CLARIFICATION_LIMIT` |
 | 5.5 & 5.6 | 5.5 thêm Protocol: `SessionStore`, `CacheBackend`; `CandidateSource.fetch` thêm `metadata_filters` tùy chọn. 5.6 chuyển các dòng `week14_v1.0` ở bảng 5.1 |
 | 8 (mới D-16 … D-20) | Ghi kết quả chốt theo mục 6 dưới đây |
-| 2.3 | Thêm thư mục/file mới: `sessions/`, `caching/`, `api/routes/sessions.py`, `api/rate_limit.py`, `model_gateway/openai_compatible.py`, `agent/router/metadata_extraction.py`, `reranking/mmr.py`, `scripts/corpus_release.py`, `scripts/cache_admin.py`, `scripts/purge_expired.py`, `scripts/check_req_markers.py`, `configs/{metadata_extraction,sessions,cache,api_limits,corpus_release,litellm_config}.yaml`, `docs/freezes/v1_28docs/` |
+| 2.3 | Thêm thư mục/file mới: `sessions/`, `caching/`, `api/routes/sessions.py`, `api/rate_limit.py`, `model_gateway/openai_compatible.py`, `agent/router/metadata_extraction.py`, `reranking/mmr.py`, `scripts/corpus_release.py`, `scripts/cache_admin.py`, `scripts/purge_expired.py`, `scripts/check_req_markers.py`, `configs/{metadata_extraction,sessions,cache,api_limits,corpus_release,litellm_config,litellm_client}.yaml`, `docs/freezes/v1_28docs/`, `docs/freezes/consumed_test_sets.json` |
 
 ## 6. Quyết định đã chốt
 
@@ -110,7 +123,7 @@ Test 30 v1 (28 văn bản) đã đóng băng và không chạy lại trên cấu
 | D-17 | Tên phiên bản contract | `week14_v1.0` (kế thừa trực tiếp `week10_v1.1`) | README |
 | D-18 | Độ đo tương đồng cho MMR | `struct_jaccard_v1` (kết hợp cùng parent/Điều và Jaccard trên `chunk_text`), không cần model | FR3.2 |
 | D-19 | Kiến trúc Model Router & Fallback | **LiteLLM Proxy gốc (Docker `ghcr.io/berriai/litellm`)** trong `docker-compose.yml` + `model_gateway/openai_compatible.py` (~100 dòng, có `PIIMasker`); giữ nguyên `QwenGateway` cho Official Run & chế độ local không Docker | FR6.3 |
-| D-20 | Các mục hoãn ngoài lõi RAG chuẩn | **Hoãn (`Deferred`):** `IR1.7` (ReactJS), `IR2.4` (WebSocket), `FR9.11` (Dashboard), `IR1.8` (Recents JS UI), `FR2.3` (HyDE), `FR3.1` (LLM Judge), `FR5.3` (Semantic Gate) | README |
+| D-20 | Các mục hoãn ngoài lõi RAG chuẩn | **Hoãn (`Deferred`):** loại 1 `IR2.4` (WebSocket), `FR9.11` (Dashboard), `IR1.8` (Recents JS UI), `FR2.3` (HyDE), `FR5.3` (Semantic Gate); loại 2 (lệch có chủ đích, có điều kiện mở lại) `FR3.1` (LLM Judge), `IR1.7` (ReactJS). Xem mục 1.2 | README |
 
 ## 7. Hướng dẫn cho người hiện thực (kể cả AI)
 
