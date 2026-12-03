@@ -32,5 +32,10 @@ __pycache__/
 # Local secrets
 .env
 
+# Coordinator packets/keys and withdrawn unblinded AI material must never be published.
+/.local/
+/evaluation/results/test/blind_scoring_test30*/
+/evaluation/results/test/dev4_test30_ai_preliminary*/
+
 # Runtime logs are private; only the explicitly staged synthetic sample is versioned.
 /logs/

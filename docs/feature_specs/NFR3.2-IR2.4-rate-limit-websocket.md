@@ -59,7 +59,7 @@ Cửa sổ trượt xấp xỉ bằng hai cửa sổ cố định (sliding windo
 | IP | `ip:<địa chỉ client>` | `/ask*`: 20 request / 60 s; `/sessions/*`: 120 / 60 s |
 | Phiên | `session:<session_hash>` (spec FR7; nếu phiên tắt thì dùng `session_id` request gửi) | `/ask*`: 10 / 60 s |
 
-- Địa chỉ client: `request.client.host`. Chỉ đọc `X-Forwarded-For` (phần tử đầu) khi IP kết nối nằm trong `trusted_proxies`; không thì bỏ qua header (chống giả IP).
+- Địa chỉ client: `request.client.host`. Chỉ đọc `X-Forwarded-For` khi IP kết nối nằm trong `trusted_proxies`; không thì bỏ qua header (chống giả IP). Khi đọc, duyệt danh sách từ **phải sang trái**, bỏ qua các hop thuộc `trusted_proxies` và lấy IP hợp lệ đầu tiên không thuộc `trusted_proxies`. Không lấy phần tử đầu (trái cùng), vì client tự ghi được phần đó. Header rỗng, gặp hop không phải IP hợp lệ, hoặc mọi hop đều thuộc `trusted_proxies` thì dùng IP kết nối.
 - Request không có `session_id` chỉ bị giới hạn theo IP.
 
 ### 3.3. Phản hồi HTTP 429 (khớp `api/errors.py::ApiError` và `ValidationDetail`)
@@ -102,7 +102,7 @@ Cửa sổ trượt xấp xỉ bằng hai cửa sổ cố định (sliding windo
 - **NFR3.2-AC1** Given `ask_per_ip = 3/60 s` (cấu hình test, đồng hồ giả), When cùng IP gửi 4 request hợp lệ trong 60 s, Then 3 request đầu 200 và request thứ 4 là 429 với body `ApiError` `error_code = RATE_LIMITED`, `details[0].type == "rate_limited"`, `details[0].loc == ["rate_limit", "ip"]`, header `Retry-After` là số nguyên dương (`>= 1`), và pipeline được gọi đúng 3 lần. Gửi thêm 2 request bị 429 nữa không làm tăng bộ đếm (chờ đúng `Retry-After` giây thì request tiếp theo được 200, chờ ít hơn 1 giây vẫn 429, kể cả khi 3 request dồn đúng đầu cửa sổ và lần thử lại rơi đúng lúc chuyển cửa sổ).
 - **NFR3.2-AC2** Given `ask_per_session = 2`, When một phiên gửi 3 request từ hai IP khác nhau, Then request thứ 3 là 429 với `details[0].loc == ["rate_limit", "session"]`.
 - **NFR3.2-AC3** Given request sai/thiếu API key (401) hoặc body không hợp lệ (422), Then không tính vào hạn mức (sau 10 request 401 hoặc 422, request hợp lệ đầu tiên vẫn 200).
-- **NFR3.2-AC4** Given `X-Forwarded-For: 1.2.3.4` từ IP không thuộc `trusted_proxies`, Then khóa đếm dùng IP kết nối, không dùng 1.2.3.4.
+- **NFR3.2-AC4** Given `X-Forwarded-For: 1.2.3.4` từ IP không thuộc `trusted_proxies`, Then khóa đếm dùng IP kết nối, không dùng 1.2.3.4. Given IP kết nối thuộc `trusted_proxies` và `X-Forwarded-For: <IP tự ghi>, <IP client thật>[, <proxy tin cậy>]`, Then khóa đếm dùng `<IP client thật>` (đổi `<IP tự ghi>` không vượt được hạn mức). Given header rỗng, có hop không hợp lệ, hoặc toàn hop tin cậy, Then dùng IP kết nối.
 - **NFR3.2-AC5** Given `/api/v1/health`, Then không bao giờ 429.
 - **NFR3.2-AC6** Given backend giả ném lỗi kết nối, Then request được cho qua (fail-open) và log có `rate_limit_backend_unavailable`.
 - **NFR3.2-AC7** Log sự kiện `rate_limited` không chứa IP gốc hay `session_id` gốc (chỉ có `client_hash` / `session_hash`).

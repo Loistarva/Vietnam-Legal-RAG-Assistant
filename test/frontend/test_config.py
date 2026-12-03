@@ -3,6 +3,7 @@ import pytest
 from frontend.config import load_config
 
 
+@pytest.mark.req("IR1.7-AC1")
 @pytest.mark.parametrize(
     ("api_url", "local_alias", "expected_local"),
     [
