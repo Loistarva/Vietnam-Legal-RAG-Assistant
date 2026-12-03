@@ -144,8 +144,11 @@ class CachingGenerator:
         metadata = getattr(self.generator, "last_call_metadata", {})
         self._call.metadata = {**metadata, "cache_hit": False}
         if response.fallback_status == "none":
-            self.layer.write(key, {"response": response.model_dump(mode="json", exclude={"query_id"}),
-                                     "metadata": {k: metadata[k] for k in
-                                                  ("provider", "pii_masked", "cost_usd", "fallback_status")
-                                                  if k in metadata}}, query)
+            data = {"response": response.model_dump(mode="json", exclude={"query_id"}),
+                    "metadata": {k: metadata[k] for k in ("provider", "pii_masked", "cost_usd", "fallback_status")
+                                 if k in metadata}}
+            if self.layer.external_backend:
+                # Values leave the process: mask contact details as the answer layer does (FR2.9 3.4).
+                data = PIIMasker(debug=True).sanitize(data)
+            self.layer.write(key, data, query)
         return response

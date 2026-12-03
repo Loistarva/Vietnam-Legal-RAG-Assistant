@@ -1,9 +1,10 @@
 import json
+from unittest.mock import Mock
 
 import pytest
 
 from caching.backend import MemoryCacheBackend
-from caching.layers import AnswerCache
+from caching.layers import AnswerCache, CacheLayer
 from orchestration.ask_service import AskService, RuleRouterAdapter
 from orchestration.fakes import build_mock_pipeline
 from orchestration.wiring import ServiceSettings, build_ask_service
@@ -94,3 +95,31 @@ def test_values_exclude_raw_questions_and_mask_external_pii():
     app.answer_cache.store("masked", display, query=query, versions=result.versions, fallback_status="none", trace={})
     answer = json.loads(app.answer_cache.backend.get("masked"))["display"]["answer"]
     assert answer == "Liên hệ [EMAIL] hoặc [PHONE]."
+
+
+@pytest.mark.req("FR2.9-AC8")
+def test_external_answer_and_prompt_entries_mask_contact_details(monkeypatch):
+    backend = Mock(wraps=MemoryCacheBackend())
+    pipeline = build_mock_pipeline()
+    generate = pipeline.generator.generate
+    email, phone = "person@example.com", "0901234567"
+    contact = f"Liên hệ {email} hoặc {phone}."
+
+    def generate_with_contact(*args, **kwargs):
+        response = generate(*args, **kwargs)
+        answer = f"{response.answer} {contact}"
+        return response.model_copy(update={"answer": answer, "raw_response": json.dumps({"answer": answer},
+                                                                                       ensure_ascii=False)})
+
+    monkeypatch.setattr(pipeline.generator, "generate", generate_with_contact)
+    pipeline.configure_caches(prompt_cache=CacheLayer(backend, external_backend=True))
+    app = AskService(RuleRouterAdapter(), pipeline, answer_cache=AnswerCache(backend, external_backend=True))
+    result = app.run(AskRequest(query=LEGAL))
+    assert result.response.status == "SUCCESS"
+    assert contact in result.response.answer
+    entries = {key: value for call in backend.set.call_args_list for key, value, _ in [call.args]}
+    assert {key.split(":")[1] for key in entries} == {"answer", "prompt"}
+    for key, value in entries.items():
+        for private in (email, phone, LEGAL):
+            assert private.encode() not in key.encode() + value
+        assert b"[EMAIL]" in value and b"[PHONE]" in value
