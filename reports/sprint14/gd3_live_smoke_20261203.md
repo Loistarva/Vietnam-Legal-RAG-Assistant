@@ -17,7 +17,10 @@ Cấu hình: nhánh `feature/gd3-wave3-integrated` (gồm bản sửa LiteLLM c�
 | `POST /ask/stream` câu đã cache, kèm `session_id` | 200, 0,28 s, sự kiện `status`, `status`, `final` |
 | Gửi liên tục câu đã cache | 429 ở request thứ 21 trong 60 s, `Retry-After: 4`, `details[0].loc = ["rate_limit", "ip"]` |
 
+Lượt chạy thứ hai (khi RAM trống hơn, khóa `steps_run2_after_pytest` trong file JSON) cho cùng kết quả ở mọi bước: lượt hỏi đầu 58 s, hỏi lại 29 s, NEG_DEV_019 lượt 1 và 2 SUCCESS, SSE trúng cache 0,08 s, 429 ở request thứ 21. Lượt hỏi đầu lại do `qwen2.5:3b` trả.
+
 Ghi chú:
+- **Lần nạp `qwen2.5:7b` đầu tiên sau khi API khởi động thất bại ở cả hai lượt chạy.** Log Ollama lúc 13:56:20: RAM trống 1,4 GiB, swap trống 850 MiB (API đang giữ model embedding và reranker), `llama-server` dừng với mã `0xc0000409`, Ollama trả 500 và proxy chuyển sang `3b`. Hai giây sau Windows đã nới pagefile (swap trống 11,9 GiB) và từ lượt sau `7b` nạp bình thường. Đây là giới hạn của máy 16 GB RAM/4 GB GPU, không phải lỗi code. Với demo: đặt pagefile cố định đủ lớn, hoặc gửi một câu khởi động trước khi demo. Đi thẳng `QwenGateway` (không có proxy) thì lượt đầu này là ERROR.
 - NEG_DEV_019 không được hỏi lại ở lượt 1. Đây là hành vi của model và chính sách hỏi lại, không phải lỗi nối Đợt 1–3; đo BO-04 trên 6 câu `insufficient_facts` thuộc Đợt 4 (spec FR7 mục 8).
 - Index Qdrant embedded ở `data/indexes/` của repo chính được dựng từ kho khác (`9a72a35e…`); `DenseRetriever.verify_index` từ chối đúng. Lượt này dùng bản chép của index đúng kho.
 

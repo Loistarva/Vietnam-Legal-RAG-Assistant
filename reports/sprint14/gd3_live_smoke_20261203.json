@@ -141,5 +141,106 @@
   "limiter_p95_delta_ms": 19.284,
   "session_new_p95_delta_ms": -7.355,
   "session_continue_p95_delta_ms": 18.129
- }
+ },
+ "steps_run2_after_pytest": [
+  {
+   "step": "health",
+   "http": 200,
+   "seconds": 0.01,
+   "status": "ok"
+  },
+  {
+   "step": "ask_q1_cold",
+   "http": 200,
+   "seconds": 57.94,
+   "status": "SUCCESS",
+   "session_id": "s_<redacted>",
+   "error_code": null,
+   "grounding_status": "PASS",
+   "abstention_reason": null,
+   "as_of_date": "2026-12-03",
+   "cache_lookup_ms": 0.008300004992634058,
+   "answer_head": "Theo quy định có hiệu lực tại ngày 2026-12-03, nam phải đủ 20 tuổi trở lên để được kết hôn."
+  },
+  {
+   "step": "ask_q1_repeat_cache",
+   "http": 200,
+   "seconds": 28.92,
+   "status": "SUCCESS",
+   "session_id": "s_<redacted>",
+   "error_code": null,
+   "grounding_status": "PASS",
+   "abstention_reason": null,
+   "as_of_date": "2026-12-03",
+   "cache_lookup_ms": 0.007599999662488699,
+   "answer_head": "Theo quy định có hiệu lực tại ngày 2026-12-03, nam phải đủ 20 tuổi trở lên để được kết hôn theo Điều 8, Khoản 1 của Luật"
+  },
+  {
+   "step": "ask_clarify_turn1",
+   "http": 200,
+   "seconds": 60.01,
+   "status": "SUCCESS",
+   "session_id": "s_<redacted>",
+   "error_code": null,
+   "grounding_status": "PASS",
+   "abstention_reason": null,
+   "as_of_date": "2026-12-03",
+   "cache_lookup_ms": 0.05729999975301325,
+   "answer_head": "Theo quy định có hiệu lực tại ngày 2026-12-03, bạn và người yêu của mình có thể đăng ký kết hôn nếu bạn đủ 20 tuổi trở l"
+  },
+  {
+   "step": "ask_clarify_turn2",
+   "http": 200,
+   "seconds": 47.66,
+   "status": "SUCCESS",
+   "session_id": "s_<redacted>",
+   "error_code": null,
+   "grounding_status": "PASS",
+   "abstention_reason": null,
+   "as_of_date": "2026-12-03",
+   "cache_lookup_ms": 0.03270001616328955,
+   "answer_head": "Theo quy định có hiệu lực tại ngày 2026-12-03, bạn và bạn gái của bạn có thể kết hôn vì đã đáp ứng được các điều kiện th"
+  },
+  {
+   "step": "sessions_lookup",
+   "http": 200,
+   "seconds": 0.06,
+   "n_sessions": 2
+  },
+  {
+   "step": "sessions_turns",
+   "http": 200,
+   "seconds": 0.01,
+   "session_id": "s_<redacted>",
+   "n_turns": 2
+  },
+  {
+   "step": "sse_q1_cached",
+   "http": 200,
+   "seconds": 0.08,
+   "events": [
+    "status",
+    "status",
+    "final"
+   ]
+  },
+  {
+   "step": "rate_limit_429",
+   "http": 429,
+   "seconds": 0.85,
+   "error_code": "RATE_LIMITED",
+   "retry_after": "50",
+   "accepted_before_429_in_loop": 19,
+   "details": [
+    {
+     "loc": [
+      "rate_limit",
+      "ip"
+     ],
+     "msg": "Vượt giới hạn theo ip; thử lại sau 50 giây",
+     "type": "rate_limited"
+    }
+   ]
+  }
+ ]
 }
