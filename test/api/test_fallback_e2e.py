@@ -17,6 +17,7 @@ import reranking.reranker as reranking_reranker
 import scripts.run_rag_batch as run_rag_batch
 from api.main import create_app
 from api.settings import ApiSettings
+from generation.prompt_builder import PROMPT_B_VERSION, build_controlled_rag_prompt
 from model_gateway.llm_gateway import QwenGateway
 from model_gateway.openai_compatible import (
     OpenAICompatibleConfig,
@@ -289,3 +290,57 @@ def test_live_litellm_proxy_fallback_returns_http_200_non_error():
     body = AskResponse.model_validate(response.json())
     assert body.status in ("SUCCESS", "ABSTAIN", "NEEDS_CLARIFICATION")
     assert body.status != "ERROR"
+
+
+@pytest.mark.live
+@pytest.mark.req("FR6.3-AC8")
+@pytest.mark.skipif(
+    os.getenv("LEGAL_RAG_LITELLM_LIVE_TEST", "").strip() != "1",
+    reason="Set LEGAL_RAG_LITELLM_LIVE_TEST=1 with Ollama and LiteLLM running.",
+)
+def test_live_litellm_matches_native_qwen_on_dev30(tmp_path: Path):
+    from scripts.verify_qwen_live import QUERIES_DEV, ROOT_DIR, build_context_payload
+
+    manifest = json.loads((ROOT_DIR / "evaluation/manifests/dev_gold_30_manifest.json").read_text(encoding="utf-8"))
+    query_ids = sorted(manifest["question_ids"])[:10]
+    assert len(set(query_ids)) == 10
+    dev_queries = {
+        query["id"]: query for query in json.loads(QUERIES_DEV.read_text(encoding="utf-8-sig"))
+        if query["split"] == "dev"
+    }
+    native = QwenGateway(ROOT_DIR / "model_gateway/config/local_qwen.yaml")
+    proxy = OpenAICompatibleGateway(
+        os.getenv("LEGAL_RAG_LITELLM_URL", "http://127.0.0.1:4000"),
+        api_key=os.getenv("LEGAL_RAG_LITELLM_API_KEY"),
+    )
+    comparisons = []
+    mismatches = []
+    new_truncations = []
+    for query_id in query_ids:
+        context = build_context_payload(dev_queries[query_id])
+        prompt = build_controlled_rag_prompt(context)
+        outcomes = {}
+        for name, gateway in (("qwen", native), ("litellm", proxy)):
+            response = gateway.generate(
+                prompt, query_id, "B_controlled_rag", PROMPT_B_VERSION,
+                structured_output=True, max_evidence_index=len(context.evidence_items),
+            )
+            gate = rag_pipeline_mod.apply_grounding_gate(context, response)
+            outcomes[name] = {
+                "model": response.model,
+                "gate_status": gate.grounding_status,
+                "evidence_indices": response.evidence_indices,
+                "done_reason": response.done_reason,
+                "truncated": response.truncated,
+            }
+        comparisons.append({"query_id": query_id, **outcomes})
+        qwen, litellm = outcomes["qwen"], outcomes["litellm"]
+        if any(qwen[key] != litellm[key] for key in ("gate_status", "evidence_indices")):
+            mismatches.append(query_id)
+        if litellm["done_reason"] == "length" and not qwen["truncated"]:
+            new_truncations.append(query_id)
+
+    report = tmp_path / "litellm_dev30_comparison.json"
+    report.write_text(json.dumps(comparisons, ensure_ascii=False, indent=2), encoding="utf-8")
+    assert len(mismatches) <= 1, f"Gate or evidence mismatch for {mismatches}, see {report}"
+    assert not new_truncations, f"New LiteLLM truncations for {new_truncations}, see {report}"

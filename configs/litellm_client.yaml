@@ -1,6 +1,6 @@
 model_alias: legal-rag-primary
 primary_model_name: qwen2.5:7b
-timeout_seconds: 180
+timeout_seconds: 260
 structured_output_mode: json_schema
 external_fallback_enabled: false
 temperature: 0.0
