@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from caching.backend import CacheConfig, MemoryCacheBackend, load_cache_config
 from caching.keys import answer_cache_key, corpus_prefix, prompt_cache_key, retrieval_cache_key
 from caching.normalize import normalize_query
-from scripts.cache_admin import main as flush
+from scripts import cache_admin
 from scripts.run_rag_batch import main as batch
 
 COMMON = dict(as_of_date="2026-01-01", metadata_filters={"document_id": "law"}, corpus_version="corpus",
@@ -47,12 +47,20 @@ def test_flush_isolates_corpus_and_all_layers():
     for version in ("old", "new"):
         for layer in ("answer", "retrieval", "prompt"):
             backend.set(corpus_prefix(layer, version) + "hash", b"value", 100)
-    flush(["flush", "--corpus-version", "sha256:old"], backend=backend)
+    assert cache_admin.main(["flush", "--corpus-version", "sha256:old"], backend=backend) == 0
     for layer in ("answer", "retrieval", "prompt"):
         assert backend.get(corpus_prefix(layer, "old") + "hash") is None
         assert backend.get(corpus_prefix(layer, "new") + "hash") == b"value"
-    flush(["flush", "--all"], backend=backend)
+    assert cache_admin.main(["flush", "--all"], backend=backend) == 0
     assert backend.stats()["entries"] == 0
+
+
+@pytest.mark.req("FR2.9-AC10")
+@pytest.mark.parametrize("selector", [["--corpus-version", "X"], ["--all"]])
+def test_flush_without_backend_requires_api_restart(selector, capsys):
+    assert not hasattr(cache_admin, "MemoryCacheBackend")
+    assert cache_admin.main(["flush", *selector]) == 2
+    assert "khởi động lại API" in capsys.readouterr().err
 
 
 @pytest.mark.req("FR2.9-AC1")
