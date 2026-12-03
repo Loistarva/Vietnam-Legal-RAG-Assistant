@@ -31,4 +31,4 @@ Dành 10–15 phút để một thành viên khác chạy theo [runbook](../../d
 
 - [Gate FAIL qua Mock URL](screenshots/gatefail.png) cho thấy UI hiển thị thông báo từ chối.
 - [Báo cáo QA Week 11](frontend_qa.md) có ảnh các ca lỗi HTTP và client timeout. Người kiểm thử đã xác nhận lịch sử chat còn sau timeout.
-- Live E2E đang chờ endpoint Sprint 11 từ Dev 5.
+- Live E2E ngày 26/11/2026 (Dev 5) đạt **13/13** trên UI `5769645`, gồm 10 ca API và 3 ca UI. [Chi tiết live E2E](frontend_qa.md#test-tự-động-và-live-e2e)

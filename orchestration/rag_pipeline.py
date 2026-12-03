@@ -698,6 +698,11 @@ def build_pipeline(*, precomputed: str | Path | None = None, generator: Generato
                 "reranker": {"model": reranker_config.model, "max_candidates": reranker_config.max_candidates},
             })
     else:
+        # FR2.8-AC2: live mode never runs without the cross-encoder (no silent mock or skipped reranker).
+        if not reranker_config.enabled or reranker_config.backend != "cross_encoder":
+            raise ValueError(f"Pipeline live cần reranker cross_encoder đang bật; {rerank_config} đặt "
+                             f"enabled={reranker_config.enabled}, backend={reranker_config.backend!r}. "
+                             "Dùng LEGAL_RAG_PIPELINE_MODE=mock cho chế độ giả lập.")
         retriever = build_hybrid_retriever(settings, elasticsearch_url=elasticsearch_url, qdrant_path=qdrant_path,
                                            qdrant_url=qdrant_url)
         live = RetrievalPipeline(retriever, build_reranker(reranker_config),
