@@ -200,11 +200,16 @@ def test_litellm_yaml_configs_and_docker_compose_service():
     local = yaml.safe_load((ROOT / "model_gateway/config/local_qwen.yaml").read_text(encoding="utf-8"))
     assert client_cfg.temperature == local["temperature"]
     assert client_cfg.max_tokens == local["num_predict"]
+    local_tiers = 0
     for entry in proxy_cfg["model_list"]:
         params = entry["litellm_params"]
-        if params["model"].startswith("ollama/"):
+        if params["model"].startswith(("ollama/", "ollama_chat/")):
+            # ollama/ prepends "### User:" to the prompt; ollama_chat/ yields the same tokens as QwenGateway.
+            assert params["model"].startswith("ollama_chat/"), entry["model_name"]
+            local_tiers += 1
             for key in ("num_ctx", "num_predict", "temperature", "repeat_penalty"):
                 assert params[key] == local[key], (entry["model_name"], key)
+    assert local_tiers >= 2
     model_names = [entry["model_name"] for entry in proxy_cfg["model_list"]]
     assert "legal-rag-primary" in model_names
     assert "legal-rag-fallback" in model_names
