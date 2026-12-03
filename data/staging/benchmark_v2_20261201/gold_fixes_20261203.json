@@ -1,0 +1,213 @@
+{
+ "date": "2026-12-03",
+ "context": "Corpus v3 dedupe + VBHN text versions (data/staging/corpus_v3_20261130/text_versions.json). Reviewers: re-check the items below; all remain gold_verified=false.",
+ "changes": [
+  {
+   "id": "V2_DEV_POS_072",
+   "field": "gold_citations.article",
+   "doc_key": "anle822025al",
+   "old": "27",
+   "new": "Nội dung án lệ",
+   "reason": "precedent citations use 'Nội dung án lệ' (chunks carry article_number 'AL'); anle_82_2025.txt replaced by the official published án lệ text"
+  },
+  {
+   "id": "V2_DEV_POS_073",
+   "field": "gold_citations.article",
+   "doc_key": "anle822025al",
+   "old": "27",
+   "new": "Nội dung án lệ",
+   "reason": "precedent citations use 'Nội dung án lệ' (chunks carry article_number 'AL'); anle_82_2025.txt replaced by the official published án lệ text"
+  },
+  {
+   "id": "V2_DEV_POS_079",
+   "field": "gold_citations.article",
+   "doc_key": "anle822025al",
+   "old": "27",
+   "new": "Nội dung án lệ",
+   "reason": "precedent citations use 'Nội dung án lệ' (chunks carry article_number 'AL'); anle_82_2025.txt replaced by the official published án lệ text"
+  },
+  {
+   "id": "V2_DEV_POS_102",
+   "field": "gold_citations.doc_key",
+   "article": "1",
+   "old": "1202000qdctn",
+   "new": "tvpl:113932",
+   "as_of_date": "2026-12-01",
+   "reason": "dedupe: QĐ 120/2000/QĐ-CTN text is the Hiệp định itself; treaty record kept"
+  },
+  {
+   "id": "V2_DEV_POS_104",
+   "field": "gold_citations.doc_key",
+   "article": "16",
+   "old": "1202000qdctn",
+   "new": "tvpl:113932",
+   "as_of_date": "2026-12-01",
+   "reason": "dedupe: QĐ 120/2000/QĐ-CTN text is the Hiệp định itself; treaty record kept"
+  },
+  {
+   "id": "V2_DEV_POS_106",
+   "field": "gold_citations.doc_key",
+   "article": "4",
+   "old": "1202000qdctn",
+   "new": "tvpl:113932",
+   "as_of_date": "2026-12-01",
+   "reason": "dedupe: QĐ 120/2000/QĐ-CTN text is the Hiệp định itself; treaty record kept"
+  },
+  {
+   "id": "V2_DEV_POS_112",
+   "field": "gold_citations.doc_key",
+   "article": "10",
+   "old": "1202000qdctn",
+   "new": "tvpl:113932",
+   "as_of_date": "2026-12-01",
+   "reason": "dedupe: QĐ 120/2000/QĐ-CTN text is the Hiệp định itself; treaty record kept"
+  },
+  {
+   "id": "V2_DEV_POS_113",
+   "field": "gold_citations.doc_key",
+   "article": "13",
+   "old": "1202000qdctn",
+   "new": "tvpl:113932",
+   "as_of_date": "2026-12-01",
+   "reason": "dedupe: QĐ 120/2000/QĐ-CTN text is the Hiệp định itself; treaty record kept"
+  },
+  {
+   "id": "V2_DEV_POS_114",
+   "field": "gold_citations.doc_key",
+   "article": "2",
+   "old": "1202000qdctn",
+   "new": "tvpl:113932",
+   "as_of_date": "2026-12-01",
+   "reason": "dedupe: QĐ 120/2000/QĐ-CTN text is the Hiệp định itself; treaty record kept"
+  },
+  {
+   "id": "V2_DEV_POS_115",
+   "field": "gold_citations.doc_key",
+   "article": "19",
+   "old": "1202000qdctn",
+   "new": "tvpl:113932",
+   "as_of_date": "2026-12-01",
+   "reason": "dedupe: QĐ 120/2000/QĐ-CTN text is the Hiệp định itself; treaty record kept"
+  },
+  {
+   "id": "V2_DEV_POS_212",
+   "field": "gold_citations.doc_key",
+   "article": "68",
+   "old": "462024qh15",
+   "new": "109vbhnvpqh",
+   "as_of_date": "2026-07-05",
+   "reason": "text_version: 109/VBHN-VPQH is the text in force from 2026-05-19"
+  },
+  {
+   "id": "V2_DEV_POS_288",
+   "field": "gold_citations.doc_key",
+   "article": "7",
+   "old": "262023qh15",
+   "new": "09vbhnvpqh",
+   "as_of_date": "2026-03-10",
+   "reason": "text_version: 09/VBHN-VPQH is the text in force from 2026-02-05"
+  },
+  {
+   "id": "V2_DEV_POS_288",
+   "field": "gold_citations.doc_key",
+   "article": "32",
+   "old": "262023qh15",
+   "new": "09vbhnvpqh",
+   "as_of_date": "2026-03-10",
+   "reason": "text_version: 09/VBHN-VPQH is the text in force from 2026-02-05"
+  },
+  {
+   "id": "V2_TEST_POS_077",
+   "field": "gold_citations.doc_key",
+   "article": "10",
+   "old": "882008ndcp",
+   "new": "01vbhnbyt",
+   "as_of_date": "2026-12-01",
+   "reason": "text_version: 01/VBHN-BYT is the text in force from 2019-01-30"
+  },
+  {
+   "id": "V2_TEST_POS_077",
+   "field": "reference_answer",
+   "old": "“Cơ sở khám bệnh, chữa bệnh đã thực hiện việc can thiệp y tế xác định lại giới tính” cấp giấy chứng nhận y tế cho người đã được can thiệp. Giấy này “là căn cứ để đăng ký hộ tịch”.",
+   "new": "“Cơ sở khám bệnh, chữa bệnh đã thực hiện việc can thiệp y tế xác định lại giới tính” cấp giấy chứng nhận y tế cho người đã được xác định lại giới tính, theo mẫu của cơ sở khám bệnh, chữa bệnh.",
+   "reason": "In-force Điều 10 (01/VBHN-BYT) no longer has the old wording; old answer quoted “là căn cứ để đăng ký hộ tịch”, which is not in the cited article"
+  },
+  {
+   "id": "V2_TEST_POS_082",
+   "field": "gold_citations.doc_key",
+   "article": "14",
+   "old": "882008ndcp",
+   "new": "01vbhnbyt",
+   "as_of_date": "2026-12-01",
+   "reason": "text_version: 01/VBHN-BYT is the text in force from 2019-01-30"
+  },
+  {
+   "id": "V2_TEST_POS_082",
+   "field": "gold_citations.doc_key",
+   "article": "10",
+   "old": "882008ndcp",
+   "new": "01vbhnbyt",
+   "as_of_date": "2026-12-01",
+   "reason": "text_version: 01/VBHN-BYT is the text in force from 2019-01-30"
+  },
+  {
+   "id": "V2_TEST_POS_082",
+   "field": "reference_answer",
+   "old": "Bệnh viện thực hiện việc cấp “giấy chứng nhận y tế sau khi đã xác định lại giới tính”. Thẩm quyền và thủ tục đăng ký hộ tịch ở bước tiếp theo được xác định “theo quy định của pháp luật về đăng ký hộ tịch”.",
+   "new": "Cơ sở khám bệnh, chữa bệnh đã thực hiện việc can thiệp y tế xác định lại giới tính cấp giấy chứng nhận y tế cho người đã được xác định lại giới tính. Thẩm quyền, thủ tục đăng ký hộ tịch cho người đã được xác định lại giới tính được thực hiện “theo quy định của pháp luật về đăng ký hộ tịch”.",
+   "reason": "Old answer quoted the superseded Điều 10 wording “giấy chứng nhận y tế sau khi đã xác định lại giới tính”"
+  },
+  {
+   "id": "V2_TEST_POS_119",
+   "field": "gold_citations.doc_key",
+   "article": "2",
+   "old": "392009qh12",
+   "new": "16vbhnvpqh",
+   "as_of_date": "2026-12-01",
+   "reason": "text_version: 16/VBHN-VPQH is the text in force from 2024-09-16"
+  },
+  {
+   "id": "V2_TEST_POS_120",
+   "field": "gold_citations.doc_key",
+   "article": "20",
+   "old": "392009qh12",
+   "new": "16vbhnvpqh",
+   "as_of_date": "2026-12-01",
+   "reason": "text_version: 16/VBHN-VPQH is the text in force from 2024-09-16"
+  },
+  {
+   "id": "V2_DEV_POS_283",
+   "field": "gold_citations.doc_key",
+   "article": "6",
+   "old": "1372015ndcp",
+   "new": "06vbhnbca",
+   "as_of_date": "2022-11-10",
+   "reason": "text_version: 06/VBHN-BCA is the text in force from 2021-06-11"
+  },
+  {
+   "id": "V2_DEV_POS_285",
+   "field": "gold_citations.doc_key",
+   "article": "19",
+   "old": "1372015ndcp",
+   "new": "06vbhnbca",
+   "as_of_date": "2023-04-20",
+   "reason": "text_version: 06/VBHN-BCA is the text in force from 2021-06-11"
+  },
+  {
+   "id": "V2_DEV_POS_285",
+   "field": "gold_citations.doc_key",
+   "article": "10",
+   "old": "1372015ndcp",
+   "new": "06vbhnbca",
+   "as_of_date": "2023-04-20",
+   "reason": "text_version: 06/VBHN-BCA is the text in force from 2021-06-11"
+  },
+  {
+   "id": "V2_DEV_POS_285",
+   "field": "reference_answer",
+   "old": "Tại thời điểm tháng 4 năm 2023 (áp dụng Nghị định 137/2015/NĐ-CP), điểm a khoản 1 Điều 19 quy định cơ quan quản lý căn cước công dân các cấp có thẩm quyền thu hồi thẻ Căn cước công dân sau khi nhận được thông báo về việc công dân bị tước quốc tịch, thôi quốc tịch Việt Nam hoặc bị hủy bỏ quyết định cho nhập quốc tịch Việt Nam. Về thủ tục khai thác thông tin trong Cơ sở dữ liệu quốc gia về dân cư, khoản 1 Điều 10 quy định tổ chức, cá nhân có nhu cầu phải có văn bản yêu cầu gửi cơ quan quản lý Cơ sở dữ liệu quốc gia về dân cư và được xem xét trong thời hạn 5 ngày làm việc.",
+   "new": "Tại thời điểm tháng 4 năm 2023 (áp dụng Nghị định 137/2015/NĐ-CP), điểm a khoản 1 Điều 19 quy định cơ quan quản lý căn cước công dân các cấp có thẩm quyền thu hồi thẻ Căn cước công dân sau khi nhận được thông báo về việc công dân bị tước quốc tịch, thôi quốc tịch Việt Nam hoặc bị hủy bỏ quyết định cho nhập quốc tịch Việt Nam. Về thủ tục khai thác thông tin trong Cơ sở dữ liệu quốc gia về dân cư, khoản 1 Điều 10 quy định tổ chức, cá nhân có nhu cầu phải có văn bản yêu cầu cung cấp thông tin gửi người có thẩm quyền quy định tại Điều 9 Nghị định; trong thời hạn 03 ngày làm việc kể từ ngày nhận được văn bản yêu cầu, người có thẩm quyền xem xét, quyết định cho phép khai thác thông tin (khoản 1 Điều 10 đã được sửa đổi, hợp nhất tại 06/VBHN-BCA).",
+   "reason": "Old answer used the superseded '5 ngày làm việc'; amended Điều 10 khoản 1 in force in 04/2023 says 03 ngày làm việc"
+  }
+ ]
+}
