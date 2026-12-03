@@ -20,11 +20,18 @@ def mock_url():
             worker.join()
 
 
+@pytest.mark.req("IR2.5-AC1")
 @pytest.mark.parametrize(
     ("body", "status", "code"),
     [
-        ('{"query": "test [MOCK:HTTP401] suffix"}', 401, "AUTH_REQUIRED"),
-        ('{"query": "test [mock:http422] suffix"}', 422, "INVALID_REQUEST"),
+        pytest.param(
+            '{"query": "test [MOCK:HTTP401] suffix"}', 401, "AUTH_REQUIRED",
+            marks=pytest.mark.req("IR2.2-AC1"),
+        ),
+        pytest.param(
+            '{"query": "test [mock:http422] suffix"}', 422, "INVALID_REQUEST",
+            marks=pytest.mark.req("IR2.1-AC2"),
+        ),
         ('{"query":', 422, "INVALID_REQUEST"),
         ('{}', 422, "INVALID_REQUEST"),
     ],
@@ -45,6 +52,7 @@ def test_mock_rejections_follow_api_error_contract(mock_url, body, status, code)
         assert error.details[0].loc[0] == "body"
 
 
+@pytest.mark.req("IR1.3-AC2")
 def test_mock_timeout_uses_client_deadline(mock_url):
     with pytest.raises(requests.Timeout):
         requests.post(mock_url, json={"query": "test [mock:network_timeout] suffix"}, timeout=1)

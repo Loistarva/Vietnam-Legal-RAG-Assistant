@@ -68,5 +68,6 @@ Giữ key trong biến môi trường của terminal. Khi kết thúc, đóng te
 - Timeout HTTP mặc định là 180 giây và chỉnh được qua `LEGAL_RAG_REQUEST_TIMEOUT_SECONDS`. Để kiểm tra timeout với Mock URL, đặt `$env:LEGAL_RAG_REQUEST_TIMEOUT_SECONDS = "1"` trước khi chạy Streamlit rồi gửi `[mock:network_timeout]`. Mock server chờ 3 giây trước khi phản hồi.
 - Nếu Demo không có request trong terminal mock, kiểm tra `LEGAL_RAG_MOCK_URL` trong terminal đã khởi động Streamlit. Sau khi đổi biến môi trường, khởi động lại Streamlit và gửi lại câu thử.
 - Nếu các marker HTTP như `[mock:http401]` trả phản hồi thành công mặc định, kiểm tra chế độ Mock URL và khởi động lại mock server để nạp phiên bản hiện tại.
+- Trong chế độ Mock URL, `[mock:http422]` buộc mock server trả HTTP 422 `INVALID_REQUEST` để kiểm tra thông báo trên UI. Mock bỏ qua giới hạn 2.000 ký tự của API thật, nên câu hỏi dài 2.001 ký tự vẫn có thể nhận `SUCCESS`. Để kiểm tra giới hạn, dùng API thật với key hợp lệ và cấu hình mặc định. Gửi câu hỏi dài 2.001 ký tự rồi xác nhận API trả HTTP 422 `INVALID_REQUEST` trước khi pipeline chạy.
 
 Xem [báo cáo QA Week 11](../../reports/week11/frontend_qa.md) để chạy thêm các ca HTTP 401/422/500/503/504 và đối chiếu ảnh bằng chứng.
