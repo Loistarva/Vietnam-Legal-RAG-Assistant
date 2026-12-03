@@ -1,0 +1,579 @@
+{
+ "date": "2026-12-03",
+ "litellm_image": "ghcr.io/berriai/litellm:v1.111.1",
+ "machine": "Windows 11, RTX 3050 Ti 4 GB, 16 GB RAM, Ollama qwen2.5:7b + qwen2.5:3b (Q4_K_M)",
+ "fr63_ac8": {
+  "query_ids_rule": "sorted(dev_gold_30_manifest.question_ids)[:10]",
+  "run1_provider_ollama": [
+   {
+    "query_id": "HN_001",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "legal-rag-primary",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_002",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "legal-rag-primary",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_004",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "legal-rag-primary",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_007",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      2,
+      3
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "legal-rag-primary",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      2,
+      3
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_009",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "legal-rag-primary",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_010",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "legal-rag-primary",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1,
+      5
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_013",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "legal-rag-primary",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_016",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "legal-rag-primary",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1,
+      4
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_017",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "legal-rag-primary",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_018",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      4,
+      3
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "legal-rag-primary",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      4,
+      3
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   }
+  ],
+  "run2_provider_ollama_chat": [
+   {
+    "query_id": "HN_001",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "ollama_chat/qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_002",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "ollama_chat/qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_004",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "ollama_chat/qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_007",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      2,
+      3
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "ollama_chat/qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      2,
+      3
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_009",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "ollama_chat/qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_010",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "ollama_chat/qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_013",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "ollama_chat/qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_016",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "ollama_chat/qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_017",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "ollama_chat/qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      1
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   },
+   {
+    "query_id": "HN_018",
+    "qwen": {
+     "model": "qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      4,
+      3
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    },
+    "litellm": {
+     "model": "ollama_chat/qwen2.5:7b",
+     "gate_status": "PASS",
+     "evidence_indices": [
+      4,
+      3
+     ],
+     "done_reason": "stop",
+     "truncated": false
+    }
+   }
+  ]
+ },
+ "nfr35_primary_refused": {
+  "proxy": "http://127.0.0.1:4001",
+  "client_timeout_seconds": 260.0,
+  "n": 10,
+  "answered": 10,
+  "fallback_labelled": 10,
+  "max_seconds": 13.2,
+  "rows": [
+   {
+    "query_id": "HN_001",
+    "ok": true,
+    "model": "ollama_chat/qwen2.5:3b",
+    "fallback_status": "fallback",
+    "gate_status": "PASS",
+    "done_reason": "stop",
+    "seconds": 13.2
+   },
+   {
+    "query_id": "HN_002",
+    "ok": true,
+    "model": "ollama_chat/qwen2.5:3b",
+    "fallback_status": "fallback",
+    "gate_status": "PASS",
+    "done_reason": "stop",
+    "seconds": 1.6
+   },
+   {
+    "query_id": "HN_004",
+    "ok": true,
+    "model": "ollama_chat/qwen2.5:3b",
+    "fallback_status": "fallback",
+    "gate_status": "PASS",
+    "done_reason": "stop",
+    "seconds": 2.9
+   },
+   {
+    "query_id": "HN_007",
+    "ok": true,
+    "model": "ollama_chat/qwen2.5:3b",
+    "fallback_status": "fallback",
+    "gate_status": "PASS",
+    "done_reason": "stop",
+    "seconds": 4.3
+   },
+   {
+    "query_id": "HN_009",
+    "ok": true,
+    "model": "ollama_chat/qwen2.5:3b",
+    "fallback_status": "fallback",
+    "gate_status": "PASS",
+    "done_reason": "stop",
+    "seconds": 3.5
+   },
+   {
+    "query_id": "HN_010",
+    "ok": true,
+    "model": "ollama_chat/qwen2.5:3b",
+    "fallback_status": "fallback",
+    "gate_status": "PASS",
+    "done_reason": "stop",
+    "seconds": 3.2
+   },
+   {
+    "query_id": "HN_013",
+    "ok": true,
+    "model": "ollama_chat/qwen2.5:3b",
+    "fallback_status": "fallback",
+    "gate_status": "PASS",
+    "done_reason": "stop",
+    "seconds": 3.2
+   },
+   {
+    "query_id": "HN_016",
+    "ok": true,
+    "model": "ollama_chat/qwen2.5:3b",
+    "fallback_status": "fallback",
+    "gate_status": "PASS",
+    "done_reason": "stop",
+    "seconds": 2.9
+   },
+   {
+    "query_id": "HN_017",
+    "ok": true,
+    "model": "ollama_chat/qwen2.5:3b",
+    "fallback_status": "fallback",
+    "gate_status": "PASS",
+    "done_reason": "stop",
+    "seconds": 3.2
+   },
+   {
+    "query_id": "HN_018",
+    "ok": true,
+    "model": "ollama_chat/qwen2.5:3b",
+    "fallback_status": "fallback",
+    "gate_status": "PASS",
+    "done_reason": "stop",
+    "seconds": 3.7
+   }
+  ]
+ },
+ "nfr35_primary_hang": {
+  "proxy": "http://127.0.0.1:4001",
+  "client_timeout_seconds": 260.0,
+  "n": 3,
+  "answered": 3,
+  "fallback_labelled": 3,
+  "max_seconds": 154.1,
+  "rows": [
+   {
+    "query_id": "HN_001",
+    "ok": true,
+    "model": "ollama_chat/qwen2.5:3b",
+    "fallback_status": "fallback",
+    "gate_status": "PASS",
+    "done_reason": "stop",
+    "seconds": 154.1
+   },
+   {
+    "query_id": "HN_002",
+    "ok": true,
+    "model": "ollama_chat/qwen2.5:3b",
+    "fallback_status": "fallback",
+    "gate_status": "PASS",
+    "done_reason": "stop",
+    "seconds": 152.1
+   },
+   {
+    "query_id": "HN_004",
+    "ok": true,
+    "model": "ollama_chat/qwen2.5:3b",
+    "fallback_status": "fallback",
+    "gate_status": "PASS",
+    "done_reason": "stop",
+    "seconds": 152.6
+   }
+  ]
+ }
+}
