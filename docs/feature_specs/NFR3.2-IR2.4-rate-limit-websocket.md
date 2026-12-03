@@ -51,9 +51,7 @@ Cửa sổ trượt xấp xỉ bằng hai cửa sổ cố định (sliding windo
 - **Kiểm trước khi tăng (check-before-increment):**
   - Nếu `estimated >= limit`: **từ chối ngay (429), KHÔNG tăng `curr`** (tránh client retry sớm tự kéo dài thời gian bị chặn mãi mãi).
   - Nếu qua cả 2 phạm vi (IP và Phiên): mới tăng `curr += 1` cho cả 2 khóa.
-- **Công thức `Retry-After` (số nguyên dương `≥ 1`):**
-  - Nếu `curr >= limit`: `retry_after = max(1, math.ceil(W - elapsed))` (chờ sang cửa sổ mới).
-  - Nếu `curr < limit` nhưng `curr + prev * w >= limit` (vượt do `prev > 0`): giải `curr + prev * (1 - t/W) < limit` → `t_need = W * (1 - (limit - curr) / prev)` → `retry_after = max(1, math.ceil(t_need - elapsed))`.
+- **`Retry-After` (số nguyên dương `≥ 1`):** số giây nguyên nhỏ nhất `r ≥ 1` sao cho, nếu không có request nào thêm, ước lượng tại `now + r` **nhỏ hơn hẳn** `limit`. Khi `now + r` sang cửa sổ mới thì bộ đếm hiện tại thành `prev` của cửa sổ mới với trọng số `1 - elapsed'/W` (mô phỏng đúng lúc chuyển cửa sổ). Không dùng `ceil(W - elapsed)`: đúng lúc chuyển cửa sổ, `prev` còn trọng số 1 nên request thử lại vẫn bị 429.
   - Khi cả IP và Phiên cùng vượt: lấy `max(retry_after_ip, retry_after_session)` và báo `scope` có `retry_after` lớn hơn.
 
 | Phạm vi | Khóa | Mặc định |
@@ -101,7 +99,7 @@ Cửa sổ trượt xấp xỉ bằng hai cửa sổ cố định (sliding windo
 
 ## 6. Tiêu chí chấp nhận
 
-- **NFR3.2-AC1** Given `ask_per_ip = 3/60 s` (cấu hình test, đồng hồ giả), When cùng IP gửi 4 request hợp lệ trong 60 s, Then 3 request đầu 200 và request thứ 4 là 429 với body `ApiError` `error_code = RATE_LIMITED`, `details[0].type == "rate_limited"`, `details[0].loc == ["rate_limit", "ip"]`, header `Retry-After` là số nguyên dương (`>= 1`), và pipeline được gọi đúng 3 lần. Gửi thêm 2 request bị 429 nữa không làm tăng bộ đếm (khi qua hết `Retry-After`, request tiếp theo được 200).
+- **NFR3.2-AC1** Given `ask_per_ip = 3/60 s` (cấu hình test, đồng hồ giả), When cùng IP gửi 4 request hợp lệ trong 60 s, Then 3 request đầu 200 và request thứ 4 là 429 với body `ApiError` `error_code = RATE_LIMITED`, `details[0].type == "rate_limited"`, `details[0].loc == ["rate_limit", "ip"]`, header `Retry-After` là số nguyên dương (`>= 1`), và pipeline được gọi đúng 3 lần. Gửi thêm 2 request bị 429 nữa không làm tăng bộ đếm (chờ đúng `Retry-After` giây thì request tiếp theo được 200, chờ ít hơn 1 giây vẫn 429, kể cả khi 3 request dồn đúng đầu cửa sổ và lần thử lại rơi đúng lúc chuyển cửa sổ).
 - **NFR3.2-AC2** Given `ask_per_session = 2`, When một phiên gửi 3 request từ hai IP khác nhau, Then request thứ 3 là 429 với `details[0].loc == ["rate_limit", "session"]`.
 - **NFR3.2-AC3** Given request sai/thiếu API key (401) hoặc body không hợp lệ (422), Then không tính vào hạn mức (sau 10 request 401 hoặc 422, request hợp lệ đầu tiên vẫn 200).
 - **NFR3.2-AC4** Given `X-Forwarded-For: 1.2.3.4` từ IP không thuộc `trusted_proxies`, Then khóa đếm dùng IP kết nối, không dùng 1.2.3.4.
