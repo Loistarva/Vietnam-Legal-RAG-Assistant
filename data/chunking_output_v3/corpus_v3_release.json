@@ -1,16 +1,16 @@
 {
-  "release_id": "corpus_20261203_ef38ca6cbff9",
+  "release_id": "corpus_20261203_4ae872b21b54",
   "corpus_version": "v3",
-  "corpus_sha256": "ef38ca6cbff956857416e0bcc25b4406b9ab6e4e261bab1358c9529cf12ea71f",
-  "parents_sha256": "f98ee4fa9119fed8c49c67621051d36d958e92f7a35cdcfa9d29680c9536cae9",
+  "corpus_sha256": "4ae872b21b54761678e0331a15a3e6625ef9be7c8a60a7420162a1029da46827",
+  "parents_sha256": "f774042a7d4c526816c623f4581c2439a7e0bb113441ca146f0186f9eb27c3c9",
   "chunks_path": "data/chunking_output_v3/chunks_v3.jsonl",
   "parents_path": "data/chunking_output_v3/parents.json",
   "source": {
-    "git_sha": "5a4179c67aab0bb653e0f98f69768e22f306c2fc",
+    "git_sha": "20d15bee2ade36a84c1fa9f165dd7b1ad9e88a05",
     "staging_manifest_path": "data/staging/corpus_v3_20261130/corpus_final_manifest.csv",
-    "staging_manifest_sha256": "ecd22de42bba58899b40e597dc50cf53178e458b714a6ac17c9e0dae0f1863f6",
-    "document_versions_sha256": "adce8b074ea01a5711ffc1507705d58fb3f777f83bc86f6d00d2922f5fd3eb12",
-    "chunking_report_sha256": "9b98e842b3011e269694f189813be13b286ae19960b25340ce9e569d303f56ac",
+    "staging_manifest_sha256": "c2f27f545c3799c42d0cb39e3149397845726821264cf2de908081acbbddbff4",
+    "document_versions_sha256": "65cf38d8b80e24f65970433c362b35a7062f88a75f4d68c1c2a326e56bc7d3c9",
+    "chunking_report_sha256": "7273720bfddd786abebb3be8d35c08a11e1eec4dcdebf5beccea61048bfabadc",
     "core_git_ref": "origin/data/trial-13-documents"
   },
   "documents": 592,
@@ -1256,31 +1256,31 @@
     "dev_negative_count": 60,
     "post_rerank": {
       "cit_recall@5": 0.8403,
-      "cit_recall@10": 0.8856,
+      "cit_recall@10": 0.8872,
       "cit_hit@5": 0.9567,
       "cit_hit@10": 0.9833,
       "doc_recall@5": 0.9,
-      "doc_recall@10": 0.935,
+      "doc_recall@10": 0.9367,
       "doc_hit@5": 0.9767,
       "doc_hit@10": 0.9967,
-      "cit_mrr@10": 0.8558,
-      "doc_mrr@10": 0.92
+      "cit_mrr@10": 0.859,
+      "doc_mrr@10": 0.925
     },
     "hybrid_rrf": {
-      "cit_recall@5": 0.7272,
-      "cit_recall@10": 0.8089,
-      "cit_recall@50": 0.9533,
+      "cit_recall@5": 0.7256,
+      "cit_recall@10": 0.8022,
+      "cit_recall@50": 0.9567,
       "cit_hit@5": 0.8733,
-      "cit_hit@10": 0.9333,
+      "cit_hit@10": 0.93,
       "cit_hit@50": 0.9967,
-      "doc_recall@5": 0.8333,
-      "doc_recall@10": 0.9083,
-      "doc_recall@50": 0.985,
+      "doc_recall@5": 0.83,
+      "doc_recall@10": 0.905,
+      "doc_recall@50": 0.99,
       "doc_hit@5": 0.94,
-      "doc_hit@10": 0.98,
+      "doc_hit@10": 0.9833,
       "doc_hit@50": 0.9967,
-      "cit_mrr@10": 0.7799,
-      "doc_mrr@10": 0.8717
+      "cit_mrr@10": 0.7793,
+      "doc_mrr@10": 0.8727
     },
     "confidence_pass_rate": 0.9767,
     "dev_negative_reject_rate": 0.7,
@@ -1292,7 +1292,7 @@
   "history": [
     {
       "step": "stage_and_verify_v3",
-      "at": "2026-12-03T08:07:16.507784+00:00",
+      "at": "2026-12-03T08:54:25.339449+00:00",
       "command": [
         "scripts/register_corpus_v3_release.py"
       ],
@@ -1300,5 +1300,5 @@
     }
   ],
   "status": "staged",
-  "report": "reports/corpus_releases/corpus_20261203_ef38ca6cbff9.md"
+  "report": "reports/corpus_releases/corpus_20261203_4ae872b21b54.md"
 }
