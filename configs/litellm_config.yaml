@@ -1,8 +1,10 @@
 # Ollama generation parameters match model_gateway/config/local_qwen.yaml.
+# ollama_chat/ sends the prompt as one user message, which Ollama templates into the same tokens as
+# QwenGateway /api/generate; ollama/ would prepend "### User:" (measured 03/12, FR6.3-AC8).
 model_list:
   - model_name: legal-rag-primary
     litellm_params:
-      model: ollama/qwen2.5:7b
+      model: ollama_chat/qwen2.5:7b
       api_base: os.environ/OLLAMA_BASE_URL
       num_ctx: 8192
       num_predict: 1024
@@ -11,7 +13,7 @@ model_list:
       timeout: 150
   - model_name: legal-rag-fallback
     litellm_params:
-      model: ollama/qwen2.5:3b
+      model: ollama_chat/qwen2.5:3b
       api_base: os.environ/OLLAMA_BASE_URL
       num_ctx: 8192
       num_predict: 1024

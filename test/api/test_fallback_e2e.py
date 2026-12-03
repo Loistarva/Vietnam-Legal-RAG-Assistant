@@ -284,7 +284,7 @@ def test_live_litellm_proxy_fallback_returns_http_200_non_error():
 
     base_url = os.getenv("LEGAL_RAG_LITELLM_URL", "http://127.0.0.1:4000").strip()
     api_key = os.getenv("LEGAL_RAG_LITELLM_API_KEY", "").strip() or None
-    client, _ = _build_litellm_api_client(base_url=base_url, api_key=api_key)
+    client, sink = _build_litellm_api_client(base_url=base_url, api_key=api_key)
 
     response = client.post(ASK_PATH, json={"query": LEGAL_QUERY}, headers=AUTH)
 
@@ -292,6 +292,10 @@ def test_live_litellm_proxy_fallback_returns_http_200_non_error():
     body = AskResponse.model_validate(response.json())
     assert body.status in ("SUCCESS", "ABSTAIN", "NEEDS_CLARIFICATION")
     assert body.status != "ERROR"
+    # The proxy for this test has a broken primary (docs/operations/litellm_proxy.md), so the
+    # answer must come from the fallback tier and be labelled as such.
+    finished = [e for e in sink.events if e.event_type == "generation_finished"]
+    assert finished and finished[0].masked_metadata["fallback_status"] == "fallback"
 
 
 @pytest.mark.live
