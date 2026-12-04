@@ -12,7 +12,11 @@ if str(ROOT_DIR) not in sys.path:
 
 from evaluation.provenance import build_report_metadata, metric_cutoffs
 from evaluation.run_evaluation import load_parent_ids, read_json_array, run_evaluation
-from evaluation.test_run_freeze import validate_test_gold, verify_test_run
+from evaluation.test_run_freeze import (
+    V1_FREEZE_DIR,
+    validate_test_gold,
+    verify_saved_test_results,
+)
 
 QUERIES_TEST_PATH = ROOT_DIR / "data" / "benchmark" / "queries_test.json"
 GROUND_TRUTH_PATH = ROOT_DIR / "data" / "benchmark" / "ground_truth.json"
@@ -20,6 +24,13 @@ CHUNKS_PATH = ROOT_DIR / "data" / "chunking_output" / "chunks.jsonl"
 RESULTS_DIR = ROOT_DIR / "retrieval" / "results" / "test"
 METRICS_PATH = ROOT_DIR / "evaluation" / "results" / "hybrid_reranker_test_metrics.json"
 METHODS = ("bm25", "dense", "hybrid", "hybrid_reranker")
+
+
+def _display_path(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(ROOT_DIR).as_posix()
+    except ValueError:
+        return path.as_posix()
 
 
 def main() -> None:
@@ -33,6 +44,13 @@ def main() -> None:
     parser.add_argument("--metrics", type=Path)
     parser.add_argument("--method", choices=METHODS, default="hybrid_reranker")
     parser.add_argument("--top-k", type=int, default=10)
+    parser.add_argument(
+        "--freeze-dir",
+        type=Path,
+        default=V1_FREEZE_DIR,
+        help="Thư mục manifest freeze đã sinh ra kết quả (mặc định: freeze v1 28 văn bản; "
+        "dùng docs cho freeze hiện hành).",
+    )
     args = parser.parse_args()
 
     default_results = (
@@ -49,15 +67,14 @@ def main() -> None:
     queries = read_json_array(args.queries)
     ground_truth = read_json_array(args.ground_truth)
     validate_test_gold(queries, ground_truth)
-    test_run_commit = verify_test_run(
+    test_run_commit = verify_saved_test_results(
         args.queries,
         args.ground_truth,
         args.chunks,
-        ROOT_DIR / "retrieval" / "config.yaml",
-        ROOT_DIR / "reranking" / "config.yaml",
+        results_path,
         args.top_k,
         METHODS,
-        require_unconsumed=False,  # scores saved results only; no retrieval or model run
+        freeze_dir=args.freeze_dir,
     )
     parent_by_chunk = load_parent_ids(args.chunks)
     report_metadata = build_report_metadata(
@@ -71,6 +88,7 @@ def main() -> None:
         args.top_k,
     )
     report_metadata["test_run_commit"] = test_run_commit
+    report_metadata["test_freeze_dir"] = _display_path(args.freeze_dir)
     run_evaluation(
         results_path,
         queries,
