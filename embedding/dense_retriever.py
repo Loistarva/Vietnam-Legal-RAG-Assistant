@@ -241,7 +241,18 @@ class DenseRetriever:
         if self._st_model is None:
             from sentence_transformers import SentenceTransformer
 
-            self._st_model = SentenceTransformer(self.model_name)
+            model_kwargs: Dict[str, Any] = {}
+            try:
+                import torch
+
+                if torch.cuda.is_available():
+                    model_kwargs["torch_dtype"] = torch.float16
+            except ImportError:
+                pass
+            if model_kwargs:
+                self._st_model = SentenceTransformer(self.model_name, model_kwargs=model_kwargs)
+            else:
+                self._st_model = SentenceTransformer(self.model_name)
         return self._st_model
 
     def _preprocess_query(self, query: str) -> str:
@@ -317,8 +328,21 @@ class DenseRetriever:
 
             embed_texts.append(self.corpus_text(ch))
 
-        vectors = self.encode_texts(embed_texts, is_query=False)
-        return self.vector_store.upsert_chunks(chunks, vectors)
+        if len(chunks) <= 2048:
+            vectors = self.encode_texts(embed_texts, is_query=False)
+            return self.vector_store.upsert_chunks(chunks, vectors)
+
+        total_upserted = 0
+        t0 = time.perf_counter()
+        step = 2048
+        for start in range(0, len(chunks), step):
+            end = min(start + step, len(chunks))
+            vectors = self.encode_texts(embed_texts[start:end], is_query=False)
+            total_upserted += self.vector_store.upsert_chunks(chunks[start:end], vectors)
+            elapsed = time.perf_counter() - t0
+            rate = end / elapsed if elapsed > 0 else 0.0
+            print(f"      Indexed {end:,}/{len(chunks):,} chunks ({rate:.1f} chunks/s, {elapsed:.1f}s)", flush=True)
+        return total_upserted
 
     def search(
         self,
