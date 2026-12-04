@@ -786,3 +786,50 @@ def test_field_routing_preserves_same_field_identical_duplicates_when_moved():
     assert count == 2
     assert len(routed.arguments.items) == 2
     assert any(i.issue_type == "ID_DUPLICATE" for i in deterministic_qa(routed, ledger, doc))
+
+
+def test_long_path_batch_retry_recovers_on_second_attempt_and_fails_closed_if_exhausted():
+    from summarization.errors import SummaryError
+
+    raw = (
+        FIXTURE.read_text(encoding="utf-8")
+        .replace("NỘI DUNG VỤ ÁN", "NỘI DUNG VỤ ÁN\n" + "Một tình tiết được ghi nhận. " * 750)
+        .encode("utf-8")
+    )
+
+    class RecoveringLongPathGateway(FakeJsonGateway):
+        def __init__(self):
+            super().__init__()
+            self.extract_calls = 0
+            self.saw_retry_reminder = False
+
+        def generate_json(self, prompt, schema, *, before_attempt):
+            task, serialized = prompt.rsplit("\nTASK ", 1)[1].split("\nDATA\n", 1)
+            payload = json.loads(serialized)
+            result = super().generate_json(prompt, schema, before_attempt=before_attempt)
+            if task == "extract":
+                self.extract_calls += 1
+                if self.extract_calls == 2:
+                    result["data"]["facts"][0]["source_refs"][0]["quote"] = "Nội dung bịa đặt để kích hoạt retry"
+                elif self.extract_calls == 3:
+                    self.saw_retry_reminder = "retry_reminder" in payload
+            return result
+
+    gw = RecoveringLongPathGateway()
+    response = SummarizationService(gw, SummaryConfig()).run(raw, "text/plain")
+    assert response.status == "PASS"
+    assert response.provenance["path"] == "LONG_PATH"
+    assert response.provenance["batch_retry_count"] == 1
+    assert gw.saw_retry_reminder is True
+
+    class AlwaysBadSecondBatchGateway(FakeJsonGateway):
+        def generate_json(self, prompt, schema, *, before_attempt):
+            task, serialized = prompt.rsplit("\nTASK ", 1)[1].split("\nDATA\n", 1)
+            payload = json.loads(serialized)
+            result = super().generate_json(prompt, schema, before_attempt=before_attempt)
+            if task == "extract" and len(payload["sources"]) > 2:
+                result["data"]["facts"][0]["source_refs"][0]["quote"] = "Luôn sai ở cả 2 lần"
+            return result
+
+    with pytest.raises(SummaryError, match="SUMMARY_GENERATION_FAILED"):
+        SummarizationService(AlwaysBadSecondBatchGateway(), SummaryConfig()).run(raw, "text/plain")

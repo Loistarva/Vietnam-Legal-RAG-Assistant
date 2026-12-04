@@ -94,6 +94,19 @@ def _resolve_summary_api_url(config, api_url: str | None = None) -> str:
     return urlunsplit((parts.scheme, parts.netloc, "/api/v1/summarize", "", ""))
 
 
+def _resolve_upload_file_spec(upload) -> tuple[str, str]:
+    name = (getattr(upload, "name", "") or "").strip()
+    lower = name.lower()
+    if lower.endswith(".pdf"):
+        return ("judgment.pdf", "application/pdf")
+    if lower.endswith(".txt"):
+        return ("judgment.txt", "text/plain; charset=utf-8")
+    raw_type = (getattr(upload, "type", "") or "").strip()
+    if raw_type and raw_type.lower() != "application/octet-stream":
+        return (name or "judgment.txt", raw_type)
+    return ("judgment.txt", "text/plain; charset=utf-8")
+
+
 def render_summary_tab(config, api_url: str | None = None):
     st.write("Tải lên một bản án PDF có văn bản hoặc TXT UTF-8. PDF scan chưa được hỗ trợ.")
     st.caption("Không tải dữ liệu chưa được phép xử lý. Mỗi lần bấm sẽ tạo một yêu cầu mới.")
@@ -110,10 +123,10 @@ def render_summary_tab(config, api_url: str | None = None):
     if st.button("Tóm tắt bản án", key="summary_submit"):
         st.session_state.pop("summary_result", None)
         url = _resolve_summary_api_url(config, api_url=api_url)
+        filename, content_type = _resolve_upload_file_spec(upload)
         try:
             with st.spinner("Đang tóm tắt và kiểm chứng bản án…"):
-                response = requests.post(url, files={"file": ("judgment.pdf" if upload.name.lower().endswith(".pdf") else "judgment.txt",
-                                         data, "application/pdf" if upload.name.lower().endswith(".pdf") else "text/plain")},
+                response = requests.post(url, files={"file": (filename, data, content_type)},
                                          data={"include_sources": "true"}, headers={"X-API-Key": config.api_key},
                                          timeout=float(os.getenv("LEGAL_RAG_SUMMARY_TIMEOUT_SECONDS", "960")))
                 if response.status_code != 200:
