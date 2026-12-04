@@ -130,3 +130,40 @@ def test_large_upload_above_1mb_stays_in_memory_without_disk_rollover(monkeypatc
     if response.status_code == 422:
         assert response.json()["error_code"] == "DOCUMENT_LIMIT_EXCEEDED"
     assert rollover_calls == []
+
+
+@pytest.mark.parametrize("content_type", ["application/octet-stream", ""])
+def test_txt_upload_with_generic_or_empty_mime_is_accepted(content_type):
+    with client() as http:
+        result = http.post(
+            "/api/v1/summarize",
+            headers={"X-API-Key": KEY},
+            files={"file": ("A.txt", FIXTURE.read_bytes(), content_type)},
+        )
+    assert result.status_code == 200
+    assert result.json()["status"] == "PASS"
+
+
+@pytest.mark.parametrize("raw", [b"abc\x00def", b"\xff\xfe"])
+def test_txt_upload_with_generic_mime_still_rejects_binary_or_invalid_utf8(raw):
+    with client() as http:
+        result = http.post(
+            "/api/v1/summarize",
+            headers={"X-API-Key": KEY},
+            files={"file": ("A.txt", raw, "application/octet-stream")},
+        )
+    assert result.status_code == 415
+    assert result.json()["error_code"] == "UNSUPPORTED_FILE_TYPE"
+
+
+def test_txt_upload_with_pdf_form_feed_and_eof_control_chars_is_accepted():
+    text = FIXTURE.read_text(encoding="utf-8")
+    raw = text.replace("\n", "\x0c\n", 1).replace("\n", "\x0b", 1).encode("utf-8") + b"\x1a"
+    with client() as http:
+        result = http.post(
+            "/api/v1/summarize",
+            headers={"X-API-Key": KEY},
+            files={"file": ("A.txt", raw, "application/octet-stream")},
+        )
+    assert result.status_code == 200
+    assert result.json()["status"] == "PASS"

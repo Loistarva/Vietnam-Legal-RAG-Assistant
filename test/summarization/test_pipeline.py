@@ -46,10 +46,54 @@ def test_source_mapping_nfc_bom_and_hash_stable():
 @pytest.mark.parametrize("raw,media,code", [(b"", "text/plain", "EMPTY_DOCUMENT"),
     (b"  \n", "text/plain", "EMPTY_DOCUMENT"), (b"bad", "application/pdf", "UNSUPPORTED_FILE_TYPE"),
     (b"a\x00b", "text/plain", "UNSUPPORTED_FILE_TYPE"), (b"\xff", "text/plain", "UNSUPPORTED_FILE_TYPE"),
-    (b"abc", "image/png", "UNSUPPORTED_FILE_TYPE")])
+    (b"abc", "image/png", "UNSUPPORTED_FILE_TYPE"),
+    (b"\x01\x02\x03binary", "text/plain", "UNSUPPORTED_FILE_TYPE")])
 def test_parser_rejections(raw, media, code):
     with pytest.raises(SummaryError, match=code):
         parse_document(raw, media, SummaryConfig())
+
+
+@pytest.mark.req("FR10.1")
+def test_parser_normalizes_pdf_export_control_chars_in_utf8_txt():
+    raw = "TÒA ÁN NHÂN DÂN\x0cNỘI DUNG VỤ ÁN\x0bQUYẾT ĐỊNH chấp nhận ly hôn.\x1a".encode("utf-8")
+    doc = parse_document(raw, "text/plain", SummaryConfig())
+    assert [p.text for p in doc.paragraphs] == [
+        "TÒA ÁN NHÂN DÂN",
+        "NỘI DUNG VỤ ÁN",
+        "QUYẾT ĐỊNH chấp nhận ly hôn.",
+    ]
+
+
+@pytest.mark.req("FR10.1")
+def test_parser_rejoins_pdf_hard_wraps_removes_page_numbers_and_keeps_headings():
+    raw = (
+        "TÒA ÁN NHÂN DÂN HUYỆN X\n"
+        "NHẬN THẤY\n"
+        "Nguyên đơn trình bày hai vợ chồng chung sống hạnh phúc được một thời gian ngắn\n"
+        "thì phát sinh mâu thuẫn do bất đồng quan điểm sống và không còn quan tâm đến\n"
+        "2\n"
+        "\x0c"
+        "cuộc sống chung của nhau nữa nên yêu cầu giải quyết ly hôn.\n"
+        "XÉT THẤY\n"
+        "Hội đồng xét xử xét thấy yêu cầu khởi kiện của nguyên đơn có căn cứ chấp nhận.\n"
+        "QUYẾT ĐỊNH\n"
+        "1. Chấp nhận yêu cầu ly hôn.\n"
+        "2. Buộc Ông A cấp dưỡng nuôi con 3000000 đồng mỗi tháng.\n"
+    ).encode("utf-8")
+    doc = parse_document(raw, "text/plain", SummaryConfig())
+    texts = [p.text for p in doc.paragraphs]
+    assert texts == [
+        "TÒA ÁN NHÂN DÂN HUYỆN X",
+        "NHẬN THẤY",
+        "Nguyên đơn trình bày hai vợ chồng chung sống hạnh phúc được một thời gian ngắn thì phát sinh mâu thuẫn do bất đồng quan điểm sống và không còn quan tâm đến cuộc sống chung của nhau nữa nên yêu cầu giải quyết ly hôn.",
+        "XÉT THẤY",
+        "Hội đồng xét xử xét thấy yêu cầu khởi kiện của nguyên đơn có căn cứ chấp nhận.",
+        "QUYẾT ĐỊNH",
+        "1. Chấp nhận yêu cầu ly hôn.",
+        "2. Buộc Ông A cấp dưỡng nuôi con 3000000 đồng mỗi tháng.",
+    ]
+    for p in doc.paragraphs:
+        assert doc.normalized_text[p.char_start : p.char_end] == p.text
 
 
 @pytest.mark.req("NFR10.3")

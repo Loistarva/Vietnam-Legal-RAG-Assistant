@@ -113,24 +113,59 @@ class SummarizationService:
         contradictory_verdict_count = 0
         aligned_offset_count = 0
         unaligned_quote_count = 0
+        batch_retry_count = 0
+        max_batch_retries = 1 if plan.path == "LONG_PATH" else 0
+        retry_reminder = (
+            "Lần trước batch này bị lỗi định dạng JSON, trùng mã fact hoặc trích dẫn không nguyên văn. "
+            "Mỗi source_refs[].quote chỉ copy-paste nguyên văn 1 câu ngắn hoặc 1 vế câu liền mạch (~40-180 ký tự) "
+            "có thật trong sources[].quote (giữ nguyên cả lỗi mất chữ/dấu nếu nguồn có; KHÔNG tự thêm hay sửa số thứ tự 1./2./6./7./8. ở đầu câu, không thêm chủ ngữ, không đổi tên đương sự) và không trùng fact_id."
+        )
+
+        def call_batch_with_retry(task: str, batch, raw_model, aligner):
+            nonlocal aligned_offset_count, unaligned_quote_count, batch_retry_count
+            base_payload = source_payload(batch.sources, section_map)
+            schema = extract_json_schema(raw_model)
+            failed_pids: list[str] = []
+            for attempt in range(max_batch_retries + 1):
+                if attempt == 0:
+                    payload = base_payload
+                else:
+                    msg = retry_reminder
+                    if failed_pids:
+                        msg += f" Đặc biệt tại các đoạn {', '.join(failed_pids)}, chép nguyên văn đúng sources[].quote, không đảo vế câu và không dùng '...'."
+                    payload = {**base_payload, "retry_reminder": msg}
+                try:
+                    raw_result = caller.call(task, payload, raw_model, schema=schema)
+                    aligned_obj, align_stats = aligner(raw_result, doc, allowed=batch.sources)
+                    aligned_offset_count += align_stats.aligned_offset_count
+                    unaligned_quote_count += align_stats.unaligned_quote_count
+                    facts_for_check = aligned_obj if isinstance(aligned_obj, FactLedger) else FactLedger(facts=aligned_obj.facts)
+                    issues = check_ledger(facts_for_check, doc, batch.sources)
+                    if not issues:
+                        return aligned_obj
+                    bad_ids = {iss.target_id for iss in issues}
+                    failed_pids = list(dict.fromkeys(
+                        r.paragraph_id
+                        for fact in facts_for_check.facts
+                        if fact.fact_id in bad_ids
+                        for r in fact.source_refs
+                    ))
+                except SummaryError as exc:
+                    if exc.code != "SUMMARY_GENERATION_FAILED":
+                        raise
+                    failed_pids = []
+                if attempt < max_batch_retries and budget.attempts < self.config.max_llm_calls:
+                    batch_retry_count += 1
+                    continue
+                raise SummaryError("SUMMARY_GENERATION_FAILED")
+
         started = begin("summarization_generate")
         if experiment == "A":
             summary = caller.call("generate", {"sources": [s.model_dump() for b in plan.batches for s in b.sources]}, StructuredSummary)
             ledger = FactLedger(facts=[])
         else:
             for batch in plan.batches:
-                payload = source_payload(batch.sources, section_map)
-                raw_ledger = caller.call(
-                    "extract",
-                    payload,
-                    RawFactLedger,
-                    schema=extract_json_schema(RawFactLedger),
-                )
-                ledger_part, align_stats = align_fact_ledger_offsets(raw_ledger, doc, allowed=batch.sources)
-                aligned_offset_count += align_stats.aligned_offset_count
-                unaligned_quote_count += align_stats.unaligned_quote_count
-                if check_ledger(ledger_part, doc, batch.sources):
-                    raise SummaryError("SUMMARY_GENERATION_FAILED")
+                ledger_part = call_batch_with_retry("extract", batch, RawFactLedger, align_fact_ledger_offsets)
                 # Re-key per batch instead of deduplicating contradictory assertions.
                 for i, fact in enumerate(ledger_part.facts):
                     fact.fact_id = f"{batch.batch_id}_F{i:04}"
@@ -154,22 +189,13 @@ class SummarizationService:
                                                                reassigned_item_count=reassigned_item_count,
                                                                contradictory_verdict_count=contradictory_verdict_count,
                                                                aligned_offset_count=aligned_offset_count,
-                                                               unaligned_quote_count=unaligned_quote_count))
+                                                               unaligned_quote_count=unaligned_quote_count,
+                                                               batch_retry_count=batch_retry_count))
 
         started = begin("summarization_verify")
         # Inventory never sees the generated ledger or summary.
         for batch in plan.batches:
-            raw_inv = caller.call(
-                "inventory",
-                source_payload(batch.sources, section_map),
-                RawInventoryResult,
-                schema=extract_json_schema(RawInventoryResult),
-            )
-            inv, inv_align_stats = align_inventory_offsets(raw_inv, doc, allowed=batch.sources)
-            aligned_offset_count += inv_align_stats.aligned_offset_count
-            unaligned_quote_count += inv_align_stats.unaligned_quote_count
-            if check_ledger(FactLedger(facts=inv.facts), doc, batch.sources):
-                raise SummaryError("SUMMARY_GENERATION_FAILED")
+            inv = call_batch_with_retry("inventory", batch, RawInventoryResult, align_inventory_offsets)
             for i, fact in enumerate(inv.facts):
                 fact.fact_id = f"{batch.batch_id}_I{i:04}"
             completed_inventories &= inv.complete
@@ -293,6 +319,7 @@ class SummarizationService:
             contradictory_verdict_count=contradictory_verdict_count,
             aligned_offset_count=aligned_offset_count,
             unaligned_quote_count=unaligned_quote_count,
+            batch_retry_count=batch_retry_count,
         )
         event("summarization_response", time.monotonic())
         return SummarizationResponse(request_id=request_id, document_id=doc.document_id,
@@ -302,7 +329,8 @@ class SummarizationService:
 
     def _provenance(self, doc, caller, budget, plan, events, attempts, *,
                     reassigned_item_count: int = 0, contradictory_verdict_count: int = 0,
-                    aligned_offset_count: int = 0, unaligned_quote_count: int = 0):
+                    aligned_offset_count: int = 0, unaligned_quote_count: int = 0,
+                    batch_retry_count: int = 0):
         return {"document_sha256": doc.document_sha256, "normalized_text_sha256": doc.normalized_text_sha256,
                 "parser_version": doc.parser_version, "path": plan.path,
                 "planned_batch_ids": [b.batch_id for b in plan.batches], "source_coverage_status": plan.source_coverage_status,
@@ -311,7 +339,8 @@ class SummarizationService:
                 "repair_attempts": attempts, "reassigned_item_count": reassigned_item_count,
                 "contradictory_verdict_count": contradictory_verdict_count,
                 "aligned_offset_count": aligned_offset_count,
-                "unaligned_quote_count": unaligned_quote_count, "stages": events,
+                "unaligned_quote_count": unaligned_quote_count,
+                "batch_retry_count": batch_retry_count, "stages": events,
                 "prompt_version": PROMPT_VERSION,
                 "prompt_bundle_sha256": sha256(PROMPT_PATH.read_bytes().replace(b"\r\n", b"\n")),
                 "profile_sha256": sha256(PROFILE_PATH.read_bytes().replace(b"\r\n", b"\n")),
