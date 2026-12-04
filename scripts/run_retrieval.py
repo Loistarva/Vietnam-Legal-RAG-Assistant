@@ -42,6 +42,7 @@ from reranking.pipeline import (  # noqa: E402
     load_retrieval_settings,
 )
 from embedding.vector_store import chunk_file_sha256  # noqa: E402
+from evaluation.test_run_freeze import require_queries_not_consumed  # noqa: E402
 from reranking.parent_context import ParentContextResolver, load_parent_context_config  # noqa: E402
 from reranking.reranker import BACKENDS, DEFAULT_CONFIG_PATH, build_reranker, load_reranker_config  # noqa: E402
 from retrieval.temporal import (  # noqa: E402
@@ -134,6 +135,10 @@ def read_queries(path: Path, *, allow_test_split: bool) -> list[tuple[str, str, 
         isinstance(row, dict) and str(row.get("split", "")).casefold() == "test" for row in data)
     if is_test and not allow_test_split:
         raise InputError("Test set đang đóng băng; chỉ tuning trên Dev set (thêm --allow-test-split cho lần chạy chính thức)")
+    try:
+        require_queries_not_consumed(data)
+    except ValueError as exc:
+        raise InputError(str(exc)) from exc
     queries, seen = [], set()
     for index, row in enumerate(data, 1):
         if isinstance(row, str):
