@@ -48,7 +48,16 @@ def load_refusal_scope_text(path: Path = LEGAL_SCOPE_CONFIG, router_version: str
     rollout_router = data.get("refusal_scope_router")
     if not isinstance(rollout_router, str) or not rollout_router.strip():
         raise ValueError(f"{path}: thiếu refusal_scope_router")
-    key = "refusal_scope_text" if router_version == rollout_router.strip() else "refusal_scope_text_before_rollout"
+    before = data.get("refusal_scope_routers_before_rollout")
+    if not isinstance(before, list) or not before:
+        raise ValueError(f"{path}: thiếu refusal_scope_routers_before_rollout")
+    if router_version == rollout_router.strip():
+        key = "refusal_scope_text"
+    elif router_version in before:
+        key = "refusal_scope_text_before_rollout"
+    else:
+        raise ValueError(f"{path}: router {router_version!r} không có trong refusal_scope_router hay "
+                         "refusal_scope_routers_before_rollout")
     text = data.get(key)
     if not isinstance(text, str) or not text.strip():
         raise ValueError(f"{path}: thiếu {key}")

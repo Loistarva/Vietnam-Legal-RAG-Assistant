@@ -53,10 +53,21 @@ def test_rollout_router_announces_g1_to_g3():
     assert "chỉ hỗ trợ" not in text
 
 
+def test_unknown_router_version_fails_instead_of_keeping_the_old_scope():
+    """A Router v6 released under another name must not silently keep the marriage-and-family sentence."""
+    with pytest.raises(ValueError, match="rule_router_v6_1"):
+        load_refusal_scope_text(router_version="rule_router_v6_1")
+
+
+ROUTERS = "refusal_scope_routers_before_rollout: [r5]\n"
+
+
 @pytest.mark.parametrize(("content", "missing"), [
     ("scope_version: legal_scope_v1\n", "refusal_scope_router"),
-    ("refusal_scope_router: r6\nrefusal_scope_text_before_rollout: '  '\n", "refusal_scope_text_before_rollout"),
-    ("refusal_scope_router: r5\nrefusal_scope_text_before_rollout: a\n", "refusal_scope_text"),
+    ("refusal_scope_router: r6\n", "refusal_scope_routers_before_rollout"),
+    ("refusal_scope_router: r6\n" + ROUTERS + "refusal_scope_text_before_rollout: '  '\n",
+     "refusal_scope_text_before_rollout"),
+    ("refusal_scope_router: r5\n" + ROUTERS + "refusal_scope_text_before_rollout: a\n", "refusal_scope_text"),
     ("- a\n", "refusal_scope_text"),
 ])
 def test_missing_scope_fields_fail_loudly(tmp_path, content, missing):
