@@ -126,6 +126,18 @@ def test_clarification_date_priority(conversation, base, reply, selected, expect
     assert (response.as_of_date, response.as_of_date_source) == (expected, source)
 
 
+@pytest.mark.req("FR3.5-AC7")
+@pytest.mark.parametrize("selected", [None, "2016-01-01"])
+def test_corrected_date_survives_a_later_reply_without_date(conversation, selected):
+    ask, *_ = conversation
+    first = ask("Năm 2011 " + LEGAL + " [mock:clarify]", as_of_date=selected).response
+    assert (first.as_of_date, first.as_of_date_source) == ("2011-12-31", "query_text")
+    second = ask("Năm 2012 chúng tôi đăng ký kết hôn", as_of_date=selected).response
+    assert (second.as_of_date, second.as_of_date_source) == ("2012-12-31", "query_text")
+    third = ask("Có đăng ký kết hôn tại UBND", as_of_date=selected).response
+    assert (third.as_of_date, third.as_of_date_source) == ("2012-12-31", "query_text")
+
+
 @pytest.mark.req("FR7.3-AC1")
 def test_previous_display_never_enters_retrieval_or_prompt(conversation, monkeypatch):
     ask, service, _, source, generator = conversation

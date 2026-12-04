@@ -143,17 +143,19 @@ class AskService:
         return resolved, DATE_SOURCES[source]
 
     def _clarification_date(self, request: AskRequest, pending: PendingClarification) -> tuple[str, str]:
-        # Same precedence as a single turn (resolve_interactive_as_of_date): dates written in the
-        # question (reply, then the pending base query) before the UI date (FR7 spec 4.5 step 3).
+        # FR7 spec 4.5 step 3, query_text before user_input as in FR2.1: a date in the reply, then the
+        # latest date resolved from the conversation, then the UI date. The base query is not re-read:
+        # its date already reached the pending turn, and re-reading it would undo a later correction.
         today = self._today() if self._today else date.today()
-        for text in (request.query, pending.base_query):
-            extracted = extract_question_as_of_date(text, today=today)
-            if extracted:
-                return extracted, "query_text"
+        extracted = extract_question_as_of_date(request.query, today=today)
+        if extracted:
+            return extracted, "query_text"
+        if pending.as_of_date_source == "query_text":
+            return pending.as_of_date, "query_text"
         if request.as_of_date is not None and str(request.as_of_date).strip():
             return normalize_as_of_date(request.as_of_date), "user_input"
-        if pending.as_of_date_source in {"query_text", "user_input"}:
-            return pending.as_of_date, pending.as_of_date_source
+        if pending.as_of_date_source == "user_input":
+            return pending.as_of_date, "user_input"
         return today.isoformat(), "system_today"
 
     def run(self, request: AskRequest, *, query_id: str | None = None, sink: EventSink | None = None,
