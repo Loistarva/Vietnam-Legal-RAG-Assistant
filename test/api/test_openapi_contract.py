@@ -29,6 +29,7 @@ def test_paths_methods_and_security():
     summary = spec["paths"]["/api/v1/summarize"]["post"]
     assert summary["security"] == [{"APIKeyHeader": []}]
     assert "multipart/form-data" in summary["requestBody"]["content"]
+    assert summary["responses"]["429"]["content"]["application/json"]["schema"]["$ref"].endswith("/ApiError")
     assert spec["components"]["securitySchemes"]["APIKeyHeader"] == {
         "type": "apiKey", "in": "header", "name": "X-API-Key",
         "description": "API key cấp cho client (biến môi trường LEGAL_RAG_API_KEYS ở server)."}
