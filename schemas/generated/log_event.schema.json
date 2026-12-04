@@ -26,6 +26,14 @@
     },
     "stage": {
       "enum": [
+        "summarization_parse",
+        "summarization_section",
+        "summarization_plan",
+        "summarization_generate",
+        "summarization_verify",
+        "summarization_repair",
+        "summarization_gate",
+        "summarization_response",
         "api",
         "session",
         "router",
@@ -74,6 +82,17 @@
       "anyOf": [
         {
           "enum": [
+            "UNSUPPORTED_FILE_TYPE",
+            "FILE_TOO_LARGE",
+            "EMPTY_DOCUMENT",
+            "DOCUMENT_PARSE_FAILED",
+            "OCR_REQUIRED",
+            "UNSUPPORTED_DOCUMENT_TYPE",
+            "DECISION_NOT_FOUND",
+            "DOCUMENT_LIMIT_EXCEEDED",
+            "SUMMARY_GENERATION_FAILED",
+            "SUMMARY_QA_FAILED",
+            "UPLOAD_TIMEOUT",
             "AUTH_REQUIRED",
             "INVALID_REQUEST",
             "RATE_LIMITED",

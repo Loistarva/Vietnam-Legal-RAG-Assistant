@@ -1,0 +1,350 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema_version": "week12_v1.0",
+  "$defs": {
+    "SourceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "document_id": {
+          "minLength": 1,
+          "title": "Document Id",
+          "type": "string"
+        },
+        "paragraph_id": {
+          "minLength": 1,
+          "title": "Paragraph Id",
+          "type": "string"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_id",
+        "paragraph_id",
+        "start",
+        "end",
+        "quote"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    },
+    "StructuredSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "facts": {
+          "$ref": "#/$defs/SummaryField"
+        },
+        "legal_issues": {
+          "$ref": "#/$defs/SummaryField"
+        },
+        "arguments": {
+          "$ref": "#/$defs/SummaryField"
+        },
+        "court_reasoning": {
+          "$ref": "#/$defs/SummaryField"
+        },
+        "decision": {
+          "$ref": "#/$defs/SummaryField"
+        }
+      },
+      "required": [
+        "facts",
+        "legal_issues",
+        "arguments",
+        "court_reasoning",
+        "decision"
+      ],
+      "title": "StructuredSummary",
+      "type": "object"
+    },
+    "SummaryField": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": [
+                "PRESENT"
+              ],
+              "type": "string"
+            },
+            "items": {
+              "items": {
+                "$ref": "#/$defs/SummaryItem"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "status",
+            "items"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": [
+                "NOT_STATED",
+                "NOT_APPLICABLE",
+                "UNRESOLVED"
+              ],
+              "type": "string"
+            },
+            "items": {
+              "items": {
+                "$ref": "#/$defs/SummaryItem"
+              },
+              "maxItems": 0,
+              "type": "array"
+            }
+          },
+          "required": [
+            "status",
+            "items"
+          ],
+          "type": "object"
+        }
+      ],
+      "title": "SummaryField"
+    },
+    "SummaryItem": {
+      "additionalProperties": false,
+      "properties": {
+        "item_id": {
+          "pattern": "^[A-Za-z0-9_:-]{1,80}$",
+          "title": "Item Id",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "fact_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Fact Ids",
+          "type": "array"
+        },
+        "source_refs": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "minItems": 1,
+          "title": "Source Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "item_id",
+        "text",
+        "source_refs"
+      ],
+      "title": "SummaryItem",
+      "type": "object"
+    },
+    "SummarySource": {
+      "additionalProperties": false,
+      "properties": {
+        "paragraph_id": {
+          "title": "Paragraph Id",
+          "type": "string"
+        },
+        "page": {
+          "title": "Page",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "paragraph_id",
+        "page",
+        "text"
+      ],
+      "title": "SummarySource",
+      "type": "object"
+    },
+    "VerificationIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "issue_type": {
+          "enum": [
+            "SOURCE_INVALID",
+            "NUMBER_MISMATCH",
+            "FACT_INVALID",
+            "ID_DUPLICATE",
+            "DECISION_MISSING",
+            "CLAIM_UNSUPPORTED",
+            "CRITICAL_OMISSION",
+            "SEMANTIC_ERROR",
+            "VERIFICATION_INCOMPLETE",
+            "STYLE_WARNING"
+          ],
+          "title": "Issue Type",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "CRITICAL",
+            "MAJOR",
+            "MINOR",
+            "INFO"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "target_id": {
+          "pattern": "^[A-Za-z0-9_:-]{1,80}$",
+          "title": "Target Id",
+          "type": "string"
+        },
+        "repairable": {
+          "default": false,
+          "title": "Repairable",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "issue_type",
+        "severity",
+        "target_id"
+      ],
+      "title": "VerificationIssue",
+      "type": "object"
+    },
+    "VerificationReport": {
+      "additionalProperties": false,
+      "properties": {
+        "verification_complete": {
+          "title": "Verification Complete",
+          "type": "boolean"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/VerificationIssue"
+          },
+          "title": "Issues",
+          "type": "array"
+        },
+        "verified_batch_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Verified Batch Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "verification_complete",
+        "issues",
+        "verified_batch_ids"
+      ],
+      "title": "VerificationReport",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "week12_v1.0",
+      "default": "week12_v1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "task_type": {
+      "const": "legal_judgment_summarization",
+      "default": "legal_judgment_summarization",
+      "title": "Task Type",
+      "type": "string"
+    },
+    "request_id": {
+      "title": "Request Id",
+      "type": "string"
+    },
+    "document_id": {
+      "title": "Document Id",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "PASS",
+        "PASS_WITH_WARNINGS",
+        "QA_FAILED"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "summary": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/StructuredSummary"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "verification_report": {
+      "$ref": "#/$defs/VerificationReport"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/SummarySource"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "const": "SUMMARY_QA_FAILED",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Code"
+    },
+    "provenance": {
+      "additionalProperties": true,
+      "title": "Provenance",
+      "type": "object"
+    },
+    "disclaimer": {
+      "default": "Bản tóm tắt do AI tạo, cần đối chiếu bản án gốc; không thay thế tư vấn pháp lý.",
+      "title": "Disclaimer",
+      "type": "string"
+    }
+  },
+  "required": [
+    "request_id",
+    "document_id",
+    "status",
+    "summary",
+    "verification_report"
+  ],
+  "title": "SummarizationResponse",
+  "type": "object"
+}

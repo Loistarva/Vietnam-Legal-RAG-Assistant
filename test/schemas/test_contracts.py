@@ -123,6 +123,8 @@ def test_standard_literals_and_aliases():
     assert set(get_args(ResponseStatus)) == {"SUCCESS", "NEEDS_CLARIFICATION", "ABSTAIN", "ERROR"}
     assert set(get_args(GroundingStatus)) == {"PASS", "FAIL", "NOT_RUN", "ABSTAIN", "NEEDS_CLARIFICATION"}
     assert set(get_args(EventStage)) == {
+        "summarization_parse", "summarization_section", "summarization_plan", "summarization_generate",
+        "summarization_verify", "summarization_repair", "summarization_gate", "summarization_response",
         "api",
         "session",
         "router",
@@ -137,6 +139,9 @@ def test_standard_literals_and_aliases():
         "response",
     }
     assert set(get_args(ErrorCode)) == {
+        "UNSUPPORTED_FILE_TYPE", "FILE_TOO_LARGE", "EMPTY_DOCUMENT", "DOCUMENT_PARSE_FAILED",
+        "OCR_REQUIRED", "UNSUPPORTED_DOCUMENT_TYPE", "DECISION_NOT_FOUND", "DOCUMENT_LIMIT_EXCEEDED",
+        "SUMMARY_GENERATION_FAILED", "SUMMARY_QA_FAILED", "UPLOAD_TIMEOUT",
         "AUTH_REQUIRED",
         "INVALID_REQUEST",
         "RATE_LIMITED",
@@ -255,7 +260,7 @@ def test_remaining_canonical_models_roundtrip_against_generated_schemas():
 @pytest.mark.req("IR2.1")
 def test_export_json_schemas_writes_root_and_generated(tmp_path: Path):
     exported = export_json_schemas(tmp_path)
-    assert len(exported) == 14
+    assert len(exported) == 19  # 14 Q&A schemas + 5 task-specific summary schemas
     assert {
         "candidate.schema.json",
         "context_payload.schema.json",

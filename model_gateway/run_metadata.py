@@ -545,6 +545,10 @@ def validate_run_manifest(
     else:
         return [f"manifest phải là Mapping hoặc đường dẫn file, nhận được {type(manifest).__name__}"]
 
+    if data.get("task_type") == "legal_judgment_summarization":
+        from summarization.manifest import validate_summary_manifest
+        return validate_summary_manifest(data, official=official, model_config_path=model_config_path)
+
     errors: list[str] = []
 
     # 1. Git & working tree
