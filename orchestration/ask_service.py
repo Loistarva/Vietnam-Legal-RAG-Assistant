@@ -200,6 +200,8 @@ class AskService:
                 if cached is not None:
                     versions = cached["versions"]
                     trace = cached["trace"]
+                    if isinstance(trace.get("llm"), dict) and "cost_usd" in trace["llm"]:
+                        trace["llm"] = {**trace["llm"], "cost_usd": 0.0}  # no model call on a hit (NFR8.1)
                     trace["cache"] = dict(answer="hit", retrieval="disabled", prompt="disabled",
                                           served_from_query_id=cached["served_from_query_id"])
                 else:
