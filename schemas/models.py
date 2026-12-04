@@ -80,6 +80,9 @@ MAX_SESSION_LOOKUP_IDS = 50
 # Inputs are stripped first (str_strip_whitespace), so "not blank" means "has a non-space character".
 _NON_BLANK_SCHEMA = {"pattern": r"\S"}
 _SESSION_ID_SCHEMA = {"pattern": SESSION_ID_REGEX.pattern}
+# Session timestamps as written by datetime.isoformat(): date, "T", time with seconds, optional zone.
+ISO_TIMESTAMP_REGEX = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})?$")
+_ISO_TIMESTAMP_SCHEMA = {"pattern": ISO_TIMESTAMP_REGEX.pattern}
 
 _ROUTER_ROUTE_MAP: dict[str, RouteType] = {
     "LEGAL_HNGD": "LEGAL_IN_SCOPE",
@@ -872,10 +875,19 @@ class ErrorDetail(StrictBaseModel):
 
 class AskResponse(StrictBaseModel):
     """Đầu ra API chuẩn hóa tách bạch rạch ròi SUCCESS / ABSTAIN / NEEDS_CLARIFICATION / ERROR."""
+    # week14_v1.0 rule mirrored in JSON Schema; the older week10 status rules live only in the validator.
+    model_config = ConfigDict(**StrictBaseModel.model_config, json_schema_extra={"allOf": [{
+        "if": {"properties": {"status": {"const": "ABSTAIN"}, "error_code": {"const": "CLARIFICATION_LIMIT"}},
+               "required": ["status", "error_code"]},
+        "then": {"properties": {"grounding_status": {"const": "NOT_RUN"},
+                                "abstention_message": {"type": "string", **_NON_BLANK_SCHEMA}},
+                 "required": ["grounding_status", "abstention_message"]},
+    }]})
+
     schema_version: SchemaVersionType = SCHEMA_VERSION
     query_id: str = Field(..., min_length=1)
     request_id: str | None = None
-    session_id: str | None = None
+    session_id: str | None = Field(default=None, json_schema_extra=_NON_BLANK_SCHEMA)
     as_of_date: str
     as_of_date_source: AsOfDateSource
     status: ResponseStatus
@@ -1050,6 +1062,8 @@ def _validate_session_id(value: str, field_name: str = "session_id") -> str:
 
 def _validate_iso_timestamp(value: str, field_name: str) -> str:
     text = _non_empty_field(value, field_name)
+    if not ISO_TIMESTAMP_REGEX.match(text):
+        raise ValueError(f"Trường '{field_name}' phải chuẩn ISO-8601 dạng YYYY-MM-DDTHH:MM:SS, nhận được: '{text}'")
     try:
         datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError as exc:
@@ -1081,9 +1095,9 @@ class SessionLookupRequest(StrictBaseModel):
 class SessionSummary(StrictBaseModel):
     """Metadata summary of one active session (FR7.5, week14_v1.0)."""
     session_id: str = Field(..., json_schema_extra=_SESSION_ID_SCHEMA)
-    title: str = Field(..., min_length=1)
-    created_at: str
-    last_turn_at: str
+    title: str = Field(..., min_length=1, json_schema_extra=_NON_BLANK_SCHEMA)
+    created_at: str = Field(..., json_schema_extra=_ISO_TIMESTAMP_SCHEMA)
+    last_turn_at: str = Field(..., json_schema_extra=_ISO_TIMESTAMP_SCHEMA)
     turn_count: int = Field(..., ge=0)
 
     @field_validator("session_id")
@@ -1131,9 +1145,9 @@ class SessionTurnVersions(StrictBaseModel):
 class SessionTurn(StrictBaseModel):
     """One stored conversation turn returned by /api/v1/sessions/turns (FR7.2, FR7.5)."""
     turn_index: int = Field(..., ge=1)
-    query_id: str = Field(..., min_length=1)
-    asked_at: str
-    question: str = Field(..., min_length=1)
+    query_id: str = Field(..., min_length=1, json_schema_extra=_NON_BLANK_SCHEMA)
+    asked_at: str = Field(..., json_schema_extra=_ISO_TIMESTAMP_SCHEMA)
+    question: str = Field(..., min_length=1, json_schema_extra=_NON_BLANK_SCHEMA)
     display: dict[str, Any]
     clarification_round: int = Field(default=0, ge=0)
     versions: SessionTurnVersions
@@ -1153,7 +1167,7 @@ class SessionTurnsResponse(StrictBaseModel):
     """POST /api/v1/sessions/turns response body (FR7.5, week14_v1.0)."""
     schema_version: SchemaVersionType = SCHEMA_VERSION
     session_id: str = Field(..., json_schema_extra=_SESSION_ID_SCHEMA)
-    title: str = Field(..., min_length=1)
+    title: str = Field(..., min_length=1, json_schema_extra=_NON_BLANK_SCHEMA)
     turns: list[SessionTurn] = Field(default_factory=list)
 
     @field_validator("session_id")
