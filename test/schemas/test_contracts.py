@@ -42,6 +42,7 @@ from schemas.models import (
     SessionLookupResponse,
     SessionSummary,
     SessionTurn,
+    SessionTurnVersions,
     SessionTurnsRequest,
     SessionTurnsResponse,
     StructuredRAGOutput,
@@ -842,6 +843,31 @@ def test_week14_v1_0_contract_additions():
     with pytest.raises(ValidationError):
         MetadataFilters(document_ids=[f"d{i}" for i in range(31)])
 
+    # 1b. The exported JSON Schema enforces the same list and exclusivity rules on raw JSON.
+    filters_validator = jsonschema.Draft202012Validator(MetadataFilters.model_json_schema())
+    for invalid in (
+        {"document_ids": []},
+        {"article_ids": [f"a{i}" for i in range(31)]},
+        {"clause_ids": ["c1", "c1"]},
+        {"document_id": "x", "document_ids": ["y"]},
+        {"article_id": "x", "article_ids": ["y"]},
+        {"clause_id": "x", "clause_ids": ["y"]},
+    ):
+        assert not filters_validator.is_valid(invalid), invalid
+        with pytest.raises(ValidationError):
+            MetadataFilters.model_validate(invalid)
+    for valid in (
+        {"document_ids": [f"d{i}" for i in range(30)]},
+        {"document_id": "x", "document_ids": None},
+        {"document_id": "x", "article_ids": ["y"]},
+        {},
+    ):
+        assert filters_validator.is_valid(valid), valid
+        MetadataFilters.model_validate(valid)
+    generated = json.loads((Path(__file__).resolve().parents[2] / "schemas/generated/retrieval_bundle.schema.json")
+                           .read_text(encoding="utf-8"))
+    assert generated["$defs"]["MetadataFilters"] == MetadataFilters.model_json_schema()
+
     # 2. AskResponse.session_id, AskTimings.cache_lookup_ms, CLARIFICATION_LIMIT
     sid = "s_" + "a" * 32
     ok_resp = AskResponse(
@@ -910,13 +936,21 @@ def test_week14_v1_0_contract_additions():
     )
     assert SessionLookupResponse(sessions=[summary]).sessions[0].turn_count == 1
     assert SessionTurnsRequest(session_id=sid).session_id == sid
-    turn = SessionTurn(
+    turn_fields = dict(
         turn_index=1,
         query_id="q_1",
         asked_at="2026-12-01T00:00:00Z",
         question="Tuổi kết hôn?",
         display={"status": "SUCCESS"},
     )
+    with pytest.raises(ValidationError):
+        SessionTurn(**turn_fields)
+    turn = SessionTurn(**turn_fields, versions=SessionTurnVersions(prompt_version="v1.2", model="qwen2.5:7b"))
+    assert turn.versions.model_dump() == {
+        "prompt_version": "v1.2", "corpus_version": None, "retrieval_config_version": None,
+        "threshold_config_version": None, "model": "qwen2.5:7b",
+    }
+    with pytest.raises(ValidationError):
+        SessionTurnVersions(prompt_version="v1.2", extra_key="x")  # type: ignore[call-arg]
     assert SessionTurnsResponse(session_id=sid, title="Tuổi kết hôn?", turns=[turn]).turns[0].turn_index == 1
     assert SessionDeleteRequest(session_id=sid).session_id == sid
-

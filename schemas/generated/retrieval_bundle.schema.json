@@ -214,6 +214,56 @@
     },
     "MetadataFilters": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "not": {
+            "properties": {
+              "document_id": {
+                "type": "string"
+              },
+              "document_ids": {
+                "type": "array"
+              }
+            },
+            "required": [
+              "document_id",
+              "document_ids"
+            ]
+          }
+        },
+        {
+          "not": {
+            "properties": {
+              "article_id": {
+                "type": "string"
+              },
+              "article_ids": {
+                "type": "array"
+              }
+            },
+            "required": [
+              "article_id",
+              "article_ids"
+            ]
+          }
+        },
+        {
+          "not": {
+            "properties": {
+              "clause_id": {
+                "type": "string"
+              },
+              "clause_ids": {
+                "type": "array"
+              }
+            },
+            "required": [
+              "clause_id",
+              "clause_ids"
+            ]
+          }
+        }
+      ],
       "description": "Serializable exact-match and list-membership filters shared by BM25 and Dense retrieval.",
       "properties": {
         "document_type": {
@@ -301,7 +351,10 @@
             }
           ],
           "default": null,
-          "title": "Document Ids"
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Document Ids",
+          "uniqueItems": true
         },
         "article_ids": {
           "anyOf": [
@@ -316,7 +369,10 @@
             }
           ],
           "default": null,
-          "title": "Article Ids"
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Article Ids",
+          "uniqueItems": true
         },
         "clause_ids": {
           "anyOf": [
@@ -331,7 +387,10 @@
             }
           ],
           "default": null,
-          "title": "Clause Ids"
+          "maxItems": 30,
+          "minItems": 1,
+          "title": "Clause Ids",
+          "uniqueItems": true
         }
       },
       "title": "MetadataFilters",
