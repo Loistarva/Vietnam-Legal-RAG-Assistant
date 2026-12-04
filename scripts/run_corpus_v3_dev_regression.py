@@ -33,7 +33,8 @@ from agent.router.rule_router import Action, RuleRouter  # noqa: E402
 from embedding.dense_retriever import DenseRetriever  # noqa: E402
 from embedding.vector_store import LegalVectorStore, chunk_file_sha256  # noqa: E402
 from reranking.confidence import apply_confidence_threshold, load_confidence_config  # noqa: E402
-from reranking.reranker import build_reranker, load_reranker_config  # noqa: E402
+from reranking.mmr import _tokens  # noqa: E402
+from reranking.reranker import build_reranker, candidate_text, load_reranker_config  # noqa: E402
 from retrieval.hybrid_retriever import (  # noqa: E402
     ElasticsearchBM25Retriever,
     HybridRetriever,
@@ -156,6 +157,44 @@ def _percentile(values: list[float], pct: float) -> float:
     return round(ordered[idx], 2)
 
 
+def _load_manifest(staging_dir: Path) -> dict[str, dict[str, str]]:
+    with (staging_dir / "corpus_final_manifest.csv").open(encoding="utf-8-sig", newline="") as stream:
+        return {row["doc_key"]: row for row in csv.DictReader(stream)}
+
+
+def _check_dev_path(path: Path) -> None:
+    for location in (path, path.resolve()):
+        if any(marker in str(location).casefold() for marker in ("test_positive", "test_negative")):
+            raise ValueError(f"Refusing Test split path: {path}")
+
+
+def _check_dev_id(query_id: str) -> None:
+    if not isinstance(query_id, str) or not query_id.startswith("V2_DEV_"):
+        raise ValueError(f"Expected a V2_DEV_ query ID, got {query_id!r}")
+
+
+def _build_dump_rows(hits: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep citation fields and exact Jaccard token sets without storing the source text."""
+    vocabulary: dict[str, int] = {}
+    rows = []
+    for rank, hit in enumerate(hits[:10], start=1):
+        meta = hit.get("metadata") or {}
+        row = {key: hit.get(key) or meta.get(key) for key in ("chunk_id", "parent_id", "article_id", "clause_id")}
+        matching_keys = ("doc_key", "article_number")
+        row.update({key: hit[key] for key in matching_keys if key in hit})
+        row["metadata"] = {key: meta[key] for key in (*matching_keys, "quoted_articles") if key in meta}
+        source = candidate_text(hit)
+        if not source.strip():
+            raise ValueError(f"{row['chunk_id']}: missing reranked chunk text")
+        # The IDs only need to preserve set intersections within this query.
+        row["mmr_token_ids"] = [
+            vocabulary.setdefault(token, len(vocabulary)) for token in sorted(_tokens(source))
+        ]
+        row.update(rank=rank, reranker_score=hit["reranker_score"])
+        rows.append(row)
+    return rows
+
+
 def _hit_doc_key(hit: dict[str, Any]) -> str:
     meta = hit.get("metadata") or {}
     return str(hit.get("doc_key") or meta.get("doc_key") or "").strip()
@@ -255,22 +294,25 @@ def main() -> int:
     ap.add_argument("--out-dir", type=Path, required=True)
     ap.add_argument("--limit-pos", type=int, default=None)
     ap.add_argument("--limit-neg", type=int, default=None)
+    ap.add_argument("--dump-rerank", type=Path, help="Write the Dev v2 Positive top-10 reranked rows as JSONL")
     args = ap.parse_args()
 
     # Safety guard: refuse any Test split input.
     for p in (args.dev_pos, args.dev_neg):
+        if args.dump_rerank is not None:
+            _check_dev_path(p)
         if "test" in p.name.lower():
             raise ValueError(f"Refusing to run Dev regression on test file: {p}")
 
     settings = load_settings()
     corpus_sha = chunk_file_sha256(args.chunks)
-    manifest = {
-        r["doc_key"]: r
-        for r in csv.DictReader((args.staging_dir / "corpus_final_manifest.csv").open(encoding="utf-8-sig"))
-    }
+    manifest = _load_manifest(args.staging_dir)
 
     dev_pos = _read_jsonl(args.dev_pos)
     dev_neg = _read_jsonl(args.dev_neg)
+    if args.dump_rerank is not None:
+        for item in (*dev_pos, *dev_neg):
+            _check_dev_id(item["id"])
     if args.limit_pos:
         dev_pos = dev_pos[: args.limit_pos]
     if args.limit_neg:
@@ -343,6 +385,7 @@ def main() -> int:
     pos_router_by_group: dict[str, Counter] = defaultdict(Counter)
     hyb_lat_ms: list[float] = []
     rr_lat_ms: list[float] = []
+    dump_records: list[dict[str, Any]] = []
 
     for idx, item in enumerate(dev_pos, start=1):
         qid = item["id"]
@@ -365,6 +408,11 @@ def main() -> int:
             h["reranker_score"] = float(h["score"])
         rr_ms = (time.perf_counter() - t1) * 1000.0
         rr_lat_ms.append(rr_ms)
+        if args.dump_rerank is not None:
+            dump_records.append({
+                "query_id": qid, "domain_group": item["domain_group"], "as_of_date": as_of,
+                "rows": _build_dump_rows(rr_hits),
+            })
 
         tv_v, tv_t = _check_tvr(hyb_hits, as_of)
         pos_tvr_valid += tv_v
@@ -420,6 +468,12 @@ def main() -> int:
                 f"ConfPass={pos_conf_pass}/{idx} ({time.perf_counter() - t_start:.1f}s)",
                 flush=True,
             )
+
+    if args.dump_rerank is not None:
+        args.dump_rerank.parent.mkdir(parents=True, exist_ok=True)
+        with args.dump_rerank.open("w", encoding="utf-8") as stream:
+            for record in dump_records:
+                stream.write(json.dumps(record, ensure_ascii=False) + "\n")
 
     # ---- Evaluate 60 Dev Negative ----
     print(f"[3/4] Running {len(dev_neg)} Dev v2 Negative queries...")
