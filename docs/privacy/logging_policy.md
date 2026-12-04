@@ -19,3 +19,11 @@ Known false positives include non-sensitive standalone numeric references that m
 Use a restricted local destination, one process per path. Keep real runtime logs outside Git; `logs/` remains ignored. The only versioned exception is the explicitly staged synthetic `logs/sample_request.jsonl`, generated from fake metadata and checked against the canonical schema.
 
 The deployment owner sets access control, retention and rotation before enabling persistent logging. Do not interpret this module as approving production PII persistence. Health diagnostics carry fixed codes and counters, never raw exception text, event payload, destination path or credentials. Review queue drops/write failures using `stats`; logging failure must not change the user-facing answer.
+
+## Session storage and retention (FR7.2, FR7.4, NFR7.1)
+
+- When Session Manager is enabled (`configs/sessions.yaml`), production logs record only the HMAC digest `session_hash` (`sh_<16 hex>` keyed by `LEGAL_RAG_SESSION_HASH_KEY`, >= 32 characters in live mode) and never the raw `session_id` (`FR7.1-AC3`).
+- Session history is stored outside Git in SQLite (`LEGAL_RAG_SESSION_DB`, default `data/runtime/sessions.sqlite3`, ignored via `.gitignore`) with `PRAGMA foreign_keys = ON` and `PRAGMA journal_mode = WAL`.
+- User input and generated/policy messages (`question`, `effective_query`, `answer`, `clarification`, `abstention_message`, `error.message`) are PII-masked before writing (`[REDACTED_EMAIL]`, `[REDACTED_PHONE]`, `[REDACTED_ID]`); public legal evidence excerpts (`evidence.content`) are kept verbatim.
+- Sessions expire after `session_ttl_days` (default 30 days) and can be hard-deleted immediately via `POST /api/v1/sessions/delete` (`ON DELETE CASCADE`). Expired sessions are purged on API startup and both expired sessions and JSONL log files older than `log_retention_days` (default 30 days) are purged via `python scripts/purge_expired.py`.
+- Enabling persistent session storage for real end users requires legal/privacy review sign-off (`NFR7.3`).

@@ -755,6 +755,311 @@
         "title": "MappedCitation",
         "type": "object"
       },
+      "SessionDeleteRequest": {
+        "additionalProperties": false,
+        "description": "POST /api/v1/sessions/delete request body (FR7.4, FR7.5, week14_v1.0).",
+        "properties": {
+          "schema_version": {
+            "default": "week14_v1.0",
+            "enum": [
+              "week10_v1.0",
+              "week10_v1.1",
+              "week14_v1.0"
+            ],
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^s_[A-Za-z0-9_-]{32}$",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "SessionDeleteRequest",
+        "type": "object"
+      },
+      "SessionLookupRequest": {
+        "additionalProperties": false,
+        "description": "POST /api/v1/sessions/lookup request body (FR7.5, week14_v1.0).",
+        "properties": {
+          "schema_version": {
+            "default": "week14_v1.0",
+            "enum": [
+              "week10_v1.0",
+              "week10_v1.1",
+              "week14_v1.0"
+            ],
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "session_ids": {
+            "items": {
+              "pattern": "^s_[A-Za-z0-9_-]{32}$",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Session Ids",
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "session_ids"
+        ],
+        "title": "SessionLookupRequest",
+        "type": "object"
+      },
+      "SessionLookupResponse": {
+        "additionalProperties": false,
+        "description": "POST /api/v1/sessions/lookup response body (FR7.5, week14_v1.0).",
+        "properties": {
+          "schema_version": {
+            "default": "week14_v1.0",
+            "enum": [
+              "week10_v1.0",
+              "week10_v1.1",
+              "week14_v1.0"
+            ],
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/SessionSummary"
+            },
+            "title": "Sessions",
+            "type": "array"
+          }
+        },
+        "title": "SessionLookupResponse",
+        "type": "object"
+      },
+      "SessionSummary": {
+        "additionalProperties": false,
+        "description": "Metadata summary of one active session (FR7.5, week14_v1.0).",
+        "properties": {
+          "created_at": {
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?(Z|[+-]([01]\\d|2[0-3]):[0-5]\\d)?$",
+            "title": "Created At",
+            "type": "string"
+          },
+          "last_turn_at": {
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?(Z|[+-]([01]\\d|2[0-3]):[0-5]\\d)?$",
+            "title": "Last Turn At",
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^s_[A-Za-z0-9_-]{32}$",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "title": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Title",
+            "type": "string"
+          },
+          "turn_count": {
+            "minimum": 0.0,
+            "title": "Turn Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "title",
+          "created_at",
+          "last_turn_at",
+          "turn_count"
+        ],
+        "title": "SessionSummary",
+        "type": "object"
+      },
+      "SessionTurn": {
+        "additionalProperties": false,
+        "description": "One stored conversation turn returned by /api/v1/sessions/turns (FR7.2, FR7.5).",
+        "properties": {
+          "asked_at": {
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,6})?(Z|[+-]([01]\\d|2[0-3]):[0-5]\\d)?$",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "clarification_round": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Clarification Round",
+            "type": "integer"
+          },
+          "display": {
+            "additionalProperties": true,
+            "title": "Display",
+            "type": "object"
+          },
+          "query_id": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Query Id",
+            "type": "string"
+          },
+          "question": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Question",
+            "type": "string"
+          },
+          "turn_index": {
+            "minimum": 1.0,
+            "title": "Turn Index",
+            "type": "integer"
+          },
+          "versions": {
+            "$ref": "#/components/schemas/SessionTurnVersions"
+          }
+        },
+        "required": [
+          "turn_index",
+          "query_id",
+          "asked_at",
+          "question",
+          "display",
+          "versions"
+        ],
+        "title": "SessionTurn",
+        "type": "object"
+      },
+      "SessionTurnVersions": {
+        "additionalProperties": false,
+        "description": "Configuration versions stored with a turn (FR7.2 versions_json); null when the branch ran no RAG.",
+        "properties": {
+          "corpus_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corpus Version"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "retrieval_config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retrieval Config Version"
+          },
+          "threshold_config_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold Config Version"
+          }
+        },
+        "title": "SessionTurnVersions",
+        "type": "object"
+      },
+      "SessionTurnsRequest": {
+        "additionalProperties": false,
+        "description": "POST /api/v1/sessions/turns request body (FR7.5, week14_v1.0).",
+        "properties": {
+          "schema_version": {
+            "default": "week14_v1.0",
+            "enum": [
+              "week10_v1.0",
+              "week10_v1.1",
+              "week14_v1.0"
+            ],
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^s_[A-Za-z0-9_-]{32}$",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "SessionTurnsRequest",
+        "type": "object"
+      },
+      "SessionTurnsResponse": {
+        "additionalProperties": false,
+        "description": "POST /api/v1/sessions/turns response body (FR7.5, week14_v1.0).",
+        "properties": {
+          "schema_version": {
+            "default": "week14_v1.0",
+            "enum": [
+              "week10_v1.0",
+              "week10_v1.1",
+              "week14_v1.0"
+            ],
+            "title": "Schema Version",
+            "type": "string"
+          },
+          "session_id": {
+            "pattern": "^s_[A-Za-z0-9_-]{32}$",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "title": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Title",
+            "type": "string"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/SessionTurn"
+            },
+            "title": "Turns",
+            "type": "array"
+          }
+        },
+        "required": [
+          "session_id",
+          "title"
+        ],
+        "title": "SessionTurnsResponse",
+        "type": "object"
+      },
       "ValidationDetail": {
         "additionalProperties": false,
         "properties": {
@@ -991,6 +1296,207 @@
         "summary": "Kiểm tra API còn sống (không gọi Retrieval hay LLM, không cần API key)",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/sessions/delete": {
+      "post": {
+        "operationId": "delete_api_v1_sessions_delete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Delete",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/v1/sessions/lookup": {
+      "post": {
+        "operationId": "lookup_api_v1_sessions_lookup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionLookupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionLookupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Lookup",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/v1/sessions/turns": {
+      "post": {
+        "operationId": "turns_api_v1_sessions_turns_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionTurnsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionTurnsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
+        "summary": "Turns",
+        "tags": [
+          "sessions"
         ]
       }
     }

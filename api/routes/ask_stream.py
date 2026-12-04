@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import queue as sync_queue
 import threading
 import time
 from collections.abc import AsyncIterator
@@ -32,15 +33,17 @@ from fastapi.responses import StreamingResponse
 from api.dependencies import get_service, get_slots, validated_ask_request
 from api.errors import ApiError, router_input_details
 from api.rate_limit import enforce_ask_rate_limit
-from api.routes.ask import ASK_RESPONSES
+from api.routes.ask import ASK_RESPONSES, begin_session, session_events
 from api.security.api_key_guard import require_api_key
 from orchestration.ask_service import AskService, InvalidAskRequest
-from orchestration.events import StageEmitter
 from schemas.models import SCHEMA_VERSION, AskRequest, LogEvent
+from sessions.hashing import generate_session_id
 
 router = APIRouter(prefix="/api/v1")
 
 SSE_VERSION = "sse_v2"
+# How long the worker keeps its pipeline slot waiting for the stream to confirm the client is there.
+TURN_DECISION_TIMEOUT_S = 30.0
 PHASES = {"router": "routing", "retrieval": "retrieving", "rerank": "reranking", "confidence": "reranking",
           "context": "generating",
           "llm": "generating", "citation": "validating", "gate": "validating"}
@@ -74,20 +77,40 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
                      service: AskService = Depends(get_service),
                      slots: threading.BoundedSemaphore = Depends(get_slots)) -> StreamingResponse:
     query_id = request.state.query_id
-    log = StageEmitter(query_id, service.sink, context={"session_id": body.session_id})
+    manager = request.app.state.session_manager
+    new_session_id = generate_session_id() if manager and body.session_id is None else None
+    sid = body.session_id or new_session_id
+    log = session_events(request, body, service, manager.hash_session_id(sid) if manager and sid else None)
     started = time.perf_counter()
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue = asyncio.Queue()
+
+    # FR7 spec 4.4: a turn is stored only when its final event is sent. The stream decides (client
+    # still connected) and the worker records inside its slot, so a queued request on the same
+    # session reads the updated turn_count; the stream sends the final event after the record.
+    keep_turn: sync_queue.Queue = sync_queue.Queue(maxsize=1)
+
+    def client_keeps_turn() -> bool:
+        try:
+            loop.call_soon_threadsafe(queue.put_nowait, ("ready", None))
+            return keep_turn.get(timeout=TURN_DECISION_TIMEOUT_S)
+        except (RuntimeError, sync_queue.Empty):  # loop closed or stream gone without answering
+            return False
 
     def work() -> None:
         outcome = None
         try:
             with slots:
-                outcome = service.run(body, query_id=query_id, sink=_QueueSink(loop, queue))
+                context = begin_session(request, body, new_session_id=new_session_id)
+                kwargs = {"session_context": context} if context else {}
+                outcome = service.run(body, query_id=query_id, sink=_QueueSink(loop, queue), **kwargs)
+                if context and client_keeps_turn():
+                    manager.record_turn(context, body, outcome, log)
         except InvalidAskRequest as exc:
             outcome = exc
             log.emit("api", "stream_failed", "error", error_code="INVALID_REQUEST", reason_code=exc.reason_code)
         except Exception as exc:  # noqa: BLE001 - reported as an error event without details
+            outcome = None
             log.emit("api", "stream_failed", "error", error_code="INTERNAL_ERROR", error_type=type(exc).__name__)
         try:
             loop.call_soon_threadsafe(queue.put_nowait, ("final", outcome))
@@ -101,7 +124,8 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
         seq = 0
         seen: set[str] = set()
         finished = False
-        log.emit("api", "request_received", "accepted", request_id=body.request_id, session_id=body.session_id,
+        decided = False
+        log.emit("api", "request_received", "accepted", request_id=body.request_id,
                  transport="sse")
         try:
             yield format_sse("status", seq, {"schema_version": SCHEMA_VERSION, "sse_version": SSE_VERSION,
@@ -110,6 +134,13 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
             loop.run_in_executor(None, work)
             while True:
                 kind, item = await queue.get()
+                if kind == "ready":
+                    decided = True
+                    connected = not await request.is_disconnected()
+                    keep_turn.put_nowait(connected)
+                    if not connected:
+                        return
+                    continue
                 if kind == "stage":
                     phase = PHASES.get(item.stage)
                     if phase is None or phase in seen:
@@ -129,6 +160,8 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
                                     message="Hệ thống gặp lỗi khi xử lý request").model_dump(mode="json")
                     final_status = "ERROR"
                 else:
+                    if not decided and await request.is_disconnected():
+                        return
                     response = item.response
                     data = response.model_dump(mode="json")
                     final_status = response.status
@@ -140,6 +173,8 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
                 yield format_sse("error" if final_status == "ERROR" else "final", seq, data)
                 return
         finally:
+            if not decided:
+                keep_turn.put_nowait(False)
             if not finished:
                 log.emit("api", "client_disconnected", "cancelled", duration_ms=elapsed(), transport="sse")
 

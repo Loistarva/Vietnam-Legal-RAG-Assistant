@@ -24,6 +24,7 @@ from api.security.api_key_guard import require_api_key
 from orchestration.ask_service import AskService
 from orchestration.events import StageEmitter
 from schemas.models import SCHEMA_VERSION, AskRequest, AskResponse, SchemaVersionType
+from sessions.manager import SessionContext
 
 router = APIRouter(prefix="/api/v1")
 
@@ -50,6 +51,20 @@ def health(request: Request) -> HealthResponse:
     return HealthResponse(status="ok", pipeline_ready=getattr(request.app.state, "ask_service", None) is not None)
 
 
+def begin_session(request: Request, body: AskRequest, *, new_session_id: str | None = None) -> SessionContext | None:
+    manager = request.app.state.session_manager
+    if manager:
+        return manager.begin_turn(body.session_id, max_query_chars=request.app.state.api_settings.max_query_chars,
+                                  new_session_id=new_session_id)
+    return None
+
+
+def session_events(request: Request, body: AskRequest, service: AskService, session_hash: str | None) -> StageEmitter:
+    metadata = {"session_hash": session_hash} if session_hash is not None else {"session_id": body.session_id}
+    request.state.event_context = metadata
+    return StageEmitter(request.state.query_id, service.sink, context=metadata)
+
+
 @router.post("/ask", response_model=AskResponse, responses=ASK_RESPONSES, tags=["ask"],
              dependencies=[Depends(require_api_key)],
              summary="Hỏi đáp pháp luật Hôn nhân và gia đình",
@@ -62,10 +77,14 @@ def ask(request: Request, body: AskRequest = Depends(validated_ask_request),
         slots: threading.BoundedSemaphore = Depends(get_slots)) -> JSONResponse:
     started = time.perf_counter()
     query_id = request.state.query_id
-    events = StageEmitter(query_id, service.sink, context={"session_id": body.session_id})
-    events.emit("api", "request_received", "accepted", request_id=body.request_id)
     with slots:
-        outcome = service.run(body, query_id=query_id)
+        context = begin_session(request, body)
+        events = session_events(request, body, service, context.session_hash if context else None)
+        events.emit("api", "request_received", "accepted", request_id=body.request_id)
+        kwargs = {"session_context": context} if context else {}
+        outcome = service.run(body, query_id=query_id, **kwargs)
+        if context:
+            request.app.state.session_manager.record_turn(context, body, outcome, events)
     response = outcome.response
     status_code = 200 if response.status != "ERROR" else ERROR_HTTP_STATUS.get(response.error_code or "", 500)
     events.emit("api", "request_completed", response.status, duration_ms=(time.perf_counter() - started) * 1000.0,

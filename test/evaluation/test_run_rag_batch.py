@@ -452,3 +452,57 @@ def test_run_manifest_rejects_resume_with_changed_signature(tmp_path):
     from scripts.run_rag_batch import prepare_run_manifest
     with pytest.raises(BatchInputError, match="không khớp"):
         prepare_run_manifest(manifest_path, {"run_signature_sha256": "new"}, results_path)
+
+
+@pytest.mark.req("FR8.9-AC8")
+@pytest.mark.parametrize("registered", [True, False])
+def test_manifest_names_release_of_configured_corpus(tmp_path, registered):
+    import hashlib
+
+    import yaml
+
+    from scripts.run_rag_batch import ROOT, build_run_manifest
+
+    chunks = tmp_path / "release_chunks.jsonl"
+    chunks.write_bytes(b'{"chunk_id": "c1"}\r\n')
+    sha = hashlib.sha256(b'{"chunk_id": "c1"}\n').hexdigest()
+    config = yaml.safe_load((ROOT / "retrieval/config.yaml").read_text(encoding="utf-8"))
+    config["retrieval"]["corpus_path"] = str(chunks)
+    retrieval_config = tmp_path / "retrieval_config.yaml"
+    retrieval_config.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+    registry = tmp_path / "corpus_releases.json"
+    registry.write_text(json.dumps([{"release_id": "corpus_test_release",
+                                     "corpus_sha256": sha if registered else "0" * 64}]), encoding="utf-8")
+    ids_file = tmp_path / "ids.txt"
+    ids_file.write_text("HN_001\n", encoding="utf-8")
+    bench_file = tmp_path / "queries_dev.json"
+    bench_file.write_text('[{"id":"HN_001","question":"Q?","as_of_date":"2026-01-01"}]', encoding="utf-8")
+    manifest = build_run_manifest(ids_file, bench_file, "dummy:runner", tmp_path / "results.jsonl",
+                                  registry_path=registry, retrieval_config=retrieval_config)
+    assert manifest["corpus_sha256"] == sha
+    assert manifest["corpus_release_id"] == ("corpus_test_release" if registered else None)
+
+
+@pytest.mark.req("FR8.9-AC8")
+@pytest.mark.parametrize("damage", ["no_corpus_path", "bad_yaml", "bad_registry", "registry_without_sha"])
+def test_manifest_stops_instead_of_naming_a_default_corpus(tmp_path, damage):
+    import yaml
+
+    from scripts.run_rag_batch import ROOT, build_run_manifest
+
+    config = yaml.safe_load((ROOT / "retrieval/config.yaml").read_text(encoding="utf-8"))
+    if damage == "no_corpus_path":
+        del config["retrieval"]["corpus_path"]
+    retrieval_config = tmp_path / "retrieval_config.yaml"
+    text = yaml.safe_dump(config, allow_unicode=True)
+    retrieval_config.write_text(text + ("\n: [" if damage == "bad_yaml" else ""), encoding="utf-8")
+    registry = tmp_path / "corpus_releases.json"
+    registry.write_text({"bad_registry": "[{", "registry_without_sha": '[{"release_id": "x"}]'}.get(damage, "[]"),
+                        encoding="utf-8")
+    ids_file = tmp_path / "ids.txt"
+    ids_file.write_text("HN_001\n", encoding="utf-8")
+    bench_file = tmp_path / "queries_dev.json"
+    bench_file.write_text('[{"id":"HN_001","question":"Q?","as_of_date":"2026-01-01"}]', encoding="utf-8")
+    with pytest.raises(BatchInputError):
+        build_run_manifest(ids_file, bench_file, "dummy:runner", tmp_path / "results.jsonl",
+                           registry_path=registry, retrieval_config=retrieval_config)

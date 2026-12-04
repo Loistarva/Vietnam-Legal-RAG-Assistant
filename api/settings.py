@@ -32,6 +32,7 @@ class ApiSettings:
     max_concurrency: int = 1
     rate_limit_config: Path = DEFAULT_RATE_LIMIT_CONFIG
     rate_limit_enabled: bool | None = None
+    sessions_enabled: bool | None = None
 
     def __post_init__(self) -> None:
         if self.env not in ("development", "production"):
@@ -49,7 +50,12 @@ class ApiSettings:
         switches = {"": None, "true": True, "1": True, "false": False, "0": False}
         if override not in switches:
             raise ValueError("LEGAL_RAG_RATE_LIMIT must be true, false, 1 or 0")
+        session_switches = {**switches, "on": True, "off": False}
+        session_override = env.get("LEGAL_RAG_SESSIONS_ENABLED", "").strip().lower()
+        if session_override not in session_switches:
+            raise ValueError("Invalid LEGAL_RAG_SESSIONS_ENABLED")
         return cls(
+            sessions_enabled=session_switches[session_override],
             api_keys=env.get("LEGAL_RAG_API_KEYS", ""),
             env=(env.get("LEGAL_RAG_ENV", "").strip().lower() or "development"),  # type: ignore[arg-type]
             cors_origins=origins,

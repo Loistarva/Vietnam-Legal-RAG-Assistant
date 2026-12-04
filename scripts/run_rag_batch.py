@@ -450,18 +450,35 @@ def preflight_ollama() -> dict[str, Any]:
     }
 
 
+def _configured_corpus_path(retrieval_config: Path) -> Path:
+    """Corpus the run actually opens (``retrieval.corpus_path``), so the manifest names the active release."""
+    import yaml
+
+    try:
+        value = yaml.safe_load(retrieval_config.read_text(encoding="utf-8"))["retrieval"]["corpus_path"]
+    except (OSError, TypeError, KeyError, yaml.YAMLError) as exc:
+        # No default: the manifest must name the corpus the run opens, or stop (no silent fallback).
+        raise BatchInputError(f"Không đọc được retrieval.corpus_path trong {retrieval_config}: {exc!r}") from None
+    if not isinstance(value, str) or not value.strip():
+        raise BatchInputError(f"retrieval.corpus_path trong {retrieval_config} rỗng")
+    path = Path(value)
+    return path if path.is_absolute() else ROOT / path
+
+
 def build_run_manifest(input_path: Path, benchmark_path: Path, runner: str,
                        results_path: Path,
                        runtime_snapshot: dict[str, Any] | None = None,
                        *, rerank_config: Path | None = None,
                        confidence_config: Path | None = None,
-                       metadata_extraction_enabled: bool = False) -> dict[str, Any]:
+                       registry_path: Path | None = None,
+                       metadata_extraction_enabled: bool = False,
+                       retrieval_config: Path | None = None) -> dict[str, Any]:
     from reranking.confidence import load_confidence_config, load_mmr_config
     from reranking.reranker import load_reranker_config
-    retrieval_config = ROOT / "retrieval/config.yaml"
+    retrieval_config = retrieval_config or (ROOT / "retrieval/config.yaml")
     rerank_config = rerank_config or (ROOT / "reranking/config.yaml")
     confidence_config = confidence_config or (ROOT / "reranking/confidence.yaml")
-    corpus = ROOT / "data/chunking_output/chunks.jsonl"
+    corpus = _configured_corpus_path(retrieval_config)
     try:
         git_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, check=True,
                                  capture_output=True, text=True).stdout.strip()
@@ -488,6 +505,15 @@ def build_run_manifest(input_path: Path, benchmark_path: Path, runner: str,
         corpus_sha = chunk_file_sha256(corpus)
     except (OSError, FileNotFoundError):
         corpus_sha = None
+    registry = registry_path or ROOT / "data/reference/corpus_releases.json"
+    release_id = None
+    if corpus_sha and registry.is_file():
+        try:
+            records = json.loads(registry.read_text(encoding="utf-8"))
+            release_id = next((r["release_id"] for r in records
+                               if r["corpus_sha256"] == corpus_sha), None)
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            raise BatchInputError(f"Sổ release {registry} hỏng: {exc!r}") from None
     required_files = (input_path, benchmark_path, retrieval_config, rerank_config, confidence_config)
     missing = [str(path) for path in required_files if not path.is_file()]
     if missing:
@@ -523,7 +549,7 @@ def build_run_manifest(input_path: Path, benchmark_path: Path, runner: str,
     }
     signature = hashlib.sha256(json.dumps(stable, sort_keys=True, separators=(",", ":"))
                                .encode("utf-8")).hexdigest()
-    return {"manifest_version": "d4.6.run_manifest.v2", **stable,
+    return {"manifest_version": "d4.6.run_manifest.v2", **stable, "corpus_release_id": release_id,
             "run_signature_sha256": signature}
 
 

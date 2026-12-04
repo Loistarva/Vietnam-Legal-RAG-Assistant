@@ -121,8 +121,9 @@ def main() -> None:
 
     if "messages" not in st.session_state:
         st.session_state.messages = []
-    if "session_id" not in st.session_state:
-        st.session_state.session_id = _new_id("session")
+    if st.sidebar.button("Cuộc trò chuyện mới"):
+        st.session_state.pop("session_id", None)
+        st.session_state.messages = []
 
     with st.sidebar:
         st.subheader("Kết nối")
@@ -132,6 +133,10 @@ def main() -> None:
             api_environment = st.radio("Môi trường API", ["Local", "Cloud"], index=0)
         api_url = config.cloud_api_url if api_environment == "Cloud" else config.local_api_url
         missing_cloud_url = mode == "API" and api_environment == "Cloud" and not api_url
+        connection = (mode, api_url if mode == "API" else config.mock_url)
+        if st.session_state.get("session_connection") != connection:
+            st.session_state.pop("session_id", None)
+            st.session_state.session_connection = connection
         if missing_cloud_url:
             st.warning("Chưa cấu hình LEGAL_RAG_CLOUD_API_URL cho API Cloud.")
         st.markdown("**Thời điểm áp dụng pháp luật**")
@@ -172,6 +177,7 @@ def main() -> None:
         st.text(question)
 
     request_id = _new_id("req")
+    session_args = {"session_id": st.session_state["session_id"]} if st.session_state.get("session_id") else {}
     selected_date_text = selected_date.isoformat() if selected_date else None
     with st.chat_message("assistant"):
         with st.status("Đang xử lý câu hỏi…", expanded=False) as status_box:
@@ -181,6 +187,7 @@ def main() -> None:
                         result = api_ask(
                             question,
                             api_url=config.mock_url,
+                            **session_args,
                             as_of_date=selected_date_text,
                             request_id=request_id,
                             timeout_seconds=config.request_timeout_seconds,
@@ -203,11 +210,18 @@ def main() -> None:
                         api_url=api_url,
                         api_key=config.api_key,
                         as_of_date=selected_date_text,
-                        session_id=st.session_state.session_id,
+                        **session_args,
                         request_id=request_id,
                         timeout_seconds=config.request_timeout_seconds,
                         on_status=update_progress,
                     )
+                if result.get("session_id") is not None:
+                    st.session_state["session_id"] = result["session_id"]
+                elif result.get("error_code") == "SESSION_NOT_FOUND" or (
+                    "session_id" in result and result.get("status") != "ERROR"
+                ):
+                    # The server answered but did not keep the id (unknown or expired): start a new session.
+                    st.session_state.pop("session_id", None)
                 status_box.update(label="Đã nhận phản hồi", state="complete")
                 render_result(result)
                 _append_message("assistant", payload=result)
@@ -223,6 +237,8 @@ def main() -> None:
                 status_box.update(label="Yêu cầu API thất bại", state="error")
                 message = "Không gọi được API. Hãy kiểm tra URL và trạng thái backend."
                 if isinstance(exc, APIRequestError):
+                    if exc.error_code == "SESSION_NOT_FOUND":
+                        st.session_state.pop("session_id", None)
                     if exc.error_code == "RATE_LIMITED":
                         message = str(exc)
                     else:
