@@ -147,13 +147,16 @@ Lượt mới trong phiên có trạng thái chờ làm rõ, round_hiện_tại 
             không ghép; xử lý câu mới như câu độc lập; trace clarification.compose_skipped = "too_long";
             lượt này vẫn thuộc chuỗi làm rõ: bước 5 vẫn tính round từ lượt đang chờ và giữ clarification_root
             (không thì người dùng gửi câu trả lời dài sẽ bị hỏi lại vô hạn)
-  3. as_of_date, theo thứ tự (cùng thứ tự ưu tiên với một lượt `resolve_interactive_as_of_date`: ngày nêu trong câu hỏi trước, ngày chọn trên UI sau):
+  3. as_of_date, theo thứ tự (cùng thứ tự `query_text → user_input` của FR2.1 và `resolve_interactive_as_of_date`: ngày viết trong hội thoại trước, ngày chọn trên UI sau; trong hội thoại, ngày mới nhất thắng):
        a. extract_question_as_of_date(reply) — câu trả lời đứng riêng (query_text);
-       b. extract_question_as_of_date(base_query) (query_text);
+       b. as_of_date của lượt liền trước nếu nguồn = query_text (ngày đã resolve gần nhất);
        c. request.as_of_date nếu có, qua normalize_as_of_date (user_input);
-       d. as_of_date và nguồn của lượt liền trước nếu nguồn ∈ {query_text, user_input};
+       d. as_of_date của lượt liền trước nếu nguồn = user_input;
        e. ngày hệ thống (system_today).
+     Không trích lại ngày từ base_query: lượt gốc đã trích ngày của câu gốc theo FR2.1 và ngày đó đi tiếp qua bước b;
+     trích lại sẽ đưa ngày của câu gốc đè lên ngày người dùng đã đính chính ở vòng sau.
      Ví dụ: lượt 1 hỏi "... năm 2010 ..." khi UI đang chọn hôm nay thì dùng 2010; câu trả lời làm rõ ở lượt 2 vẫn dùng 2010 dù UI gửi lại ngày hôm nay.
+     Lượt 1 "Năm 2011 …", lượt 2 bổ sung "Năm 2012 chúng tôi đăng ký kết hôn" (2012), lượt 3 "Có đăng ký kết hôn tại UBND" không nêu ngày: lượt 3 vẫn dùng 2012.
      Lý do tách (a) khỏi câu ghép: mẫu năm `^\s*năm\s+YYYY` trong `retrieval/temporal.py::_YEAR_CONTEXTS`
      chỉ khớp ở đầu chuỗi, nên "Năm 2012 chúng tôi đăng ký kết hôn" nằm ở dòng 2 của câu ghép sẽ không được đọc
      (đã kiểm 30/11). Không sửa mẫu của FR2.1 trong spec này.
@@ -239,6 +242,7 @@ Lượt mới trong phiên có trạng thái chờ làm rõ, round_hiện_tại 
 - **FR3.5-AC4** Given câu ghép dài hơn 2.000 ký tự, Then không ghép, câu mới xử lý độc lập, trace `clarification.compose_skipped = "too_long"`; nếu kết quả lại là NEEDS_CLARIFICATION thì `clarification_round` = vòng đang chờ + 1 và vượt `max_clarification_rounds` vẫn ra `CLARIFICATION_LIMIT`.
 - **FR3.5-AC5** Given đang chờ làm rõ và lượt gốc có `as_of_date_source = user_input` `2015-06-01`, When câu trả lời không nêu ngày và request không gửi `as_of_date`, Then lượt mới dùng `2015-06-01` với nguồn `user_input`.
 - **FR3.5-AC6** Given lượt 1 "... năm 2010 ..." trả NEEDS_CLARIFICATION và request ở cả hai lượt gửi `as_of_date` = ngày hôm nay, When câu trả lời làm rõ không nêu ngày, Then lượt 2 dùng `2010-12-31` với nguồn `query_text` (mục 4.5 bước 3b đứng trước 3c).
+- **FR3.5-AC7** Given lượt 1 "Năm 2011 …" trả NEEDS_CLARIFICATION, lượt 2 bổ sung "Năm 2012 chúng tôi đăng ký kết hôn" và lại trả NEEDS_CLARIFICATION, When lượt 3 bổ sung "Có đăng ký kết hôn tại UBND" (không nêu ngày, request không gửi `as_of_date`), Then lượt 3 dùng `2012-12-31` với nguồn `query_text`, không quay về `2011-12-31`. Given đang chờ làm rõ và request gửi `as_of_date = 2016-01-01` từ UI, When câu trả lời nêu "năm 2012", Then lượt mới dùng `2012-12-31` với nguồn `query_text` (mục 4.5 bước 3a đứng trước 3c).
 - **FR7.4-AC1** Given `POST /sessions/delete` với một mã đang có trên `SqliteSessionStore`, Then 204; sau đó `lookup` không trả mã đó, `turns` trả 404 `SESSION_NOT_FOUND`, truy vấn trực tiếp bảng `turns` trong SQLite trả 0 dòng cho phiên đó (`PRAGMA foreign_keys = ON` + `ON DELETE CASCADE`).
 - **FR7.4-AC2** Given mã không tồn tại, Then `delete` vẫn 204.
 - **FR7.5-AC1** Given 3 mã (1 còn hạn, 1 hết hạn, 1 chưa từng có), When `lookup`, Then trả đúng 1 `SessionSummary`; thứ tự theo `last_turn_at` giảm dần khi có nhiều phiên.
