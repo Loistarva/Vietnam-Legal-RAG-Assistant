@@ -822,10 +822,12 @@
         "description": "Metadata summary of one active session (FR7.5, week14_v1.0).",
         "properties": {
           "created_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})?$",
             "title": "Created At",
             "type": "string"
           },
           "last_turn_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})?$",
             "title": "Last Turn At",
             "type": "string"
           },
@@ -836,6 +838,7 @@
           },
           "title": {
             "minLength": 1,
+            "pattern": "\\S",
             "title": "Title",
             "type": "string"
           },
@@ -860,6 +863,7 @@
         "description": "One stored conversation turn returned by /api/v1/sessions/turns (FR7.2, FR7.5).",
         "properties": {
           "asked_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})?$",
             "title": "Asked At",
             "type": "string"
           },
@@ -876,11 +880,13 @@
           },
           "query_id": {
             "minLength": 1,
+            "pattern": "\\S",
             "title": "Query Id",
             "type": "string"
           },
           "question": {
             "minLength": 1,
+            "pattern": "\\S",
             "title": "Question",
             "type": "string"
           },
@@ -1014,6 +1020,7 @@
           },
           "title": {
             "minLength": 1,
+            "pattern": "\\S",
             "title": "Title",
             "type": "string"
           },
