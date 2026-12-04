@@ -391,7 +391,7 @@ def test_prepare_batch_refuses_consumed_id_with_different_hash(tmp_path, monkeyp
     assert "HN_001" in str(exc.value)
 
 
-@pytest.mark.req("FR3.2-AC11")
+@pytest.mark.req("FR3.2-AC13")
 @pytest.mark.parametrize("split", ["dev", ""])
 def test_prepare_batch_refuses_consumed_id_relabelled_as_dev(tmp_path, split):
     benchmark = tmp_path / "queries_dev.json"

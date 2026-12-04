@@ -45,19 +45,19 @@ def test_helper_refuses_whole_frozen_test_file():
         freeze.require_queries_not_consumed(queries)
 
 
-@pytest.mark.req("FR3.2-AC11")
+@pytest.mark.req("FR3.2-AC13")
 def test_run_retrieval_refuses_consumed_ids_even_with_allow_flag(disguised_file):
     with pytest.raises(run_retrieval.InputError, match="D-12"):
         run_retrieval.read_queries(disguised_file, allow_test_split=True)
 
 
-@pytest.mark.req("FR3.2-AC11")
+@pytest.mark.req("FR3.2-AC13")
 def test_dev_retrieval_refuses_consumed_ids(disguised_file):
     with pytest.raises(ValueError, match="D-12"):
         run_dev_retrieval.read_queries(disguised_file)
 
 
-@pytest.mark.req("FR3.2-AC11")
+@pytest.mark.req("FR3.2-AC13")
 def test_zero_shot_refuses_consumed_ids_before_gateway(disguised_file, tmp_path, monkeypatch):
     def no_gateway(*args, **kwargs):
         raise AssertionError("gateway must not be built for a consumed Test set")
@@ -68,7 +68,7 @@ def test_zero_shot_refuses_consumed_ids_before_gateway(disguised_file, tmp_path,
     assert not (tmp_path / "out.jsonl").exists()
 
 
-@pytest.mark.req("FR3.2-AC11")
+@pytest.mark.req("FR3.2-AC13")
 def test_test30_precompute_run_phase_refuses_consumed_set(tmp_path, monkeypatch):
     monkeypatch.setattr(precompute, "check_inputs", lambda paths: (_rows(CONSUMED_ID), {}))
 
@@ -81,7 +81,7 @@ def test_test30_precompute_run_phase_refuses_consumed_set(tmp_path, monkeypatch)
                              None, reranked=False)
 
 
-@pytest.mark.req("FR3.2-AC11")
+@pytest.mark.req("FR3.2-AC13")
 def test_read_only_scoring_skips_d12_but_rerun_path_keeps_it(monkeypatch):
     monkeypatch.setattr(freeze, "check_test_freeze_hashes", lambda *args: freeze.load_consumed_test_sets()[0]["questions_sha256"])
     monkeypatch.setattr(freeze, "_require_committed", lambda paths: "abc123")
