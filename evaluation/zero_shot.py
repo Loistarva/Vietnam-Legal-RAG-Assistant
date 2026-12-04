@@ -18,6 +18,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from generation.prompt_builder import PROMPT_A_VERSION, build_zero_shot_prompt
+from evaluation.test_run_freeze import require_queries_not_consumed
 from model_gateway.llm_gateway import DEFAULT_CONFIG_PATH, QwenGateway
 
 RUN_MODE = "A_zero_shot"
@@ -289,6 +290,7 @@ def run_benchmark(
     """
     del model
     questions = load_questions(questions_path)
+    require_queries_not_consumed(questions)  # D-12: a consumed Test set is never answered again
     manifest_path = manifest_path_for(output_path)
     existing = [path for path in (output_path, manifest_path) if path.exists()]
     if existing and not overwrite:

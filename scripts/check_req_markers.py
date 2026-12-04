@@ -14,6 +14,8 @@ BASE_ROW = re.compile(rf"^\s*\|\s*({BASE_CODE})\s*\|")
 AC_BULLET = re.compile(rf"^\s*-\s+\*\*({BASE_CODE}-AC\d+)\*\*")
 WORD_PHAI = re.compile(r"(?<![^\W_])phải(?![^\W_])", re.IGNORECASE)
 WORD_NEN = re.compile(r"(?<![^\W_])nên(?![^\W_])", re.IGNORECASE)
+# "bên phải" / "phía phải" / "tay phải" mean "right side", not "must".
+SIDE_PHAI = re.compile(r"(?<![^\W_])(?:bên|phía|tay)\s+phải(?![^\W_])", re.IGNORECASE)
 PHASE_EXACT = re.compile(r"^GĐ(\d+)$")
 PHASE_TOKEN = re.compile(r"GĐ(\d+)")
 DEFERRED_FOLLOW = re.compile(r"\(\s*Deferred", re.IGNORECASE)
@@ -134,7 +136,8 @@ def _collect_mandatory_codes(root: Path, phase: str) -> set[str]:
         req_text, gd_text, status_text = cells[columns[0]], cells[columns[1]], cells[columns[2]]
         if "Approved" not in status_text:
             continue
-        if not (WORD_PHAI.search(req_text) or not WORD_NEN.search(req_text)):
+        obligation_text = SIDE_PHAI.sub(" ", req_text)
+        if not (WORD_PHAI.search(obligation_text) or not WORD_NEN.search(obligation_text)):
             continue
         if _has_active_phase(gd_text, max_phase):
             mandatory.add(code)

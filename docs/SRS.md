@@ -719,6 +719,8 @@ Chuẩn API tách bạch hoàn toàn **kết quả nghiệp vụ (Business Outco
 | Tình huống lỗi | `error_code` | HTTP | Ghi chú |
 | --- | --- | --- | --- |
 | Thiếu hoặc sai API key (`X-API-Key`) | `AUTH_REQUIRED` | 401 | Guard lớp API trước khi vào pipeline |
+| Upload multipart quá deadline tiếp nhận tệp | `UPLOAD_TIMEOUT` | 408 | Tech Lead đã duyệt (04/12/2026); `retryable=true`, người dùng gửi lại thủ công; chưa phải lỗi gọi LLM |
+| Multipart thiếu file, trùng/trường lạ hoặc giá trị `include_sources` không hợp lệ | `INVALID_REQUEST` | 422 | Tech Lead đã duyệt (04/12/2026); `retryable=false` |
 | Vượt dung lượng tệp tối đa cấu hình | `FILE_TOO_LARGE` | 413 | Kiểm tra trước khi đọc toàn bộ tệp |
 | Định dạng tệp không hỗ trợ (PDF sai magic bytes `%PDF-`, TXT không phải UTF-8 hợp lệ hoặc chứa byte nhị phân, hoặc loại tệp khác) | `UNSUPPORTED_FILE_TYPE` | 415 | Từ chối ngay tại tầng tiếp nhận tệp |
 | Tệp rỗng sau khi trích xuất văn bản | `EMPTY_DOCUMENT` | 422 | Đầu vào không có nội dung để xử lý |
@@ -731,6 +733,8 @@ Chuẩn API tách bạch hoàn toàn **kết quả nghiệp vụ (Business Outco
 | Model Gateway lỗi sinh JSON/nội dung sau số lần retry | `SUMMARY_GENERATION_FAILED` | 502 | Lỗi tầng sinh mô hình |
 | Không kết nối được model / mọi model khả dụng thất bại | `LLM_UNAVAILABLE` | 503 | `retryable = true` |
 | Model xử lý quá `timeout_seconds` | `LLM_TIMEOUT` | 504 | `retryable = true` |
+
+**Làm rõ triển khai Error Contract qua review PR #72 — Tech Lead đã duyệt (04/12/2026):** TXT sai UTF-8 dùng `UNSUPPORTED_FILE_TYPE` HTTP 415 theo bảng trên; `DOCUMENT_PARSE_FAILED` dành cho lỗi parser/PDF. MIME được bỏ tham số trước khi so loại tệp (ví dụ `text/plain; charset=utf-8`). Các lỗi xử lý của `/summarize` dùng `SummaryApiError` kế thừa `ApiError`, bổ sung `retryable: bool`; lỗi guard 401 và lỗi nội bộ 500 dùng envelope chung. Không tự động gửi lại request dù `retryable=true`. Thay đổi Error Contract và schema `week12_v1.0` đã được Tech Lead phê duyệt (04/12/2026) và Dev 3 kiểm nhận schema/OpenAPI.
 
 #### 5.3.5. Mã chi tiết và `error_code`
 
@@ -803,9 +807,10 @@ Thay đổi contract đi theo thứ tự: ghi vào bảng này và Tech Lead duy
 | `StructuredRAGOutput.missing_facts`, `LLMResponse.missing_facts`: `list[str] = []` (optional; giá trị thuộc danh mục trong cấu hình) | FR3.4, FR4.4 | `week10_v1.1` | Duyệt 20/11/2026 (D-11, phương án A); đã gộp vào `week10_v1.1` (PR #63) |
 | `RouteDecision.router_route: Literal[5 giá trị Route] \| None = None`; `RouteDecision.action` thành `Literal[4 giá trị Action] \| None` | FR1.3, FR1.8 | `week10_v1.1` | Duyệt 20/11/2026; `action` là thu hẹp kiểu, owner contract xác nhận không có bản ghi lưu trữ nào chứa `RouteDecision` trước khi đổi. PR #63 gộp `action: RouteAction`; `router_route` còn là `str \| None` |
 | `AskResponse.session_id`, `AskTimings.cache_lookup_ms`, `EventStage` thêm `session`/`cache`, `MetadataFilters` thêm `document_ids`/`article_ids`/`clause_ids`, `ErrorCode` thêm `RATE_LIMITED`/`CLARIFICATION_LIMIT`/`SESSION_NOT_FOUND`, và 7 model API phiên (`SessionLookupRequest`, `SessionSummary`, `SessionLookupResponse`, `SessionTurnsRequest`, `SessionTurn`, `SessionTurnsResponse`, `SessionDeleteRequest`). Bỏ `LogEvent.session_id` top-level (ghi `session_hash` trong `masked_metadata`) | FR2.2, FR2.9, FR3.5, FR7.1–FR7.5, NFR3.2 | `week14_v1.0` | Duyệt và gộp vào `schemas/models.py` (SRS 2.3.0) |
-| Nhóm 1 Summarization: `ParsedDocument`, `SectionedDocument`, `ContextPlan` trong `schemas/models.py` (Consumer: `summarization/parser.py`, `section_identifier.py`, `context_planner.py`) | FR10.1–FR10.3 | `week12_v1.0` | Dự kiến (Owner: Dev 3) |
-| Nhóm 2 Summarization: `FactLedger`, `StructuredSummary`, `VerificationReport` trong `schemas/models.py` (Consumer: `summarization/structured_summarizer.py`, `checklist_qa.py`, `release_gate.py`) | FR10.4–FR10.7 | `week12_v1.0` | Dự kiến (Owner: Dev 3) |
-| Nhóm 3 Summarization: `SummarizationResponse`, mở rộng `ErrorCode` (`UNSUPPORTED_FILE_TYPE`, `FILE_TOO_LARGE`, `EMPTY_DOCUMENT`, `DOCUMENT_PARSE_FAILED`, `OCR_REQUIRED`, `UNSUPPORTED_DOCUMENT_TYPE`, `DECISION_NOT_FOUND`, `DOCUMENT_LIMIT_EXCEEDED`, `SUMMARY_GENERATION_FAILED`, `SUMMARY_QA_FAILED`) và `EventStage` (`summarization_*`) trong `schemas/models.py` (Consumer: `api/`, `orchestration/summarization_service.py`, `monitoring/`) | FR10.8, NFR10.2 | `week12_v1.0` | Dự kiến (Owner: Dev 3) |
+| Nhóm 1 Summarization: `ParsedDocument`, `SectionedDocument`, `ContextPlan` trong `schemas/models.py` (Consumer: `summarization/parser.py`, `section_identifier.py`, `context_planner.py`) | FR10.1–FR10.3 | `week12_v1.0` | Tech Lead đã duyệt (04/12/2026) (Owner: Dev 3) |
+| Nhóm 2 Summarization: `FactLedger`, `StructuredSummary`, `VerificationReport` trong `schemas/models.py` (Consumer: `summarization/structured_summarizer.py`, `checklist_qa.py`, `release_gate.py`) | FR10.4–FR10.7 | `week12_v1.0` | Tech Lead đã duyệt (04/12/2026) (Owner: Dev 3) |
+| Review PR #72: JSON Schema `SummaryField` ràng buộc `PRESENT` có ít nhất 1 item, các trạng thái khác có 0 item; `ErrorCode.UPLOAD_TIMEOUT` HTTP 408; `SummaryApiError.retryable` kế thừa envelope chung; giữ contract Q&A hiện hành | FR10.1, FR10.5, FR10.8 | `week12_v1.0` (Summarization) | Tech Lead đã duyệt (04/12/2026); Dev 3 đã kiểm nhận |
+| Nhóm 3 Summarization: `SummarizationResponse`, mở rộng `ErrorCode` (`UNSUPPORTED_FILE_TYPE`, `FILE_TOO_LARGE`, `EMPTY_DOCUMENT`, `DOCUMENT_PARSE_FAILED`, `OCR_REQUIRED`, `UNSUPPORTED_DOCUMENT_TYPE`, `DECISION_NOT_FOUND`, `DOCUMENT_LIMIT_EXCEEDED`, `SUMMARY_GENERATION_FAILED`, `SUMMARY_QA_FAILED`) và `EventStage` (`summarization_*`) trong `schemas/models.py` (Consumer: `api/`, `orchestration/summarization_service.py`, `monitoring/`) | FR10.8, NFR10.2 | `week12_v1.0` | Tech Lead đã duyệt (04/12/2026) (Owner: Dev 3) |
 
 ---
 

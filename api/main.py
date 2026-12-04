@@ -25,7 +25,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.errors import install_error_handlers
 from api.rate_limit import RateLimiter, load_rate_limit_config
-from api.routes import ask, ask_stream, sessions
+from api.routes import ask, ask_stream, sessions, summarize
 from api.security.api_key_guard import API_KEY_HEADER, ApiKeyGuard
 from api.settings import ApiSettings
 from orchestration.ask_service import AskService
@@ -47,7 +47,8 @@ API_DESCRIPTION = (
 
 def create_app(*, settings: ApiSettings | None = None, service: AskService | None = None,
                service_settings: ServiceSettings | None = None, rate_limiter: RateLimiter | None = None,
-               session_manager: SessionManager | None = None, sessions_enabled: bool | None = None) -> FastAPI:
+               session_manager: SessionManager | None = None, sessions_enabled: bool | None = None,
+               summary_service=None) -> FastAPI:
     """``service`` is injected in tests; otherwise it is built at startup from the environment."""
     settings = settings or ApiSettings.from_env()
     guard = ApiKeyGuard.from_value(settings.api_keys)
@@ -98,7 +99,10 @@ def create_app(*, settings: ApiSettings | None = None, service: AskService | Non
             config = config.model_copy(update={"enabled": settings.rate_limit_enabled})
         rate_limiter = RateLimiter(config)
     app.state.rate_limiter = rate_limiter
+    app.state.summary_service = summary_service
+    app.state.summary_init_lock = threading.Lock()
     app.state.pipeline_slots = threading.BoundedSemaphore(settings.max_concurrency)
+    app.state.summary_slots = threading.BoundedSemaphore(settings.summary_max_concurrency)
     if settings.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=False,
                            allow_methods=["GET", "POST"], allow_headers=["Content-Type", API_KEY_HEADER])
@@ -106,6 +110,7 @@ def create_app(*, settings: ApiSettings | None = None, service: AskService | Non
     app.include_router(ask.router)
     app.include_router(ask_stream.router)
     app.include_router(sessions.router)
+    app.include_router(summarize.router)
     return app
 
 
@@ -113,7 +118,8 @@ _APP: FastAPI | None = None
 
 
 def __getattr__(name: str) -> Any:
-    """``api.main.app`` for ``uvicorn api.main:app``, built from the environment on first access."""
+    """``api.main.app`` built from the environment on first access; run it with ``python -m api``
+    (``uvicorn api.main:app`` needs ``--no-proxy-headers``, see docs/operations/runbook.md)."""
     global _APP
     if name == "app":
         if _APP is None:

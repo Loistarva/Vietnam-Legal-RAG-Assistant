@@ -49,6 +49,22 @@ def _fold(text: str) -> str:
     return unicodedata.normalize("NFC", text).casefold()
 
 
+_TONES = {"a": "àáảãạ", "e": "èéẻẽẹ", "y": "ỳýỷỹỵ"}
+_TONE_CARRIER = {"a": ("o", "òóỏõọ"), "e": ("o", "òóỏõọ"), "y": ("u", "ùúủũụ")}
+_TONE_SHIFT = {
+    first + toned: carrier_toned[i] + vowel
+    for vowel, toned_forms in _TONES.items()
+    for first, carrier_toned in (_TONE_CARRIER[vowel],)
+    for i, toned in enumerate(toned_forms)
+}
+_TONE_PATTERN = re.compile("|".join(_TONE_SHIFT))
+
+
+def _fold_keywords(text: str) -> str:
+    """``_fold`` plus one tone placement for oa/oe/uy ("toà" and "tòa" both become "tòa")."""
+    return _TONE_PATTERN.sub(lambda match: _TONE_SHIFT[match.group(0)], _fold(text))
+
+
 def _alternatives(keywords: dict[str, str]) -> str:
     if not keywords:
         return r"(?!x)x"
@@ -68,8 +84,8 @@ class MetadataFilterExtractor:
             corpus_path = ROOT / config.corpus_path
         self.alias_map = load_alias_map(alias_map_path, registry_path)
         self.catalog = json.loads(registry_path.read_text(encoding="utf-8-sig"))
-        types = {_fold(k): v for k, v in config.document_type_keywords.items()}
-        bodies = {_fold(k): _fold(v) for k, v in config.issuing_body_keywords.items()}
+        types = {_fold_keywords(k): v for k, v in config.document_type_keywords.items()}
+        bodies = {_fold_keywords(k): _fold_keywords(v) for k, v in config.issuing_body_keywords.items()}
         self.types = types
         self.bodies = bodies
         type_words, body_words = _alternatives(types), _alternatives(bodies)
@@ -95,6 +111,7 @@ class MetadataFilterExtractor:
                         self.clauses[article_id, ref[1]] = chunk["clause_id"]
 
     def _catalog_documents(self, query: str) -> tuple[int | None, list[str], str | None]:
+        query = _fold_keywords(query)
         words = set(self.keywords.findall(query))
         types = {self.types[word] for word in words if word in self.types}
         bodies = {self.bodies[word] for word in words if word in self.bodies}
@@ -111,7 +128,7 @@ class MetadataFilterExtractor:
             return 5 if generic else None, [], None
         ids = sorted(doc["document_id"] for doc in self.catalog
                      if types <= {doc["document_type"]} and years <= {doc["issue_date"][:4]}
-                     and all(body in _fold(doc["issuing_body"]) for body in bodies))
+                     and all(body in _fold_keywords(doc["issuing_body"]) for body in bodies))
         return 4, ids, None if ids else "no_catalog_match"
 
     def _document_ids(self, query: str, mentions: list[dict[str, Any]]) -> tuple[int | None, list[str], str | None]:
