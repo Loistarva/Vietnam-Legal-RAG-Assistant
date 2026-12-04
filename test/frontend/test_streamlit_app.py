@@ -128,3 +128,17 @@ def test_clicking_second_citation_opens_only_its_evidence(monkeypatch):
 
     panel.button[0].click().run()
     assert len(headings()) == 3
+
+
+@pytest.mark.req("IR1.3-AC2")
+def test_rate_limit_error_shows_retry_after_message(monkeypatch):
+    retry_msg = "Bạn gửi quá nhiều yêu cầu. Vui lòng thử lại sau 17 giây."
+    response = requests.Response()
+    response.status_code = 429
+    monkeypatch.setattr(api_client, "ask", Mock(side_effect=api_client.APIRequestError("RATE_LIMITED", response, retry_msg)))
+    app = AppTest.from_file(str(APP_PATH)).run()
+    app.radio[0].set_value("API").run()
+    app.chat_input[0].set_value("Xin chào").run()
+    assert not app.exception
+    assert app.error[0].value == retry_msg
+    assert app.session_state["messages"][-1]["content"] == retry_msg
