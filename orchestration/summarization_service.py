@@ -42,6 +42,13 @@ def _ledger_repair_schema() -> dict:
     return _require_summary_item_fact_ids(SummaryPatch.model_json_schema())
 
 
+def _alignment_diagnostics(task, batch_id, aligned, unaligned, issues) -> dict:
+    """Trace fields for a rejected ledger/inventory: counters and codes, no text."""
+    return {"failed_task": task, "failed_batch_id": batch_id,
+            "aligned_offset_count": aligned, "unaligned_quote_count": unaligned,
+            "ledger_issue_types": sorted({i.issue_type for i in issues})}
+
+
 class SummarizationService:
     def __init__(self, gateway, config: SummaryConfig | None = None):
         self.gateway = gateway
@@ -66,7 +73,7 @@ class SummarizationService:
         except SummaryError as exc:
             if sink is not None:
                 try:
-                    sink({"stage": current_stage, "request_id": request_id, "status": "error",
+                    sink({**exc.diagnostics, "stage": current_stage, "request_id": request_id, "status": "error",
                           "error_code": exc.code, "duration_ms": round((time.monotonic() - stage_started) * 1000, 2)})
                 except Exception:
                     pass
@@ -129,8 +136,10 @@ class SummarizationService:
                 ledger_part, align_stats = align_fact_ledger_offsets(raw_ledger, doc, allowed=batch.sources)
                 aligned_offset_count += align_stats.aligned_offset_count
                 unaligned_quote_count += align_stats.unaligned_quote_count
-                if check_ledger(ledger_part, doc, batch.sources):
-                    raise SummaryError("SUMMARY_GENERATION_FAILED")
+                ledger_issues = check_ledger(ledger_part, doc, batch.sources)
+                if ledger_issues:
+                    raise SummaryError("SUMMARY_GENERATION_FAILED", diagnostics=_alignment_diagnostics(
+                        "extract", batch.batch_id, aligned_offset_count, unaligned_quote_count, ledger_issues))
                 # Re-key per batch instead of deduplicating contradictory assertions.
                 for i, fact in enumerate(ledger_part.facts):
                     fact.fact_id = f"{batch.batch_id}_F{i:04}"
@@ -168,8 +177,10 @@ class SummarizationService:
             inv, inv_align_stats = align_inventory_offsets(raw_inv, doc, allowed=batch.sources)
             aligned_offset_count += inv_align_stats.aligned_offset_count
             unaligned_quote_count += inv_align_stats.unaligned_quote_count
-            if check_ledger(FactLedger(facts=inv.facts), doc, batch.sources):
-                raise SummaryError("SUMMARY_GENERATION_FAILED")
+            inventory_issues = check_ledger(FactLedger(facts=inv.facts), doc, batch.sources)
+            if inventory_issues:
+                raise SummaryError("SUMMARY_GENERATION_FAILED", diagnostics=_alignment_diagnostics(
+                    "inventory", batch.batch_id, aligned_offset_count, unaligned_quote_count, inventory_issues))
             for i, fact in enumerate(inv.facts):
                 fact.fact_id = f"{batch.batch_id}_I{i:04}"
             completed_inventories &= inv.complete

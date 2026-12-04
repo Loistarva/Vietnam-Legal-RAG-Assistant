@@ -9,9 +9,11 @@ HTTP_STATUS = {
 
 
 class SummaryError(Exception):
-    def __init__(self, code: str):
+    def __init__(self, code: str, *, diagnostics: dict | None = None):
         if code not in HTTP_STATUS:
             raise ValueError("Unknown summary error code")
         self.code = code
         self.http_status = HTTP_STATUS[code]
+        # Counters, batch IDs and issue codes only; never source, prompt or model text.
+        self.diagnostics = dict(diagnostics or {})
         super().__init__(code)

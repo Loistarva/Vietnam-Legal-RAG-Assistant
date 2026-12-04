@@ -17,6 +17,8 @@ from summarization.config import load_config
 from summarization.errors import SummaryError
 
 router = APIRouter(prefix="/api/v1")
+SUMMARY_DIAGNOSTIC_KEYS = ("failed_task", "failed_batch_id", "aligned_offset_count", "unaligned_quote_count",
+                           "ledger_issue_types")
 
 
 def get_summary_slots(request: Request) -> threading.BoundedSemaphore:
@@ -115,9 +117,10 @@ async def summarize(request: Request, slots: threading.BoundedSemaphore = Depend
                 emitter = StageEmitter(request_id, getattr(ask_service, "sink", None))
                 def log_stage(event):
                     failed = event.get("status") == "error"
+                    diagnostics = {key: event[key] for key in SUMMARY_DIAGNOSTIC_KEYS if key in event}
                     emitter.emit(event["stage"], "stage_failed" if failed else "stage_completed",
                                  "error" if failed else "complete", duration_ms=event["duration_ms"],
-                                 error_code=event.get("error_code"), request_id=request_id)
+                                 error_code=event.get("error_code"), request_id=request_id, **diagnostics)
                 return local.run(data, upload.content_type or "", include_sources=include == "true", request_id=request_id,
                                  sink=log_stage)
             finally:
