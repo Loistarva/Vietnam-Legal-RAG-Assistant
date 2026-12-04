@@ -108,6 +108,35 @@ def test_new_stream_session_hash_matches_recorded_session(api, manager):
         assert sid not in event.model_dump_json()
 
 
+@pytest.mark.req("FR7.2")
+def test_stream_turn_is_stored_only_with_its_final_event(api, manager, monkeypatch):
+    """The client is still there at the first disconnect check and gone at the next one."""
+    from starlette.requests import Request
+
+    checks = []
+
+    async def leaves_after_first_check(self):
+        checks.append(True)
+        return len(checks) > 1
+
+    record = Mock(wraps=manager.record_turn)
+    monkeypatch.setattr(manager, "record_turn", record)
+    monkeypatch.setattr(Request, "is_disconnected", leaves_after_first_check)
+    _, events = read_stream(api, LEGAL)
+    finals = [data for name, data in events if name == "final"]
+    assert record.call_count == len(finals) == 1
+    assert finals[0]["session_id"]
+    monkeypatch.setattr(Request, "is_disconnected", lambda self: _true())
+    record.reset_mock()
+    _, events = read_stream(api, LEGAL)
+    assert [name for name, _ in events] == ["status"] * len(events)
+    record.assert_not_called()
+
+
+async def _true():
+    return True
+
+
 @pytest.mark.req("FR7.2-AC1")
 def test_queued_stream_uses_latest_turn(api, manager, monkeypatch):
     sid = api.client.post(ASK, headers=api.auth, json={"query": LEGAL}).json()["session_id"]
