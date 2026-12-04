@@ -138,9 +138,11 @@ def test_non_mandatory_filters_and_table_layouts(tmp_path):
         "| --- | --- | --- | --- | --- | --- |\n"
         "| **NFR1** | **Độ chính xác** | | | | |\n"
         "| IR1.8 | Thanh bên phải liệt kê phiên. | GĐ3 (Deferred) | — | Approved | T |\n"
-        "| NFR1.2 | Không dùng evidence hết hiệu lực. | GĐ1 | — | Approved | T |\n",
+        "| NFR1.2 | Không dùng evidence hết hiệu lực. | GĐ1 | — | Approved | T |\n"
+        "| IR1.9 | Thanh bên phải nên hiển thị số lượt. | GĐ3 | — | Approved | T |\n"
+        "| IR1.10 | Nút ở phía phải phải hiển thị nhãn. | GĐ3 | — | Approved | T |\n",
     )
-    assert uncovered_requirements(tmp_path) == ["FR2.1", "FR2.9", "NFR1.2"]
+    assert uncovered_requirements(tmp_path) == ["FR2.1", "FR2.9", "IR1.10", "NFR1.2"]
     assert uncovered_requirements(tmp_path, phase="GĐ2") == ["FR2.1", "NFR1.2"]
 
 
