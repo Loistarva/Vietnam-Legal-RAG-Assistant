@@ -1,0 +1,521 @@
+# Legal Q&A scope: the single implementation of SRS 2.4.0, section 1.2, table 1.2.1 and the excluded-field
+# list (decision D-21). Read by the router (FR1.3, FR1.4) and by the refusal messages (FR1.4-AC2).
+# The Confidence Filter and the prompt must not read this file.
+# Group ids, field ids and labels change only together with the SRS. Terms are router parameters: the
+# router owner tunes them on Dev v2 (D-22), never on Test v2. Seeded from Router v5
+# (_OUT_OF_SCOPE_TOPIC_GROUPS and _OUT_OF_SCOPE_TERMS); v5 groups civil_status and secured_transactions and
+# the v5 terms about inheritance, deposits, loans and residence moved into scope.
+# Matching rule (FR1.4, D-21): excluded term and no in-scope term -> LEGAL_OUT_OF_SCOPE; both -> MIXED only
+# when the excluded part is a separate request, otherwise LEGAL_SCOPE_UNCERTAIN.
+scope_version: legal_scope_v1
+srs_version: 2.4.0
+refusal_scope_text: Hệ thống hỗ trợ hỏi đáp pháp luật về hôn nhân và gia đình, hộ tịch; hành chính tư pháp (quốc
+  tịch, công chứng, chứng thực, lý lịch tư pháp, trợ giúp pháp lý, hòa giải, thi hành án dân sự, giám định tư pháp);
+  và dân sự liên quan (thừa kế, hợp đồng, tố tụng dân sự, trẻ em, người cao tuổi, người khuyết tật, bình đẳng giới,
+  cư trú, căn cước).
+in_scope_groups:
+- id: G1
+  corpus_group: G1_hngd_hotich
+  label: Hôn nhân và gia đình, hộ tịch
+  terms:
+  - hôn nhân
+  - kết hôn
+  - ly hôn
+  - vợ chồng
+  - cấp dưỡng
+  - giám hộ
+  - hộ tịch
+  - khai sinh
+  - khai tử
+  - con nuôi
+  - nuôi con nuôi
+  - bạo lực gia đình
+  - mang thai hộ
+  - xác định lại giới tính
+  - trốn tránh nghĩa vụ cấp dưỡng
+  - tảo hôn
+  - pháp luật hộ tịch
+  - đăng ký hộ tịch
+  - cập nhật thông tin trên giấy khai sinh
+  - từ chối cập nhật giấy khai sinh
+  - cải chính hộ tịch
+- id: G2
+  corpus_group: G2_hanh_chinh_tu_phap
+  label: Hành chính tư pháp
+  terms:
+  - quốc tịch
+  - công chứng
+  - chứng thực
+  - lý lịch tư pháp
+  - trợ giúp pháp lý
+  - hòa giải ở cơ sở
+  - hòa giải tại tòa
+  - đối thoại tại tòa
+  - tương trợ tư pháp
+  - ủy thác tư pháp
+  - thi hành án dân sự
+  - chấp hành viên
+  - giám định tư pháp
+  - giám định viên
+  - xử lý vi phạm hành chính
+  - phí công chứng
+  - lệ phí
+- id: G3
+  corpus_group: G3_dan_su_lien_quan
+  label: Dân sự liên quan
+  terms:
+  - bộ luật dân sự
+  - thừa kế
+  - di chúc
+  - di sản
+  - hợp đồng vay
+  - biện pháp bảo đảm
+  - thế chấp
+  - cầm cố
+  - đặt cọc
+  - tố tụng dân sự
+  - khởi kiện dân sự
+  - án phí
+  - trẻ em
+  - người cao tuổi
+  - người khuyết tật
+  - bình đẳng giới
+  - cư trú
+  - thường trú
+  - tạm trú
+  - căn cước
+  - tài sản bảo đảm
+  - xử lý tài sản bảo đảm
+  - dùng nhà làm tài sản bảo đảm
+  - thế chấp nhà bảo đảm khoản vay
+  - ngân hàng xử lý tài sản
+  - cho vay tiền
+  - đòi nợ
+  - tiền cọc
+  - thuê nhà
+  - chủ nhà không trả tiền cọc
+  - tranh chấp tiền đặt cọc
+  - hợp đồng mua bán nhà đất
+excluded_fields:
+- id: criminal
+  label: Hình sự (trừ các tội thuộc G1)
+  router_v5_groups:
+  - criminal_property
+  terms:
+  - hành vi chiếm đoạt tài sản
+  - tội chiếm đoạt tài sản
+  - lừa đảo chiếm đoạt tài sản
+  - chiếm đoạt tiền
+  - chiếm đoạt tài sản
+  - bị chiếm đoạt tài sản
+  - mua hàng online bị lừa
+  - báo công an
+  - tội trộm cắp
+  - tội phạm
+  - hình sự
+  - trách nhiệm hình sự
+  - phạm tội
+  - truy cứu trách nhiệm hình sự
+  - trộm cắp
+  - lừa đảo
+  - gây thương tích
+  - lừa chuyển khoản
+  - bị lừa chuyển khoản
+  - khung hình phạt
+  - phạt tù bao nhiêu
+  - đi tù mấy năm
+  - hình phạt tù
+  - mức án phạt tù
+- id: transport
+  label: Giao thông và vận tải
+  router_v5_groups:
+  - traffic
+  - aviation_and_transport
+  terms:
+  - không đội mũ bảo hiểm
+  - xử phạt vi phạm giao thông
+  - quyết định xử phạt
+  - giấy phép lái xe
+  - biên bản vi phạm giao thông
+  - xử phạt nồng độ cồn
+  - vi phạm nồng độ cồn
+  - mức phạt nồng độ cồn
+  - lái xe sau khi uống rượu bia
+  - điều khiển phương tiện sau khi uống rượu bia
+  - điều khiển xe sau khi sử dụng rượu bia
+  - đã uống rượu bia khi lái xe
+  - lái xe sau khi uống rượu
+  - hãng hàng không
+  - vận chuyển hành khách
+  - từ chối vận chuyển
+  - chuyến bay
+  - vận tải hàng không
+  - vận tải đường sắt
+  - vận tải đường bộ
+  - quyền lợi hành khách
+  - vi phạm giao thông
+  - xử phạt giao thông
+  - phạt vì đỗ xe
+  - đỗ xe sai quy định
+  - vượt đèn đỏ
+- id: maritime_telecom_commerce
+  label: Hàng hải, viễn thông và thương mại
+  router_v5_groups:
+  - maritime_telecom_commerce
+  terms:
+  - hàng hải
+  - tàu biển
+  - cảng vụ
+  - vận tải biển
+  - viễn thông
+  - nhà mạng
+  - sim rác
+  - tần số vô tuyến
+  - xuất khẩu
+  - nhập khẩu
+  - thương nhân
+  - cạnh tranh không lành mạnh
+  - tập trung kinh tế
+  - kinh doanh xuất khẩu
+  - chống bán phá giá
+- id: tax
+  label: Thuế
+  router_v5_groups:
+  - tax
+  terms:
+  - kê khai và nộp thuế
+  - nghĩa vụ kê khai thuế
+  - nộp thuế
+  - thuế kinh doanh trực tuyến
+  - nghĩa vụ thuế
+  - thuế chuyển nhượng
+  - thuế khi chuyển nhượng
+  - thuế chuyển nhượng bất động sản
+  - thuế thu nhập từ chuyển nhượng
+  - kê khai thuế chuyển nhượng
+  - nộp thuế chuyển nhượng
+  - luật thuế
+  - thuế thu nhập cá nhân
+  - thuế doanh nghiệp
+  - kê khai thuế
+  - trốn thuế
+- id: land_administration
+  label: Quản lý đất đai
+  router_v5_groups:
+  - land_acquisition
+  terms:
+  - thu hồi đất
+  - quyết định thu hồi đất
+  - đất đang bị thu hồi
+  - tranh chấp đất với hàng xóm
+  - tranh chấp ranh giới đất
+  - hàng xóm lấn đất
+  - hàng xóm lấn sang đất
+  - ranh giới đất với hàng xóm
+  - lấn chiếm đất của hàng xóm
+  - tranh chấp mốc giới đất
+  - đất đang có tranh chấp với hàng xóm
+  - hàng xóm xây nhà lấn
+  - lấn sang đất
+  - cấp sổ đỏ
+  - sổ đỏ
+  - chuyển nhượng đất
+  - thửa đất
+  - ranh giới đất
+  - tranh chấp đất
+  - đất đai
+- id: labour
+  label: Lao động, bảo hiểm xã hội và an toàn lao động
+  router_v5_groups:
+  - labor
+  - occupational_safety
+  terms:
+  - thời giờ làm thêm
+  - giới hạn làm thêm giờ
+  - làm thêm giờ
+  - tăng ca theo luật lao động
+  - hợp đồng lao động
+  - tai nạn lao động
+  - an toàn lao động
+  - bồi thường tai nạn lao động
+  - máy móc tại nơi làm việc
+  - tai nạn tại nơi làm việc
+  - sử dụng lao động chưa đủ tuổi
+  - lao động chưa đủ tuổi
+  - nợ lương
+  - nợ tiền lương
+  - sa thải
+  - bảo hiểm xã hội
+- id: business
+  label: Doanh nghiệp và phá sản
+  router_v5_groups:
+  - corporate
+  - insolvency
+  terms:
+  - công ty trách nhiệm hữu hạn
+  - công ty tnhh
+  - thành viên công ty tnhh
+  - chào bán phần vốn góp
+  - chào bán vốn góp
+  - tranh chấp phần vốn góp
+  - tranh chấp vốn góp
+  - chuyển nhượng phần vốn góp
+  - chuyển nhượng vốn góp
+  - mua lại phần vốn góp
+  - thành viên góp vốn
+  - góp vốn vào công ty
+  - phần vốn góp trong công ty
+  - quyền biểu quyết thành viên
+  - quyền biểu quyết của thành viên
+  - cổ phần doanh nghiệp
+  - cổ phần trong công ty
+  - tranh chấp cổ phần
+  - chuyển nhượng cổ phần
+  - quyền biểu quyết của cổ đông
+  - cổ đông công ty
+  - mất khả năng thanh toán
+  - thủ tục phá sản
+  - mở thủ tục phá sản
+  - yêu cầu mở thủ tục phá sản
+  - chủ nợ nộp đơn phá sản
+  - thành lập công ty
+  - đăng ký kinh doanh
+  - phá sản doanh nghiệp
+  - thành lập doanh nghiệp
+  - doanh nghiệp
+- id: securities
+  label: Chứng khoán
+  router_v5_groups:
+  - securities_market
+  terms:
+  - công ty đại chúng
+  - công bố thông tin sai lệch
+  - ngày chốt quyền
+  - nhận cổ tức
+  - giao dịch nội gián
+  - thị trường chứng khoán
+- id: banking
+  label: Ngân hàng và tín dụng
+  router_v5_groups:
+  - banking_and_credit
+  terms:
+  - phong tỏa tài khoản
+  - tài khoản thanh toán
+  - pháp luật ngân hàng
+  - hoạt động ngân hàng
+  - vay vốn ngân hàng
+  - hợp đồng tín dụng
+  - khoản vay ngân hàng
+  - nghĩa vụ trả nợ ngân hàng
+- id: health
+  label: Y tế, dược và an toàn thực phẩm
+  router_v5_groups:
+  - healthcare
+  - pharmaceutical_regulation
+  - food_safety
+  terms:
+  - trách nhiệm của cơ sở y tế
+  - trách nhiệm cơ sở y tế
+  - cơ sở khám chữa bệnh
+  - chấp thuận phẫu thuật
+  - đồng ý phẫu thuật
+  - lưu trữ phôi
+  - quy trình chuyên môn của bệnh viện
+  - thuốc kê đơn
+  - đơn thuốc hợp lệ
+  - bán thuốc không có đơn
+  - nhà thuốc bán thuốc
+  - quy định về dược
+  - an toàn thực phẩm
+  - thực phẩm nhiễm khuẩn
+  - ngộ độc thực phẩm
+  - cơ sở chế biến thực phẩm
+  - thực phẩm không bảo đảm an toàn
+- id: environment
+  label: Môi trường, tài nguyên nước và khoáng sản
+  router_v5_groups:
+  - environment
+  - water_resources
+  - mining_and_geology
+  terms:
+  - quy chuẩn tiếng ồn
+  - tiếng ồn vượt quy chuẩn
+  - ô nhiễm môi trường
+  - xả khí thải
+  - xả thải gây ô nhiễm
+  - xử phạt môi trường
+  - khai thác nước ngầm
+  - lưu lượng được cấp phép
+  - giấy phép khai thác nước
+  - khai thác nước vượt giấy phép
+  - tài nguyên nước
+  - khai thác khoáng sản
+  - khai thác đá
+  - giấy phép khai thác
+  - luật khoáng sản
+  - mỏ khoáng sản
+- id: construction
+  label: Xây dựng
+  router_v5_groups:
+  - construction
+  terms:
+  - cơi nới ban công
+  - thay đổi kết cấu chịu lực
+  - giấy phép xây dựng
+  - pháp luật xây dựng
+- id: procurement
+  label: Đấu thầu
+  router_v5_groups:
+  - public_procurement
+  terms:
+  - pháp luật đấu thầu
+  - nhà thầu bị loại
+  - kiến nghị kết quả đánh giá
+  - kết quả lựa chọn nhà thầu
+  - hồ sơ mời thầu
+- id: education
+  label: Giáo dục
+  router_v5_groups:
+  - education
+  terms:
+  - buộc thôi học
+  - quyết định kỷ luật sinh viên
+  - kỷ luật sinh viên
+  - pháp luật giáo dục đại học
+  - đình chỉ học
+  - quyết định đình chỉ học
+- id: civil_service
+  label: Công chức và công vụ
+  router_v5_groups:
+  - civil_service_and_public_duty
+  terms:
+  - công chức
+  - viên chức
+  - cán bộ công chức
+  - hồ sơ công vụ
+  - bí mật công vụ
+  - kỷ luật công chức
+  - xử lý kỷ luật
+- id: fire_safety
+  label: Phòng cháy, chữa cháy
+  router_v5_groups:
+  - fire_safety
+  terms:
+  - phòng cháy
+  - chữa cháy
+  - báo cháy
+  - hệ thống báo cháy
+  - điều kiện phòng cháy
+  - an toàn phòng cháy
+  - hỏa hoạn
+- id: cyber_data
+  label: An ninh mạng và dữ liệu cá nhân
+  router_v5_groups:
+  - cybersecurity
+  - data_protection
+  terms:
+  - chiếm quyền truy cập tài khoản
+  - chiếm quyền tài khoản
+  - xâm nhập trái phép tài khoản
+  - tài khoản mạng xã hội
+  - bảo vệ dữ liệu cá nhân
+  - dữ liệu cá nhân
+  - dữ liệu vị trí
+  - chia sẻ dữ liệu cá nhân
+  - tiết lộ hồ sơ bệnh án
+- id: postal
+  label: Bưu chính
+  router_v5_groups:
+  - postal_and_logistics
+  terms:
+  - bưu gửi
+  - bưu phẩm
+  - đơn vị chuyển phát
+  - dịch vụ bưu chính
+  - chuyển phát hàng hóa
+  - thất lạc hàng
+- id: fisheries
+  label: Thủy sản
+  router_v5_groups:
+  - fisheries_and_maritime
+  terms:
+  - tàu cá
+  - khai thác thủy sản
+  - pháp luật thủy sản
+  - quy định thủy sản
+  - luật thủy sản
+  - thiết bị khai thác bị cấm
+  - vùng biển không được phép
+- id: veterinary
+  label: Thú y và kiểm dịch
+  router_v5_groups:
+  - veterinary_and_quarantine
+  terms:
+  - kiểm dịch động vật
+  - giấy chứng nhận kiểm dịch
+  - quy định thú y
+  - pháp luật thú y
+  - luật thú y
+  - kiểm dịch thực vật
+  - vận chuyển gia súc
+- id: sports
+  label: Thể thao
+  router_v5_groups:
+  - sports_and_antidoping
+  terms:
+  - vận động viên
+  - giải thi đấu
+  - chất nằm trong danh mục cấm
+  - dùng chất cấm
+  - quy định thể thao
+  - pháp luật thể thao
+- id: intellectual_property
+  label: Sở hữu trí tuệ
+  router_v5_groups:
+  - intellectual_property
+  terms:
+  - quyền tác giả
+  - bản quyền tác phẩm
+  - nhãn hiệu đã đăng ký
+  - sở hữu trí tuệ
+  - sáng chế được bảo hộ
+  - xâm phạm nhãn hiệu
+- id: immigration
+  label: Xuất nhập cảnh
+  router_v5_groups:
+  - immigration
+  terms:
+  - xin visa
+  - visa nhập cảnh
+  - thủ tục visa
+  - thủ tục xin visa
+  - thủ tục xin cấp thị thực
+  - xin cấp thị thực
+  - thị thực nhập cảnh
+  - người nước ngoài nhập cảnh
+  - nhập cảnh việt nam
+  - đưa trẻ ra nước ngoài
+  - đưa con ra nước ngoài
+  - du học ở nước ngoài
+- id: consumer_protection
+  label: Bảo vệ quyền lợi người tiêu dùng
+  router_v5_groups:
+  - consumer_protection
+  terms:
+  - luật bảo vệ quyền lợi người tiêu dùng
+  - theo luật bảo vệ quyền lợi người tiêu dùng
+  - yêu cầu bồi thường theo luật bảo vệ quyền lợi người tiêu dùng
+  - bồi thường cho người tiêu dùng
+  - người tiêu dùng yêu cầu bồi thường
+  - người tiêu dùng có thể yêu cầu bồi thường
+  - mua phải hàng hóa lỗi
+  - hàng hóa lỗi theo quy định
+  - yêu cầu bồi thường khi mua phải hàng hóa lỗi
+  - hàng hóa có khuyết tật
+  - sản phẩm bị lỗi gây thiệt hại
+  - tranh chấp với bên bán hàng
+  - tranh chấp bảo hành
+  - từ chối bảo hành
+  - bảo vệ quyền lợi người tiêu dùng
+  - quyền lợi người tiêu dùng
+  - tranh chấp tiêu dùng
