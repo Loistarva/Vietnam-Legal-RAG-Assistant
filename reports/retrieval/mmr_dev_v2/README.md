@@ -2,7 +2,7 @@
 
 Owner: Dev 5. Người duyệt: Tech Lead. Ngày chạy: 04/12/2026 (W4-6). Thay cho lần chọn trên Dev-45 ([reports/sprint14/mmr_dev_selection.md](../../sprint14/mmr_dev_selection.md), khi đó giữ `mmr.enabled = false`).
 
-**Kết luận:** λ = **0.8** đạt cả hai điều kiện retrieval của feature spec FR3.2 (mục "6. Cách đo"): Recall@5 không kém λ = 1.0 và số đoạn cha tăng. **Chưa bật và chưa ghi vào cấu hình chạy:** [reranking/confidence.yaml](../../../reranking/confidence.yaml) giữ `mmr.enabled = false`, `lambda = 0.7` (`conf_v2_20261201`); λ = 0.8 nằm trong đề xuất [reranking/proposed/confidence_conf_v3_20261204.yaml](../../../reranking/proposed/confidence_conf_v3_20261204.yaml), áp dụng cùng ngưỡng tin cậy mới khi Gold Dev v2 đã ký duyệt (review của TL trên PR #89). Ngoài ra, điều kiện thứ ba của mục 6 là Citation Recall của câu trả lời (Run B, chạy model) không giảm quá 0,02 so với λ = 1.0, đo trên Dev v2 ở đợt đo live (W4-9). Đạt thì bật và tăng `threshold_config_version`.
+**Kết luận:** λ = **0.8** đạt cả hai điều kiện retrieval của feature spec FR3.2 (mục "6. Cách đo"): Recall@5 không kém λ = 1.0 và số đoạn cha tăng. **Chưa bật và chưa ghi vào cấu hình chạy:** [reranking/confidence.yaml](../../../reranking/confidence.yaml) giữ `mmr.enabled = false`, `lambda = 0.7` (`conf_v2_20261201`); λ = 0.8 nằm trong đề xuất [reranking/proposed/confidence_conf_v3_20261204.yaml](../../../reranking/proposed/confidence_conf_v3_20261204.yaml), áp dụng cùng ngưỡng tin cậy mới khi Gold Dev v2 đã ký duyệt (review của TL trên PR #89). Điều kiện thứ ba của mục 6 (Citation Recall của câu trả lời, Run B, không giảm quá 0,02 so với λ = 1.0) **đã đạt** trên Dev v2: 0,809 → 0,852 trên 62 câu chấm được, Gate PASS 62/62 ở cả hai λ ([run_b/README.md](run_b/README.md)). λ = 0.8 với `mmr.enabled = true` được bật cùng ngưỡng mới trong PR activate Corpus v3.
 
 ## Dữ liệu và cách chạy
 
@@ -40,4 +40,4 @@ python scripts/evaluate_mmr_dev_v2.py --dump reports/retrieval/mmr_dev_v2/dev_v2
 ## Giới hạn
 
 1. Gold Dev v2 còn bản nháp (chờ W4-2/W4-7). Rerank không phụ thuộc Gold, nên sau khi nhập file duyệt chỉ cần chạy lại lệnh trên với tệp Gold mới, không cần GPU.
-2. 196/300 câu đổi bằng chứng đưa vào prompt. Ảnh hưởng tới câu trả lời và Grounding Gate chỉ đo được khi chạy model (W4-9, điều kiện Run B ở trên).
+2. 196/300 câu đổi bằng chứng đưa vào prompt. Ảnh hưởng tới câu trả lời và Grounding Gate đo bằng Run B ở [run_b/README.md](run_b/README.md).

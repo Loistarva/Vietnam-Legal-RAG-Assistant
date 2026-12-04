@@ -16,11 +16,11 @@ confidence:
   min_evidence_score: 0.1
   threshold_config_version: conf_v3_20261204
 
-# MMR (FR3.2): λ 0.8 chọn theo lưới retrieval trên Dev v2 (D-22). Chưa bật: feature spec FR3.2 mục
-# "6. Cách đo" còn điều kiện Citation Recall của câu trả lời (Run B, chạy model) trên Dev v2 (W4-9).
-# Báo cáo: reports/retrieval/mmr_dev_v2/README.md.
+# MMR (FR3.2): λ 0.8 chọn theo lưới retrieval trên Dev v2 (D-22) và đạt điều kiện Run B (Citation Recall
+# của câu trả lời 0,809 → 0,852). Đề xuất bật cùng ngưỡng này khi activate Corpus v3.
+# Báo cáo: reports/retrieval/mmr_dev_v2/README.md, reports/retrieval/mmr_dev_v2/run_b/README.md.
 mmr:
-  enabled: false
+  enabled: true
   lambda: 0.8
   same_parent_weight: 1.0
   same_article_weight: 0.6
