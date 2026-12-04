@@ -84,7 +84,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--no-parent-context", action="store_true",
                         help="Tắt Parent-Context Resolver (mặc định theo parent_context.enabled)")
     parser.add_argument("--top-k", type=int, default=None,
-                        help="Số kết quả trả về (mặc định: rerank_top_k trong reranking/config.yaml)")
+                        help="Số kết quả trả về (mặc định: rerank_output_k trong reranking/config.yaml)")
     parser.add_argument("--retriever", choices=RETRIEVERS, default="hybrid",
                         help="hybrid: Elasticsearch BM25 + Qdrant + RRF thật (mặc định); precomputed: candidate "
                              "của lần chạy --reranker none trước đó (--candidates); mock: Dense mock offline trên "
