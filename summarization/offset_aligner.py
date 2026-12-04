@@ -15,6 +15,15 @@ from summarization.checklist_qa import cuts_token, valid_ref
 
 _CURLY_TRANSLATION = str.maketrans({"“": '"', "”": '"', "‘": "'", "’": "'"})
 _PUNCT_NO_PRE_SPACE = frozenset(",.;:?!")
+_LEADING_LIST_PREFIX_RE = re.compile(r"^\s*(?:(?:\d{1,3}|[a-zA-ZđĐ])[\.\)\-:]|[-+•*])\s+")
+
+
+def _strip_leading_list_prefix(quote: str) -> str | None:
+    """Strip a single leading list/numbering prefix at index 0 when enough body text remains."""
+    stripped = _LEADING_LIST_PREFIX_RE.sub("", quote, count=1)
+    if stripped != quote and len(stripped) >= 8:
+        return stripped
+    return None
 
 
 class RawSourceRef(SummaryBase):
@@ -181,6 +190,69 @@ def _valid_candidate_spans(
     return out
 
 
+def _align_single_paragraph_quote(
+    quote_text: str,
+    para_text: str,
+    doc: ParsedDocument,
+    paragraph_id: str,
+    hint_start: int | None,
+    allowed: Sequence[SourceRef] | None,
+    used_spans: set[tuple[str, int, int]] | None,
+) -> tuple[int, int] | None:
+    """Run Tier 1 -> 2a -> 2b -> 2c single-paragraph matching for ``quote_text``."""
+    # Tier 1: Exact substring match inside paragraph (and allowed batch spans).
+    exact_spans = [(s, s + len(quote_text)) for s in _find_all_exact(para_text, quote_text)]
+    valid_exact = _valid_candidate_spans(exact_spans, para_text, doc, paragraph_id, allowed)
+    if valid_exact:
+        return _pick_span(valid_exact, paragraph_id, hint_start, used_spans)
+
+    # Tier 2a: Collapsed whitespace / newline normalization with raw index mapping.
+    norm_para, norm_to_raw = _normalize_whitespace_with_map(para_text)
+    norm_quote, _ = _normalize_whitespace_with_map(quote_text)
+    if norm_quote:
+        ws_spans = [
+            (norm_to_raw[s], norm_to_raw[s + len(norm_quote) - 1] + 1)
+            for s in _find_all_exact(norm_para, norm_quote)
+        ]
+        valid_ws = _valid_candidate_spans(ws_spans, para_text, doc, paragraph_id, allowed)
+        if valid_ws:
+            return _pick_span(valid_ws, paragraph_id, hint_start, used_spans)
+
+    # Tier 2b: Light punctuation / curly quote normalization with raw index mapping.
+    punct_para, punct_to_raw = _normalize_light_punct_with_map(para_text)
+    punct_quote, _ = _normalize_light_punct_with_map(quote_text)
+    punct_candidates = [punct_quote] if punct_quote else []
+    trimmed_quote = punct_quote.rstrip(".,;:")
+    if trimmed_quote and trimmed_quote != punct_quote and len(trimmed_quote) >= 8:
+        punct_candidates.append(trimmed_quote)
+    for needle in punct_candidates:
+        p_spans = [
+            (punct_to_raw[s], punct_to_raw[s + len(needle) - 1] + 1)
+            for s in _find_all_exact(punct_para, needle)
+        ]
+        valid_punct = _valid_candidate_spans(p_spans, para_text, doc, paragraph_id, allowed)
+        if valid_punct:
+            return _pick_span(valid_punct, paragraph_id, hint_start, used_spans)
+
+    # Tier 2c: Case-insensitive normalized punct match (e.g., capitalized first word after clause trim).
+    case_para, case_to_raw = _normalize_case_punct_with_map(para_text)
+    case_quote, _ = _normalize_case_punct_with_map(quote_text)
+    case_candidates = [case_quote] if case_quote else []
+    trimmed_case_quote = case_quote.rstrip(".,;:")
+    if trimmed_case_quote and trimmed_case_quote != case_quote and len(trimmed_case_quote) >= 8:
+        case_candidates.append(trimmed_case_quote)
+    for needle in case_candidates:
+        c_spans = [
+            (case_to_raw[s], case_to_raw[s + len(needle) - 1] + 1)
+            for s in _find_all_exact(case_para, needle)
+        ]
+        valid_case = _valid_candidate_spans(c_spans, para_text, doc, paragraph_id, allowed)
+        if valid_case:
+            return _pick_span(valid_case, paragraph_id, hint_start, used_spans)
+
+    return None
+
+
 def align_source_ref(
     ref: RawSourceRef,
     doc: ParsedDocument,
@@ -228,94 +300,23 @@ def align_source_ref(
                 used_spans.add((ref.paragraph_id, ref.start, ref.end))
             return exact, False, False
 
-    # Tier 1: Exact substring match inside paragraph (and allowed batch spans).
-    exact_spans = [(s, s + len(ref.quote)) for s in _find_all_exact(para_text, ref.quote)]
-    valid_exact = _valid_candidate_spans(exact_spans, para_text, doc, ref.paragraph_id, allowed)
-    if valid_exact:
-        start, end = _pick_span(valid_exact, ref.paragraph_id, ref.start, used_spans)
-        if used_spans is not None:
-            used_spans.add((ref.paragraph_id, start, end))
-        return (
-            SourceRef(
-                document_id=doc.document_id,
-                paragraph_id=ref.paragraph_id,
-                start=start,
-                end=end,
-                quote=para_text[start:end],
-            ),
-            True,
-            False,
+    candidates = [ref.quote]
+    stripped = _strip_leading_list_prefix(ref.quote)
+    if stripped is not None:
+        candidates.append(stripped)
+
+    for quote_text in candidates:
+        matched = _align_single_paragraph_quote(
+            quote_text,
+            para_text,
+            doc,
+            ref.paragraph_id,
+            ref.start,
+            allowed,
+            used_spans,
         )
-
-    # Tier 2a: Collapsed whitespace / newline normalization with raw index mapping.
-    norm_para, norm_to_raw = _normalize_whitespace_with_map(para_text)
-    norm_quote, _ = _normalize_whitespace_with_map(ref.quote)
-    if norm_quote:
-        ws_spans = [
-            (norm_to_raw[s], norm_to_raw[s + len(norm_quote) - 1] + 1)
-            for s in _find_all_exact(norm_para, norm_quote)
-        ]
-        valid_ws = _valid_candidate_spans(ws_spans, para_text, doc, ref.paragraph_id, allowed)
-        if valid_ws:
-            start, end = _pick_span(valid_ws, ref.paragraph_id, ref.start, used_spans)
-            if used_spans is not None:
-                used_spans.add((ref.paragraph_id, start, end))
-            return (
-                SourceRef(
-                    document_id=doc.document_id,
-                    paragraph_id=ref.paragraph_id,
-                    start=start,
-                    end=end,
-                    quote=para_text[start:end],
-                ),
-                True,
-                False,
-            )
-
-    # Tier 2b: Light punctuation / curly quote normalization with raw index mapping.
-    punct_para, punct_to_raw = _normalize_light_punct_with_map(para_text)
-    punct_quote, _ = _normalize_light_punct_with_map(ref.quote)
-    punct_candidates = [punct_quote] if punct_quote else []
-    trimmed_quote = punct_quote.rstrip(".,;:")
-    if trimmed_quote and trimmed_quote != punct_quote and len(trimmed_quote) >= 8:
-        punct_candidates.append(trimmed_quote)
-    for needle in punct_candidates:
-        p_spans = [
-            (punct_to_raw[s], punct_to_raw[s + len(needle) - 1] + 1)
-            for s in _find_all_exact(punct_para, needle)
-        ]
-        valid_punct = _valid_candidate_spans(p_spans, para_text, doc, ref.paragraph_id, allowed)
-        if valid_punct:
-            start, end = _pick_span(valid_punct, ref.paragraph_id, ref.start, used_spans)
-            if used_spans is not None:
-                used_spans.add((ref.paragraph_id, start, end))
-            return (
-                SourceRef(
-                    document_id=doc.document_id,
-                    paragraph_id=ref.paragraph_id,
-                    start=start,
-                    end=end,
-                    quote=para_text[start:end],
-                ),
-                True,
-                False,
-            )
-
-    # Tier 2c: Case-insensitive normalized punct match (e.g., capitalized first word after clause trim).
-    case_para, case_to_raw = _normalize_case_punct_with_map(para_text)
-    case_quote, _ = _normalize_case_punct_with_map(ref.quote)
-    case_candidates = [case_quote] if case_quote else []
-    trimmed_case_quote = case_quote.rstrip(".,;:")
-    if trimmed_case_quote and trimmed_case_quote != case_quote and len(trimmed_case_quote) >= 8:
-        case_candidates.append(trimmed_case_quote)
-    for needle in case_candidates:
-        c_spans = [
-            (case_to_raw[s], case_to_raw[s + len(needle) - 1] + 1)
-            for s in _find_all_exact(case_para, needle)
-        ]
-        valid_case = _valid_candidate_spans(c_spans, para_text, doc, ref.paragraph_id, allowed)
-        if valid_case:
-            start, end = _pick_span(valid_case, ref.paragraph_id, ref.start, used_spans)
+        if matched is not None:
+            start, end = matched
             if used_spans is not None:
                 used_spans.add((ref.paragraph_id, start, end))
             return (
@@ -417,25 +418,14 @@ def _pdf_glyph_invariants_hold(quote: str, src_slice: str, case_quote: str, matc
     return True
 
 
-def align_source_ref_multi(
-    ref: RawSourceRef,
+def _align_multi_paragraph_quote(
+    quote_text: str,
     doc: ParsedDocument,
-    *,
-    allowed: Sequence[SourceRef] | None = None,
-    used_spans: set[tuple[str, int, int]] | None = None,
-) -> tuple[list[SourceRef], bool, bool]:
-    """Align single- or cross-paragraph ``RawSourceRef`` deterministically onto ``doc``."""
-    canonical, aligned, unaligned = align_source_ref(
-        ref,
-        doc,
-        allowed=allowed,
-        used_spans=used_spans,
-    )
-    if not unaligned:
-        return [canonical], aligned, False
-    if ref.document_id != doc.document_id or not doc.normalized_text:
-        return [canonical], False, True
-
+    ref_paragraph_id: str,
+    allowed: Sequence[SourceRef] | None,
+    used_spans: set[tuple[str, int, int]] | None,
+) -> list[SourceRef] | None:
+    """Run Tier 3a cross-paragraph and Tier 3b strict PDF-glyph matching for ``quote_text``."""
     full_text = doc.normalized_text
 
     def _collect_and_pick(spans: Sequence[tuple[int, int]]) -> list[SourceRef] | None:
@@ -446,20 +436,20 @@ def align_source_ref_multi(
                 valid_cands.append(sliced)
         if not valid_cands:
             return None
-        chosen = _pick_doc_span_refs(valid_cands, doc, ref.paragraph_id, used_spans)
+        chosen = _pick_doc_span_refs(valid_cands, doc, ref_paragraph_id, used_spans)
         if used_spans is not None:
             for item in chosen:
                 used_spans.add((item.paragraph_id, item.start, item.end))
         return chosen
 
     # Tier 3a: Cross-paragraph contiguous match across normalized_text (exact -> ws -> punct -> case).
-    doc_exact_spans = [(s, s + len(ref.quote)) for s in _find_all_exact(full_text, ref.quote)]
+    doc_exact_spans = [(s, s + len(quote_text)) for s in _find_all_exact(full_text, quote_text)]
     chosen = _collect_and_pick(doc_exact_spans)
     if chosen is not None:
-        return chosen, True, False
+        return chosen
 
     ws_doc, ws_map = _normalize_whitespace_with_map(full_text)
-    ws_quote, _ = _normalize_whitespace_with_map(ref.quote)
+    ws_quote, _ = _normalize_whitespace_with_map(quote_text)
     if ws_quote:
         ws_spans = [
             (ws_map[s], ws_map[s + len(ws_quote) - 1] + 1)
@@ -467,10 +457,10 @@ def align_source_ref_multi(
         ]
         chosen = _collect_and_pick(ws_spans)
         if chosen is not None:
-            return chosen, True, False
+            return chosen
 
     punct_doc, punct_map = _normalize_light_punct_with_map(full_text)
-    punct_quote, _ = _normalize_light_punct_with_map(ref.quote)
+    punct_quote, _ = _normalize_light_punct_with_map(quote_text)
     punct_cands = [punct_quote] if punct_quote else []
     trimmed_punct = punct_quote.rstrip(".,;:")
     if trimmed_punct and trimmed_punct != punct_quote and len(trimmed_punct) >= 8:
@@ -482,10 +472,10 @@ def align_source_ref_multi(
         ]
         chosen = _collect_and_pick(p_spans)
         if chosen is not None:
-            return chosen, True, False
+            return chosen
 
     case_doc, case_map = _normalize_case_punct_with_map(full_text)
-    case_quote, _ = _normalize_case_punct_with_map(ref.quote)
+    case_quote, _ = _normalize_case_punct_with_map(quote_text)
     case_cands = [case_quote] if case_quote else []
     trimmed_case = case_quote.rstrip(".,;:")
     if trimmed_case and trimmed_case != case_quote and len(trimmed_case) >= 8:
@@ -497,7 +487,7 @@ def align_source_ref_multi(
         ]
         chosen = _collect_and_pick(c_spans)
         if chosen is not None:
-            return chosen, True, False
+            return chosen
 
     # Tier 3b: Strict PDF-glyph repair anchor for long quotes (>= 50 normalized chars).
     cq_variants = [case_quote] if len(case_quote) >= 50 else []
@@ -525,11 +515,11 @@ def align_source_ref_multi(
                 raw_e = case_map[ss + 17] + 1
                 src_slice = full_text[raw_s:raw_e]
                 matched_case = case_doc[ps : ss + 18]
-                if _pdf_glyph_invariants_hold(ref.quote, src_slice, cq_var, matched_case):
+                if _pdf_glyph_invariants_hold(quote_text, src_slice, cq_var, matched_case):
                     glyph_spans.append((raw_s, raw_e))
         chosen = _collect_and_pick(glyph_spans)
         if chosen is not None:
-            return chosen, True, False
+            return chosen
 
         # Fallback when a 1-char PDF drop falls inside the last 18 chars (prefix matches cleanly).
         single_anchor_scored: list[tuple[float, tuple[int, int]]] = []
@@ -547,7 +537,7 @@ def align_source_ref_multi(
                 raw_s = case_map[ps]
                 raw_e = case_map[end_idx - 1] + 1
                 src_slice = full_text[raw_s:raw_e]
-                if _pdf_glyph_invariants_hold(ref.quote, src_slice, cq_var, matched_case):
+                if _pdf_glyph_invariants_hold(quote_text, src_slice, cq_var, matched_case):
                     if best_for_ps is None or ratio > best_for_ps[0]:
                         best_for_ps = (ratio, (raw_s, raw_e))
             if best_for_ps is not None:
@@ -570,7 +560,7 @@ def align_source_ref_multi(
                     raw_s = case_map[start_idx]
                     raw_e = case_map[end_idx - 1] + 1
                     src_slice = full_text[raw_s:raw_e]
-                    if _pdf_glyph_invariants_hold(ref.quote, src_slice, cq_var, matched_case):
+                    if _pdf_glyph_invariants_hold(quote_text, src_slice, cq_var, matched_case):
                         if best_for_ss is None or ratio > best_for_ss[0]:
                             best_for_ss = (ratio, (raw_s, raw_e))
                 if best_for_ss is not None:
@@ -580,7 +570,45 @@ def align_source_ref_multi(
             single_anchor_scored.sort(key=lambda item: item[0], reverse=True)
             chosen = _collect_and_pick([span for _, span in single_anchor_scored])
             if chosen is not None:
-                return chosen, True, False
+                return chosen
+
+    return None
+
+
+def align_source_ref_multi(
+    ref: RawSourceRef,
+    doc: ParsedDocument,
+    *,
+    allowed: Sequence[SourceRef] | None = None,
+    used_spans: set[tuple[str, int, int]] | None = None,
+) -> tuple[list[SourceRef], bool, bool]:
+    """Align single- or cross-paragraph ``RawSourceRef`` deterministically onto ``doc``."""
+    canonical, aligned, unaligned = align_source_ref(
+        ref,
+        doc,
+        allowed=allowed,
+        used_spans=used_spans,
+    )
+    if not unaligned:
+        return [canonical], aligned, False
+    if ref.document_id != doc.document_id or not doc.normalized_text:
+        return [canonical], False, True
+
+    candidates = [ref.quote]
+    stripped = _strip_leading_list_prefix(ref.quote)
+    if stripped is not None:
+        candidates.append(stripped)
+
+    for quote_text in candidates:
+        chosen = _align_multi_paragraph_quote(
+            quote_text,
+            doc,
+            ref.paragraph_id,
+            allowed,
+            used_spans,
+        )
+        if chosen is not None:
+            return chosen, True, False
 
     return [canonical], False, True
 
