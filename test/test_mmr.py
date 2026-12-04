@@ -229,6 +229,28 @@ def test_mmr_raises_value_error_with_chunk_id_on_missing_required_fields(bad_fie
             similarity(rows[0], rows[1], MMRConfig(enabled=True))
 
 
+@pytest.mark.req("FR3.2-AC8")
+@pytest.mark.parametrize("enabled", [True, False])
+@pytest.mark.parametrize("bad_value", [None, "", "   ", 7])
+def test_mmr_raises_value_error_on_missing_or_blank_chunk_id(enabled, bad_value):
+    rows = [make_candidate(1, 0.9), make_candidate(2, 0.8)]
+    if bad_value is None:
+        del rows[1]["chunk_id"]
+    else:
+        rows[1]["chunk_id"] = bad_value
+    with pytest.raises(ValueError, match="candidate 2: missing chunk_id"):
+        select_evidence(rows, MMRConfig(enabled=enabled), max_evidence=2)
+
+
+@pytest.mark.req("FR3.2-AC8")
+@pytest.mark.parametrize("enabled", [True, False])
+def test_mmr_raises_value_error_on_duplicate_chunk_id(enabled):
+    rows = [make_candidate(1, 0.9, chunk_id="dup_chunk"), make_candidate(2, 0.8),
+            make_candidate(3, 0.7, chunk_id="dup_chunk")]
+    with pytest.raises(ValueError, match="dup_chunk: duplicate chunk_id"):
+        select_evidence(rows, MMRConfig(enabled=enabled), max_evidence=2)
+
+
 @pytest.mark.req("FR3.2-AC10")
 def test_load_mmr_config_reads_repo_file_and_rejects_invalid_yaml(tmp_path):
     mmr_cfg = load_mmr_config()
