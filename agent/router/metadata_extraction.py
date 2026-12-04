@@ -25,6 +25,9 @@ class MetadataExtractionConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
     enabled: bool
+    registry_path: str = Field(min_length=1)
+    alias_map_path: str = Field(min_length=1)
+    corpus_path: str = Field(min_length=1)
     extraction_version: str = Field(min_length=1)
     max_ids_per_field: int = Field(ge=1, le=MAX_METADATA_FILTER_IDS)
     fallback_on_empty: bool
@@ -54,10 +57,15 @@ def _alternatives(keywords: dict[str, str]) -> str:
 
 class MetadataFilterExtractor:
     def __init__(self, config: MetadataExtractionConfig, *,
-                 registry_path: Path = ROOT / "data/reference/document_versions.json",
-                 alias_map_path: Path = ROOT / "data/reference/document_aliases.json",
-                 corpus_path: Path = ROOT / "data/chunking_output/chunks.jsonl"):
+                 registry_path: Path | None = None, alias_map_path: Path | None = None,
+                 corpus_path: Path | None = None):
         self.config = config
+        if registry_path is None:
+            registry_path = ROOT / config.registry_path
+        if alias_map_path is None:
+            alias_map_path = ROOT / config.alias_map_path
+        if corpus_path is None:
+            corpus_path = ROOT / config.corpus_path
         self.alias_map = load_alias_map(alias_map_path, registry_path)
         self.catalog = json.loads(registry_path.read_text(encoding="utf-8-sig"))
         types = {_fold(k): v for k, v in config.document_type_keywords.items()}

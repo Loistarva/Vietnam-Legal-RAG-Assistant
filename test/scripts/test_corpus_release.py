@@ -214,7 +214,13 @@ def activation_configs(registry, monkeypatch):
     retrieval["bm25"]["index"] = record["index"]["es_index"]
     retrieval["dense"]["collection"] = record["index"]["qdrant_collection"]
     retrieval["retrieval"]["corpus_path"] = record["chunks_path"]
-    disk = {"retrieval/config.yaml": retrieval, "reranking/config.yaml": cli.load_reranking()}
+    disk = {
+        "retrieval/config.yaml": retrieval,
+        "reranking/config.yaml": cli.load_reranking(),
+        "configs/metadata_extraction.yaml": {
+            "enabled": True, "corpus_path": record["chunks_path"], "registry_path": str(registry.versions),
+        },
+    }
     head = deepcopy(disk)
 
     def git(command, ref):
@@ -225,7 +231,7 @@ def activation_configs(registry, monkeypatch):
 
     monkeypatch.setattr(cli, "git", git)
     monkeypatch.setattr(cli, "load_settings", lambda path: disk["retrieval/config.yaml"])
-    monkeypatch.setattr(cli, "load_reranking", lambda: disk["reranking/config.yaml"])
+    monkeypatch.setattr(cli, "load_yaml", lambda path: disk[path.relative_to(cli.ROOT).as_posix()])
     return head, disk
 
 
@@ -242,6 +248,7 @@ def test_activation_checks_disk_and_head_and_requires_restart(registry, activati
                                   "index_dir": index["index_dir"]}
     assert reranking["parent_context"]["parents_file"] == candidate["parents_path"]
     assert "docs/test_run_config_freeze.json" in patch
+    assert "configs/metadata_extraction.yaml" in patch
     capsys.readouterr()
     before = registry.path.read_bytes()
     head["retrieval/config.yaml"]["bm25"]["index"] = "old"
@@ -259,6 +266,38 @@ def test_activation_checks_disk_and_head_and_requires_restart(registry, activati
     assert "khởi động lại API" in capsys.readouterr().out
     assert [r["status"] for r in registry.records] == ["superseded", "active"]
     assert registry.records[-1]["cache_invalidation"] == "api_restart_required"
+
+
+@pytest.mark.req("FR8.10-AC4")
+@pytest.mark.parametrize("source", ["HEAD", "đĩa"])
+@pytest.mark.parametrize("problem", ["corpus_path", "registry_digest", "missing_registry"])
+def test_activation_checks_metadata_paths(registry, activation_configs, source, problem, capsys):
+    head, disk = activation_configs
+    config = (head if source == "HEAD" else disk)["configs/metadata_extraction.yaml"]
+    if problem == "corpus_path":
+        config["corpus_path"] = registry.records[0]["chunks_path"]
+        expected = "metadata_extraction.corpus_path không trỏ tới đường dẫn đã duyệt"
+    elif problem == "registry_digest":
+        wrong_registry = registry.root / "other_versions.json"
+        cli.write(wrong_registry, "[]")
+        config["registry_path"] = str(wrong_registry)
+        expected = "metadata_extraction.registry_path: document_versions_sha256 không khớp bản duyệt"
+    else:
+        config["registry_path"] = str(registry.root / "missing.json")
+        expected = "Không đọc được metadata_extraction.registry_path"
+
+    before = registry.path.read_bytes()
+    assert registry.command("activate", "--confirm") == 1
+    assert f"{source}: {expected}" in capsys.readouterr().err
+    assert registry.path.read_bytes() == before
+
+
+@pytest.mark.req("FR8.10-AC3")
+def test_activation_skips_disabled_metadata_paths(registry, activation_configs):
+    for config in activation_configs:
+        config["configs/metadata_extraction.yaml"].update(enabled=False, corpus_path="old", registry_path="missing")
+    assert registry.command("activate", "--confirm") == 0
+    assert registry.records[-1]["status"] == "active"
 
 
 @pytest.mark.req("FR8.10-AC4")

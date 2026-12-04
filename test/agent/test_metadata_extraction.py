@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import unicodedata
 from pathlib import Path
 
@@ -32,6 +33,42 @@ def extractor() -> MetadataFilterExtractor:
 
 def _fold(text: str) -> str:
     return unicodedata.normalize("NFC", text).casefold()
+
+
+@pytest.mark.req("FR2.2-AC1")
+@pytest.mark.parametrize("key", ["registry_path", "alias_map_path", "corpus_path"])
+def test_config_requires_data_paths(key):
+    values = load_metadata_extraction_config().model_dump()
+    del values[key]
+    with pytest.raises(ValidationError, match=key):
+        MetadataExtractionConfig.model_validate(values)
+
+
+@pytest.mark.req("FR2.2-AC1")
+def test_extractor_reads_configured_data_paths(tmp_path):
+    config = load_metadata_extraction_config()
+    paths = {}
+    for key in ("registry_path", "alias_map_path", "corpus_path"):
+        source = ROOT / getattr(config, key)
+        paths[key] = str(shutil.copyfile(source, tmp_path / source.name))
+    corpus = Path(paths["corpus_path"])
+    with corpus.open("ab") as stream:
+        stream.write(b"\n")
+
+    extractor = MetadataFilterExtractor(config.model_copy(update=paths))
+    result = extractor.extract("Điều 8 Luật Hôn nhân và gia đình 2014 quy định gì?")
+    assert result.metadata_filters.article_ids == ["l_52_2014_qh13_art_8"]
+    assert result.trace["corpus_sha256"] == chunk_file_sha256(corpus)
+
+
+@pytest.mark.req("FR2.2-AC1")
+@pytest.mark.parametrize("key", ["registry_path", "alias_map_path", "corpus_path"])
+def test_missing_configured_file_raises(key, tmp_path):
+    missing = tmp_path / "missing"
+    config = load_metadata_extraction_config().model_copy(update={key: str(missing)})
+    with pytest.raises(FileNotFoundError) as exc:
+        MetadataFilterExtractor(config)
+    assert Path(exc.value.filename) == missing
 
 
 @pytest.mark.req("FR2.2-AC5")
@@ -226,6 +263,9 @@ def test_longest_match_first_and_filter_too_broad_on_large_catalog(extractor, tm
     )
     config = MetadataExtractionConfig(
         enabled=True,
+        registry_path=extractor.config.registry_path,
+        alias_map_path=extractor.config.alias_map_path,
+        corpus_path=extractor.config.corpus_path,
         extraction_version="metadata_extraction_v1",
         max_ids_per_field=30,
         fallback_on_empty=True,
