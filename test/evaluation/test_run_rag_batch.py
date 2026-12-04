@@ -391,6 +391,20 @@ def test_prepare_batch_refuses_consumed_id_with_different_hash(tmp_path, monkeyp
     assert "HN_001" in str(exc.value)
 
 
+@pytest.mark.req("FR3.2-AC11")
+@pytest.mark.parametrize("split", ["dev", ""])
+def test_prepare_batch_refuses_consumed_id_relabelled_as_dev(tmp_path, split):
+    benchmark = tmp_path / "queries_dev.json"
+    benchmark.write_text(json.dumps([
+        {"id": "HN_005", "question": "Q?", "as_of_date": "2020-01-01", "split": split},
+    ]), encoding="utf-8")
+    ids = tmp_path / "ids.txt"
+    ids.write_text("HN_005\n", encoding="utf-8")
+    with pytest.raises(BatchInputError, match="D-12") as exc:
+        prepare_batch(ids, benchmark)
+    assert "test30_v1" in str(exc.value) and "HN_005" in str(exc.value)
+
+
 def _test30_ids():
     rows = json.loads((freeze.ROOT / "data" / "benchmark" / "queries_test.json").read_text(encoding="utf-8"))
     return [row["id"] for row in rows]
