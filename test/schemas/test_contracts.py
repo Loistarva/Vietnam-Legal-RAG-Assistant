@@ -999,10 +999,13 @@ def _week14_parity_cases():
             {**limit, "session_id": ""}, {**limit, "session_id": "   "},
             {**limit, "grounding_status": "ABSTAIN"}, {**limit, "abstention_message": None},
             {**limit, "abstention_message": "  "},
+            {**limit, "status": "ERROR", "abstention_message": None, "abstention_reason": None,
+             "error": {"message": "Quá số vòng làm rõ.", "retryable": False}},
         ]),
         (SessionSummary, summary, [
             {**summary, "title": "  "}, {**summary, "created_at": "2026-12-01"},
             {**summary, "last_turn_at": "01/12/2026 00:00"}, {**summary, "created_at": "2026-12-01T00:00"},
+            {**summary, "created_at": "2026-13-45T99:99:99"}, {**summary, "last_turn_at": "2026-12-01T24:00:00Z"},
         ]),
         (SessionTurn, turn, [
             {**turn, "query_id": " "}, {**turn, "question": "\t"}, {**turn, "asked_at": "hôm nay"},

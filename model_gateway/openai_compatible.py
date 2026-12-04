@@ -115,9 +115,11 @@ class OpenAICompatibleGateway:
             raise GatewayExecutionError("Model gateway unavailable", "LLM_UNAVAILABLE") from None
         except requests.RequestException:
             raise GatewayExecutionError("Model gateway request failed") from None
-        if response.status_code == 504:
+        # LiteLLM Proxy answers 408 when every tier timed out (litellm.Timeout) and 500 when the
+        # provider is unreachable (APIConnectionError); both are retryable for FR6.3-AC4/FR6.4.
+        if response.status_code in (408, 504):
             raise GatewayExecutionError("Model gateway timed out", "LLM_TIMEOUT")
-        if response.status_code in (429, 502, 503):
+        if response.status_code in (429, 500, 502, 503):
             raise GatewayExecutionError("Model gateway unavailable", "LLM_UNAVAILABLE")
         if not 200 <= response.status_code < 300:
             raise GatewayExecutionError("Model gateway rejected the request")
