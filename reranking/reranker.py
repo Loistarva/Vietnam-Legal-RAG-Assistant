@@ -21,6 +21,8 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Any, Protocol, Sequence
 
+from reranking.context_builder import MAX_EVIDENCE_ITEMS
+
 logger = logging.getLogger(__name__)
 
 DEFAULT_CONFIG_PATH = Path(__file__).with_name("config.yaml")
@@ -50,13 +52,18 @@ class RerankerConfig:
     enabled: bool = True
     backend: str = "mock"
     model: str = DEFAULT_MODEL_NAME
-    rerank_top_k: int = 5
+    rerank_output_k: int = 10
+    max_evidence: int = 5
     max_candidates: int = 50
     batch_size: int = 16
     max_length: int = 512
     device: str | None = None
     dtype: str = "auto"
     candidate_text: str = "chunk_text"
+
+    @property
+    def rerank_top_k(self) -> int:
+        return self.max_evidence
 
     def __post_init__(self) -> None:
         if not isinstance(self.enabled, bool):
@@ -69,10 +76,12 @@ class RerankerConfig:
             raise ValueError(f"dtype phải thuộc {DTYPES}, nhận được {self.dtype!r}")
         if not isinstance(self.model, str) or not self.model.strip():
             raise ValueError("model phải là chuỗi không rỗng")
-        for name in ("rerank_top_k", "max_candidates", "batch_size", "max_length"):
+        for name in ("rerank_output_k", "max_evidence", "max_candidates", "batch_size", "max_length"):
             _require_positive_int(name, getattr(self, name))
-        if self.rerank_top_k > self.max_candidates:
-            raise ValueError("rerank_top_k không được lớn hơn max_candidates")
+        if self.max_evidence > MAX_EVIDENCE_ITEMS or self.max_evidence > self.rerank_output_k:
+            raise ValueError(f"max_evidence must be <= {MAX_EVIDENCE_ITEMS} and <= rerank_output_k")
+        if self.rerank_output_k > self.max_candidates:
+            raise ValueError("rerank_output_k must be <= max_candidates")
         if self.device is not None and (not isinstance(self.device, str) or not self.device.strip()):
             raise ValueError("device phải là chuỗi không rỗng hoặc null")
 
@@ -89,11 +98,22 @@ def load_reranker_config(path: str | Path = DEFAULT_CONFIG_PATH, **overrides: An
     section = data.get("reranker") if isinstance(data, dict) else None
     if not isinstance(section, dict):
         raise ValueError(f"{config_path} thiếu mục 'reranker'")
-    allowed = {field.name for field in fields(RerankerConfig)}
+    allowed = {field.name for field in fields(RerankerConfig)} | {"rerank_top_k"}
     unknown = sorted(set(section) - allowed)
     if unknown:
         raise ValueError(f"Khóa cấu hình reranker không được hỗ trợ: {', '.join(unknown)}")
-    values = {**section, **{key: value for key, value in overrides.items() if value is not None}}
+    if "rerank_top_k" in section:
+        if "max_evidence" in section or "rerank_output_k" in section:
+            raise ValueError("rerank_top_k cannot be combined with max_evidence or rerank_output_k")
+        legacy = section.pop("rerank_top_k")
+        section.update(max_evidence=legacy, rerank_output_k=legacy)
+    clean_overrides = {key: value for key, value in overrides.items() if value is not None}
+    if "rerank_top_k" in clean_overrides:
+        if "max_evidence" in clean_overrides or "rerank_output_k" in clean_overrides:
+            raise ValueError("rerank_top_k cannot be combined with max_evidence or rerank_output_k")
+        legacy_override = clean_overrides.pop("rerank_top_k")
+        clean_overrides.update(max_evidence=legacy_override, rerank_output_k=legacy_override)
+    values = {**section, **clean_overrides}
     return RerankerConfig(**values)
 
 
@@ -247,13 +267,18 @@ def _incoming_rank(hit: Mapping[str, Any], position: int) -> int:
 class Reranker:
     """Score at most ``max_candidates`` candidates and return the top-k by reranker score."""
 
-    def __init__(self, scorer: Scorer, *, rerank_top_k: int = 5, max_candidates: int = 50,
+    def __init__(self, scorer: Scorer, *, rerank_output_k: int = 10, max_evidence: int = 5,
+                 rerank_top_k: int | None = None, max_candidates: int = 50,
                  backend: str = "custom", model: str | None = None):
         self.scorer = scorer
-        self.rerank_top_k = _require_positive_int("rerank_top_k", rerank_top_k)
-        self.max_candidates = _require_positive_int("max_candidates", max_candidates)
-        if self.rerank_top_k > self.max_candidates:
-            raise ValueError("rerank_top_k không được lớn hơn max_candidates")
+        if rerank_top_k is not None:
+            rerank_output_k = max_evidence = rerank_top_k
+        limits = RerankerConfig(rerank_output_k=rerank_output_k, max_evidence=max_evidence,
+                                max_candidates=max_candidates)
+        self.rerank_output_k = limits.rerank_output_k
+        self.max_evidence = limits.max_evidence
+        self.rerank_top_k = limits.max_evidence
+        self.max_candidates = limits.max_candidates
         self.backend = backend
         self.model = model
         self.last_stats: dict[str, Any] = {}
@@ -271,7 +296,7 @@ class Reranker:
                top_k: int | None = None) -> list[dict[str, Any]]:
         if not isinstance(query, str) or not query.strip():
             raise ValueError("query phải là chuỗi không rỗng")
-        top_k = self.rerank_top_k if top_k is None else _require_positive_int("top_k", top_k)
+        top_k = self.rerank_output_k if top_k is None else _require_positive_int("top_k", top_k)
         model_load_ms = 0.0
         load = getattr(self.scorer, "load", None)
         if hits and callable(load):
@@ -330,7 +355,8 @@ def build_reranker(config: RerankerConfig, *, scorer: Scorer | None = None) -> R
                                         max_length=config.max_length, device=config.device,
                                         dtype=config.dtype, text_mode=config.candidate_text)
     model = config.model if config.backend == "cross_encoder" else None
-    return Reranker(scorer, rerank_top_k=config.rerank_top_k, max_candidates=config.max_candidates,
+    return Reranker(scorer, rerank_output_k=config.rerank_output_k, max_evidence=config.max_evidence,
+                    max_candidates=config.max_candidates,
                     backend=config.backend, model=model)
 
 

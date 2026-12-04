@@ -1,0 +1,7 @@
+enabled: true
+backend: sqlite
+session_ttl_days: 30
+log_retention_days: 30
+max_clarification_rounds: 2
+title_max_chars: 80
+max_lookup_ids: 50

@@ -17,8 +17,15 @@ def test_snapshot_matches_app():
 
 @pytest.mark.req("IR2.3-AC2")
 def test_paths_methods_and_security():
-    spec = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
-    assert set(spec["paths"]) == {"/api/v1/ask", "/api/v1/ask/stream", "/api/v1/health", "/api/v1/summarize"}
+    spec = build_spec()
+    session_paths = {f"/api/v1/sessions/{action}" for action in ("lookup", "turns", "delete")}
+    assert set(spec["paths"]) == {"/api/v1/ask", "/api/v1/ask/stream", "/api/v1/health", "/api/v1/summarize",
+                                  *session_paths}
+    for path in session_paths:
+        assert set(spec["paths"][path]) == {"post"}
+        operation = spec["paths"][path]["post"]
+        assert operation["security"] == [{"APIKeyHeader": []}]
+        assert all(p["in"] not in ("query", "path") for p in operation.get("parameters", []))
     summary = spec["paths"]["/api/v1/summarize"]["post"]
     assert summary["security"] == [{"APIKeyHeader": []}]
     assert "multipart/form-data" in summary["requestBody"]["content"]
@@ -30,10 +37,10 @@ def test_paths_methods_and_security():
     stream = spec["paths"]["/api/v1/ask/stream"]["post"]
     assert set(stream["responses"]["200"]["content"]) == {"text/event-stream"}
     for operation in [stream, ask]:
-        for status in ["401", "422"]:
+        for status in ["401", "422", "429"]:
             assert operation["responses"][status]["content"]["application/json"]["schema"]["$ref"].endswith("/ApiError")
     assert "security" not in spec["paths"]["/api/v1/health"]["get"]
-    assert {"200", "401", "422", "500", "503", "504"} == set(ask["responses"])
+    assert {"200", "401", "422", "429", "500", "503", "504"} == set(ask["responses"])
 
 
 @pytest.mark.req("IR2.3-AC2")

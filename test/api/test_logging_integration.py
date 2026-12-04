@@ -11,10 +11,13 @@ from orchestration.events import NullEventSink
 from orchestration.wiring import ServiceSettings, build_ask_service, build_event_sink
 from schemas.models import LogEvent
 from scripts.run_rag_cli import main as run_cli
+from sessions.manager import SessionManager
+from sessions.store import InMemorySessionStore
 
 API_KEY = "first-configured-test-key"
 SECOND_KEY = "second-configured-test-key"
 WRONG_KEY = "unconfigured-test-key"
+SESSION_KEY = b"logging-integration-hmac-key-thirty-two-chars"
 AUTH = {"X-API-Key": API_KEY}
 ASK = "/api/v1/ask"
 LEGAL = {"query": "Nam phải đủ bao nhiêu tuổi để kết hôn?", "as_of_date": "2026-01-01"}
@@ -23,7 +26,8 @@ STAGES = ["api", "router", "retrieval", "rerank", "confidence", "context", "llm"
 
 def logging_app(path):
     return create_app(settings=ApiSettings(api_keys=f" {API_KEY} , , {SECOND_KEY} "),
-                      service_settings=ServiceSettings(mode="mock", event_log=str(path)))
+                      service_settings=ServiceSettings(mode="mock", event_log=str(path)),
+                      session_manager=SessionManager(InMemorySessionStore(), SESSION_KEY))
 
 
 @pytest.fixture
@@ -63,7 +67,9 @@ def test_greeting_logs_only_short_route(logged_api):
     response = client.post(ASK, headers=AUTH, json={"query": "Xin chào!"})
     assert response.status_code == 200
     assert response.json()["route"] == "NON_LEGAL"
-    assert {json.loads(line)["stage"] for line in read_log(logger, path).splitlines()} == {"api", "router", "response"}
+    assert {json.loads(line)["stage"] for line in read_log(logger, path).splitlines()} == {
+        "api", "router", "session", "response",
+    }
 
 
 @pytest.mark.req("FR7.1-AC1")
@@ -74,9 +80,12 @@ def test_session_id_on_every_logged_event_and_request_id_echoed(logged_api, endp
     body = {**LEGAL, "session_id": "sess-api-fr71", "request_id": "client-req-7"}
     response = client.post(endpoint, headers=AUTH, json=body)
     assert response.status_code == 200
-    events = [LogEvent.model_validate_json(line) for line in read_log(logger, path).splitlines()]
+    raw = read_log(logger, path)
+    assert "sess-api-fr71" not in raw
+    events = [LogEvent.model_validate_json(line) for line in raw.splitlines()]
     assert {e.stage for e in events} >= {"api", "router", "retrieval", "llm", "gate", "response"}
-    assert [e.masked_metadata.get("session_id") for e in events] == ["sess-api-fr71"] * len(events)
+    hashes = {e.masked_metadata.get("session_hash") for e in events}
+    assert len(hashes) == 1 and next(iter(hashes), "").startswith("sh_")
     if endpoint == ASK:
         assert response.json()["request_id"] == "client-req-7"
     else:
@@ -134,7 +143,7 @@ def test_sink_failures_preserve_http_response(logged_api):
 
     assert baseline.status_code == response.status_code == 200
     expected, actual = baseline.json(), response.json()
-    for field in ("query_id", "timings"):
+    for field in ("query_id", "timings", "session_id"):
         expected.pop(field)
         actual.pop(field)
     assert actual == expected

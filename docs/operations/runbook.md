@@ -9,10 +9,12 @@ Owner: Dev 5 (API/orchestration). Áp dụng cho bản trên nhánh tích hợp 
 | Elasticsearch 9.x (BM25) | `bin\elasticsearch.bat` (security tắt, single-node) | `http://127.0.0.1:9200` | `curl http://127.0.0.1:9200/_cat/indices` có index trong `retrieval/config.yaml` (`bm25.index`) |
 | Qdrant (Dense BGE-M3) | embedded: thư mục `QDRANT_PATH`; hoặc Qdrant server: `QDRANT_URL` | – | metadata index có `corpus_sha256` trùng corpus |
 | Ollama + `qwen2.5:7b` | dịch vụ Ollama | `http://localhost:11434` | `curl http://localhost:11434/api/tags` có `qwen2.5:7b` |
-| FastAPI | `uvicorn api.main:app --host 127.0.0.1 --port 8000` | `http://127.0.0.1:8000` | `GET /api/v1/health` trả 200, không cần key |
+| FastAPI | `python -m api --host 127.0.0.1 --port 8000` | `http://127.0.0.1:8000` | `GET /api/v1/health` trả 200, không cần key |
 | Streamlit UI | `streamlit run frontend/streamlit_app.py` | `http://localhost:8501` | chọn "API" ở thanh bên |
 
 Qdrant embedded khóa thư mục: chỉ một tiến trình mở được. Muốn chạy API và batch cùng lúc thì dùng Qdrant server (`QDRANT_URL`).
+
+Chạy API bằng `python -m api` (tắt xử lý proxy header của Uvicorn). Rate limit (NFR3.2) tự đọc `X-Forwarded-For`, chỉ khi kết nối đến từ một IP trong `rate_limit.trusted_proxies` (`configs/api_limits.yaml`). Nếu gọi thẳng `uvicorn api.main:app` thì phải thêm `--no-proxy-headers`; mặc định Uvicorn tin header này từ 127.0.0.1, client cục bộ tự chọn được IP và vượt quota theo IP.
 
 ## 2. Biến môi trường
 
@@ -39,7 +41,7 @@ $env:HF_HUB_OFFLINE = "1"
 $env:ELASTICSEARCH_URL = "http://127.0.0.1:9200"
 $env:QDRANT_PATH = "<thư mục>\data\indexes\qdrant_storage"
 $env:LEGAL_RAG_EVENT_LOG = "logs\api_events.jsonl"
-uvicorn api.main:app --host 127.0.0.1 --port 8000
+python -m api --host 127.0.0.1 --port 8000
 
 # 3. UI (cửa sổ khác)
 $env:LEGAL_RAG_API_URL = "http://127.0.0.1:8000/api/v1/ask"

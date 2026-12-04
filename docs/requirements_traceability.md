@@ -248,7 +248,7 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | NFR5.1 | Có | `test/test_dense_retriever.py`, `test/test_bm25_retrieval.py` | |
 | NFR5.2 | Có | `deployment/qdrant/docker-compose.qdrant.yml` | |
 | NFR6.1 | Có | `.github/workflows/tests.yml` | |
-| NFR6.2 | Chưa | — | |
+| NFR6.2 | Có | `scripts/check_req_markers.py`, `test/test_req_markers.py`, `.github/workflows/tests.yml` | CI quét toàn bộ `@pytest.mark.req(...)` đối chiếu SRS 2.3.0 và `docs/feature_specs/*.md` (290/290 marker hợp lệ, 0 AC trùng). |
 | NFR6.3 | Một phần | `test/orchestration/conftest.py` | Router, logger chưa có mock interface. |
 | NFR7.1 | Chưa | — | |
 | NFR7.2 | Một phần | `test/monitoring/test_structured_logger.py` (`NFR7.2-AC1`), `docs/privacy/logging_policy.md` | AC1 kiểm tra log JSONL không lưu nội dung thô/PII và ghi rõ giới hạn pattern masking. |

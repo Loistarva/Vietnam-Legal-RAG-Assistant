@@ -530,93 +530,13 @@ class QwenGateway:
                 model_digest=self.model_digest,
             )
 
-        # Xử lý Run B / C (Structured Output)
-        parse_status: Literal["ok", "truncated_json", "invalid_json", "raw_text"] = "ok"
-        error_code: ErrorCode | None = None
-        answer = ""
-        evidence_indices: list[int] = []
-        rejected_evidence_values: list[str] = []
-        abstained = False
-        abstention_reason: str | None = None
-        needs_clarification = False
-        missing_facts: list[str] = []
-        dropped_missing_facts_count = 0
-
-        try:
-            candidate_json_text = _strip_markdown_fences(raw_text)
-            parsed_json = json.loads(candidate_json_text)
-            if not isinstance(parsed_json, dict):
-                raise ValueError("JSON phản hồi không phải là dictionary")
-            if "answer" not in parsed_json or not isinstance(parsed_json["answer"], str):
-                raise ValueError("JSON phản hồi thiếu trường bắt buộc 'answer' dạng chuỗi")
-
-            validated_struct = StructuredRAGOutput.model_validate({**parsed_json, "evidence_indices": []})
-
-            # Lọc mềm missing_facts theo danh mục đóng (FR3.4-AC4): giữ mã hợp lệ,
-            # loại mã lạ mà không đánh lỗi JSON_INVALID để AskService fallback về thông báo chung.
-            allowed_taxonomy = allowed_missing_facts if allowed_missing_facts is not None else MISSING_FACTS_TAXONOMY
-            filtered_missing_facts, dropped_missing_facts = filter_missing_facts(
-                validated_struct.missing_facts,
-                allowed=allowed_taxonomy,
-            )
-            dropped_missing_facts_count = len(dict.fromkeys(dropped_missing_facts))
-
-            # Khi không truyền max_evidence_index (legacy callers), số nguyên ngoài [1, 5] vẫn giữ ở
-            # evidence_indices để Grounding Gate xử lý. Khi truyền max_evidence_index, chỉ số ngoài
-            # [1, max_evidence_index] bị đưa vào rejected_evidence_values và gắn error_code CITATION_INVALID.
-            if "evidence_indices" in parsed_json and parsed_json["evidence_indices"] is None:
-                rejected_evidence_values.append("null")
-            else:
-                raw_indices = parsed_json.get("evidence_indices", [])
-                if isinstance(raw_indices, list):
-                    for idx in raw_indices:
-                        if isinstance(idx, int) and not isinstance(idx, bool):
-                            if max_evidence_index is not None and (idx < 1 or idx > max_evidence_index):
-                                rejected_evidence_values.append(json.dumps(idx, ensure_ascii=False))
-                            else:
-                                evidence_indices.append(idx)
-                        else:
-                            rejected_evidence_values.append(json.dumps(idx, ensure_ascii=False))
-                else:
-                    rejected_evidence_values.append(json.dumps(raw_indices, ensure_ascii=False))
-
-            answer = validated_struct.answer
-            abstained = validated_struct.abstained
-            reason = validated_struct.abstention_reason
-            abstention_reason = reason if reason else None
-            needs_clarification = validated_struct.needs_clarification
-            missing_facts = filtered_missing_facts
-            parse_status = "ok"
-            if rejected_evidence_values:
-                error_code = "CITATION_INVALID"
-        except Exception:
-            if done_reason == "length":
-                parse_status = "truncated_json"
-            else:
-                parse_status = "invalid_json"
-            error_code = "JSON_INVALID"
-            answer = ""  # Không để lọt JSON thô vào câu trả lời khi parse lỗi
-            evidence_indices = []
-            rejected_evidence_values = []
-            abstained = False
-            abstention_reason = None
-            needs_clarification = False
-            missing_facts = []
-            dropped_missing_facts_count = 0
-
-        truncated = (done_reason == "length") or (parse_status == "truncated_json")
-
         return LLMResponse(
             query_id=query_id,
             run_mode=run_mode,
-            answer=answer,
-            evidence_indices=evidence_indices,
-            rejected_evidence_values=rejected_evidence_values,
-            abstained=abstained,
-            abstention_reason=abstention_reason,
-            needs_clarification=needs_clarification,
-            missing_facts=missing_facts,
-            dropped_missing_facts_count=dropped_missing_facts_count,
+            **parse_structured_rag_output(
+                raw_text, done_reason, max_evidence_index=max_evidence_index,
+                allowed_missing_facts=allowed_missing_facts,
+            ),
             model=self.config.model,
             prompt_version=prompt_version,
             num_ctx=self.config.num_ctx,
@@ -624,19 +544,114 @@ class QwenGateway:
             temperature=self.config.temperature,
             repeat_penalty=self.config.repeat_penalty,
             done_reason=done_reason,
-            truncated=truncated,
             context_truncated=context_truncated,
-            parse_status=parse_status,
             latency_ms=round(latency_ms, 2),
             **durations,
             token_usage=token_usage,
             fallback_status="none",
             raw_response=raw_text,
             raw_response_reference=raw_ref,
-            error_code=error_code,
             ollama_version=self.ollama_version,
             model_digest=self.model_digest,
         )
+
+
+def parse_structured_rag_output(
+    raw_text: str,
+    done_reason: str,
+    *,
+    max_evidence_index: int | None = None,
+    allowed_missing_facts: Sequence[str] | None = None,
+) -> dict[str, Any]:
+    """Parse the model draft into the content and validation fields of LLMResponse."""
+    parse_status: Literal["ok", "truncated_json", "invalid_json", "raw_text"] = "ok"
+    error_code: ErrorCode | None = None
+    answer = ""
+    evidence_indices: list[int] = []
+    rejected_evidence_values: list[str] = []
+    abstained = False
+    abstention_reason: str | None = None
+    needs_clarification = False
+    missing_facts: list[str] = []
+    dropped_missing_facts_count = 0
+
+    try:
+        candidate_json_text = _strip_markdown_fences(raw_text)
+        parsed_json = json.loads(candidate_json_text)
+        if not isinstance(parsed_json, dict):
+            raise ValueError("JSON phản hồi không phải là dictionary")
+        if "answer" not in parsed_json or not isinstance(parsed_json["answer"], str):
+            raise ValueError("JSON phản hồi thiếu trường bắt buộc 'answer' dạng chuỗi")
+
+        validated_struct = StructuredRAGOutput.model_validate({**parsed_json, "evidence_indices": []})
+
+        # Lọc mềm missing_facts theo danh mục đóng (FR3.4-AC4): giữ mã hợp lệ,
+        # loại mã lạ mà không đánh lỗi JSON_INVALID để AskService fallback về thông báo chung.
+        allowed_taxonomy = allowed_missing_facts if allowed_missing_facts is not None else MISSING_FACTS_TAXONOMY
+        filtered_missing_facts, dropped_missing_facts = filter_missing_facts(
+            validated_struct.missing_facts,
+            allowed=allowed_taxonomy,
+        )
+        dropped_missing_facts_count = len(dict.fromkeys(dropped_missing_facts))
+
+        # Khi không truyền max_evidence_index (legacy callers), số nguyên ngoài [1, 5] vẫn giữ ở
+        # evidence_indices để Grounding Gate xử lý. Khi truyền max_evidence_index, chỉ số ngoài
+        # [1, max_evidence_index] bị đưa vào rejected_evidence_values và gắn error_code CITATION_INVALID.
+        if "evidence_indices" in parsed_json and parsed_json["evidence_indices"] is None:
+            rejected_evidence_values.append("null")
+        else:
+            raw_indices = parsed_json.get("evidence_indices", [])
+            if isinstance(raw_indices, list):
+                for idx in raw_indices:
+                    if isinstance(idx, int) and not isinstance(idx, bool):
+                        if max_evidence_index is not None and (idx < 1 or idx > max_evidence_index):
+                            rejected_evidence_values.append(json.dumps(idx, ensure_ascii=False))
+                        else:
+                            evidence_indices.append(idx)
+                    else:
+                        rejected_evidence_values.append(json.dumps(idx, ensure_ascii=False))
+            else:
+                rejected_evidence_values.append(json.dumps(raw_indices, ensure_ascii=False))
+
+        answer = validated_struct.answer
+        abstained = validated_struct.abstained
+        reason = validated_struct.abstention_reason
+        abstention_reason = reason if reason else None
+        needs_clarification = validated_struct.needs_clarification
+        missing_facts = filtered_missing_facts
+        parse_status = "ok"
+        if rejected_evidence_values:
+            error_code = "CITATION_INVALID"
+    except Exception:
+        if done_reason == "length":
+            parse_status = "truncated_json"
+        else:
+            parse_status = "invalid_json"
+        error_code = "JSON_INVALID"
+        answer = ""  # Không để lọt JSON thô vào câu trả lời khi parse lỗi
+        evidence_indices = []
+        rejected_evidence_values = []
+        abstained = False
+        abstention_reason = None
+        needs_clarification = False
+        missing_facts = []
+        dropped_missing_facts_count = 0
+
+    truncated = (done_reason == "length") or (parse_status == "truncated_json")
+
+    return {
+        "answer": answer,
+        "evidence_indices": evidence_indices,
+        "rejected_evidence_values": rejected_evidence_values,
+        "abstained": abstained,
+        "abstention_reason": abstention_reason,
+        "needs_clarification": needs_clarification,
+        "missing_facts": missing_facts,
+        "dropped_missing_facts_count": dropped_missing_facts_count,
+        "truncated": truncated,
+        "parse_status": parse_status,
+        "error_code": error_code,
+    }
 
 
 OLLAMA_DURATION_FIELDS = {

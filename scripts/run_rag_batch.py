@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from caching.backend import LAYER_FLAGS, check_official_cache
+
 DEFAULT_BENCHMARK = ROOT / "data" / "benchmark" / "queries_dev.json"
 DEFAULT_RUNNER = "orchestration.rag_pipeline:run_rag"
 
@@ -357,6 +359,13 @@ def prepare_batch(
     ids, errors, initial_count = _load_input(Path(input_path))
     benchmark = build_benchmark_index(benchmark_data)
     queries, resolution_errors = resolve_queries(ids, benchmark)
+    # D-12: consumed Test questions stay closed whatever the file name or split label says.
+    from evaluation.test_run_freeze import _canonical_sha256, require_test_set_not_consumed
+
+    try:
+        require_test_set_not_consumed(_canonical_sha256(benchmark_data), [query["query_id"] for query in queries])
+    except ValueError as exc:
+        raise BatchInputError(str(exc)) from exc
     errors.extend(resolution_errors)
     stats = {
         "input_ids": initial_count,
@@ -388,13 +397,18 @@ def preflight_ollama() -> dict[str, Any]:
 
     from generation.prompt_builder import PROMPT_B_VERSION
     from model_gateway.llm_gateway import OllamaPreflightError, preflight_ollama_model
+    from reranking.confidence import load_confidence_config, load_mmr_config
+    from reranking.reranker import load_reranker_config
 
     gateway_path = ROOT / "model_gateway/config/local_qwen.yaml"
     confidence_path = ROOT / "reranking/confidence.yaml"
+    rerank_path = ROOT / "reranking/config.yaml"
     try:
         gateway = yaml.safe_load(gateway_path.read_text(encoding="utf-8")) or {}
-        confidence = yaml.safe_load(confidence_path.read_text(encoding="utf-8")) or {}
-    except (OSError, yaml.YAMLError) as exc:
+        confidence_cfg = load_confidence_config(confidence_path)
+        mmr_cfg = load_mmr_config(confidence_path)
+        reranker_cfg = load_reranker_config(rerank_path)
+    except (OSError, ValueError, yaml.YAMLError) as exc:
         raise BatchInputError(f"Không đọc được cấu hình model/threshold: {exc}") from exc
 
     provider = gateway.get("provider", "ollama")
@@ -405,8 +419,6 @@ def preflight_ollama() -> dict[str, Any]:
     except OllamaPreflightError as exc:
         raise BatchInputError(str(exc)) from exc
 
-    confidence_values = confidence.get("confidence") if isinstance(confidence, dict) else {}
-    confidence_values = confidence_values if isinstance(confidence_values, dict) else {}
     return {
         "provider": provider,
         **runtime,
@@ -421,25 +433,52 @@ def preflight_ollama() -> dict[str, Any]:
         "cache_enabled": gateway.get("cache_enabled", False),
         "fallback_locked": gateway.get("fallback_locked", True),
         "prompt_version": PROMPT_B_VERSION,
-        "confidence_thresholds": confidence_values,
-        "threshold_config_version": confidence_values.get("threshold_config_version"),
+        "rerank_output_k": reranker_cfg.rerank_output_k,
+        "max_evidence": reranker_cfg.max_evidence,
+        "confidence_thresholds": confidence_cfg.describe(),
+        "threshold_config_version": confidence_cfg.threshold_config_version,
         "threshold_config_path": _repo_path(confidence_path),
         "threshold_config_sha256": _sha256_file(confidence_path),
+        "mmr": mmr_cfg.describe(),
         "hyde_enabled": False,
         "judge_enabled": False,
         "regeneration_enabled": False,
+        "metadata_extraction_enabled": False,
         "python_version": sys.version.split()[0],
         "python_implementation": platform.python_implementation(),
         "platform": platform.platform(),
     }
 
 
+def _configured_corpus_path(retrieval_config: Path) -> Path:
+    """Corpus the run actually opens (``retrieval.corpus_path``), so the manifest names the active release."""
+    import yaml
+
+    try:
+        value = yaml.safe_load(retrieval_config.read_text(encoding="utf-8"))["retrieval"]["corpus_path"]
+    except (OSError, TypeError, KeyError, yaml.YAMLError) as exc:
+        # No default: the manifest must name the corpus the run opens, or stop (no silent fallback).
+        raise BatchInputError(f"Không đọc được retrieval.corpus_path trong {retrieval_config}: {exc!r}") from None
+    if not isinstance(value, str) or not value.strip():
+        raise BatchInputError(f"retrieval.corpus_path trong {retrieval_config} rỗng")
+    path = Path(value)
+    return path if path.is_absolute() else ROOT / path
+
+
 def build_run_manifest(input_path: Path, benchmark_path: Path, runner: str,
                        results_path: Path,
-                       runtime_snapshot: dict[str, Any] | None = None) -> dict[str, Any]:
-    retrieval_config = ROOT / "retrieval/config.yaml"
-    rerank_config = ROOT / "reranking/config.yaml"
-    corpus = ROOT / "data/chunking_output/chunks.jsonl"
+                       runtime_snapshot: dict[str, Any] | None = None,
+                       *, rerank_config: Path | None = None,
+                       confidence_config: Path | None = None,
+                       registry_path: Path | None = None,
+                       metadata_extraction_enabled: bool = False,
+                       retrieval_config: Path | None = None) -> dict[str, Any]:
+    from reranking.confidence import load_confidence_config, load_mmr_config
+    from reranking.reranker import load_reranker_config
+    retrieval_config = retrieval_config or (ROOT / "retrieval/config.yaml")
+    rerank_config = rerank_config or (ROOT / "reranking/config.yaml")
+    confidence_config = confidence_config or (ROOT / "reranking/confidence.yaml")
+    corpus = _configured_corpus_path(retrieval_config)
     try:
         git_sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, check=True,
                                  capture_output=True, text=True).stdout.strip()
@@ -466,11 +505,27 @@ def build_run_manifest(input_path: Path, benchmark_path: Path, runner: str,
         corpus_sha = chunk_file_sha256(corpus)
     except (OSError, FileNotFoundError):
         corpus_sha = None
-    required_files = (input_path, benchmark_path, retrieval_config, rerank_config)
+    registry = registry_path or ROOT / "data/reference/corpus_releases.json"
+    release_id = None
+    if corpus_sha and registry.is_file():
+        try:
+            records = json.loads(registry.read_text(encoding="utf-8"))
+            release_id = next((r["release_id"] for r in records
+                               if r["corpus_sha256"] == corpus_sha), None)
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            raise BatchInputError(f"Sổ release {registry} hỏng: {exc!r}") from None
+    required_files = (input_path, benchmark_path, retrieval_config, rerank_config, confidence_config)
     missing = [str(path) for path in required_files if not path.is_file()]
     if missing:
         raise BatchInputError(f"Thiếu file cần đưa vào run manifest: {missing}")
+    try:
+        reranker_cfg = load_reranker_config(rerank_config)
+        confidence_cfg = load_confidence_config(confidence_config)
+        mmr_cfg = load_mmr_config(confidence_config)
+    except ValueError as exc:
+        raise BatchInputError(f"Không đọc được cấu hình reranker/confidence/mmr: {exc}") from exc
     stable = {
+        **dict.fromkeys(LAYER_FLAGS, False),
         "runner": runner,
         "git_branch": branch,
         "git_sha": git_sha,
@@ -481,15 +536,20 @@ def build_run_manifest(input_path: Path, benchmark_path: Path, runner: str,
         "input_ids_sha256": _sha256_file(input_path),
         "retrieval_config_sha256": _sha256_file(retrieval_config),
         "rerank_config_sha256": _sha256_file(rerank_config),
+        "rerank_output_k": reranker_cfg.rerank_output_k,
+        "max_evidence": reranker_cfg.max_evidence,
+        "threshold_config_version": confidence_cfg.threshold_config_version,
+        "mmr": mmr_cfg.describe(),
         "corpus_sha256": corpus_sha,
         "precomputed_artifact": precomputed,
         "as_of_date_source": "benchmark",
+        "metadata_extraction_enabled": bool(metadata_extraction_enabled),
         "results_path": _repo_path(results_path),
         "runtime": runtime_snapshot,
     }
     signature = hashlib.sha256(json.dumps(stable, sort_keys=True, separators=(",", ":"))
                                .encode("utf-8")).hexdigest()
-    return {"manifest_version": "d4.6.run_manifest.v2", **stable,
+    return {"manifest_version": "d4.6.run_manifest.v2", **stable, "corpus_release_id": release_id,
             "run_signature_sha256": signature}
 
 
@@ -511,7 +571,7 @@ def prepare_run_manifest(manifest_path: Path, expected: dict[str, Any], results_
     return manifest
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(argv: Sequence[str] | None = None, *, official: bool = False) -> int:
     parser = argparse.ArgumentParser(description="Chạy batch RAG tuần tự, có resume và ghi JSONL.")
     parser.add_argument("--input", required=True, help="File ID .txt hoặc .jsonl")
     parser.add_argument("--benchmark", default=str(DEFAULT_BENCHMARK))
@@ -527,10 +587,35 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--require-clean-checkout", action="store_true",
                         help="Chỉ chạy nếu HEAD đã có trên upstream và working tree sạch, kể cả untracked files.")
     parser.add_argument(
+        "--metadata-extraction", action="store_true",
+        help="Bật trích bộ lọc metadata (FR2.2) cho lượt đo Dev; luôn tắt cho lượt official.",
+    )
+    parser.add_argument(
         "--prepare-only", action="store_true",
         help="Chỉ nạp, resolve và kiểm tra query; không gọi runner hoặc ghi output batch.",
     )
     args = parser.parse_args(argv)
+    if official or args.allow_test_split or args.require_clean_checkout:
+        try:
+            check_official_cache()
+        except (OSError, ValueError) as exc:
+            print(f"Invalid official cache configuration: {exc}", file=sys.stderr)
+            return 2
+    if args.metadata_extraction and (official or args.allow_test_split or args.require_clean_checkout):
+        print(
+            "Không được bật --metadata-extraction cho lượt chạy official "
+            "(--allow-test-split hoặc --require-clean-checkout).",
+            file=sys.stderr,
+        )
+        return 2
+    if args.metadata_extraction and args.runner != DEFAULT_RUNNER:
+        # Only the built-in runner reads RAG_METADATA_EXTRACTION; the manifest must not claim otherwise.
+        print("--metadata-extraction chỉ dùng với bộ chạy mặc định.", file=sys.stderr)
+        return 2
+    # The built-in batch adapter constructs native, fallback-locked Qwen independently of API wiring.
+    if (official or args.allow_test_split) and args.runner != DEFAULT_RUNNER:
+        print("Lượt đánh giá chính thức phải dùng bộ chạy Qwen gốc.", file=sys.stderr)
+        return 2
     if not args.prepare_only and not args.output_dir and not args.output:
         print(
             "Để chạy batch cần --output-dir hoặc --output.",
@@ -582,26 +667,42 @@ def main(argv: Sequence[str] | None = None) -> int:
         errors_path = output_dir / "errors.jsonl" if not args.output else results_path.with_name(results_path.stem + "_errors.jsonl")
         manifest_path = output_dir / "run_manifest.json"
         runtime_snapshot = preflight_ollama() if args.runner == DEFAULT_RUNNER else None
+        if runtime_snapshot is not None:
+            if official or args.allow_test_split or args.require_clean_checkout:
+                for flag in ("cache_enabled", *LAYER_FLAGS):
+                    if runtime_snapshot.get(flag, False) is not False:
+                        raise BatchInputError(f"{flag} must be false for official runs")
+            runtime_snapshot.update(dict.fromkeys(LAYER_FLAGS, False))
+            runtime_snapshot["metadata_extraction_enabled"] = bool(args.metadata_extraction)
         expected_manifest = build_run_manifest(
-            input_path, benchmark_path, args.runner, results_path, runtime_snapshot
+            input_path, benchmark_path, args.runner, results_path, runtime_snapshot,
+            metadata_extraction_enabled=bool(args.metadata_extraction),
         )
         manifest = prepare_run_manifest(manifest_path, expected_manifest, results_path)
         writer = JsonlWriter(results_path, errors_path)
         for error in errors:
             writer.write_input_error(error)
         runner = load_runner(args.runner) if queries else None
-        counts = (
-            execute_batch(
-                queries,
-                runner,
-                writer,
-                on_progress=lambda position, total, query_id, status: print(
-                    f"[{position}/{total}] {status} {query_id}"
-                ),
+        prev_meta_env = os.environ.get("RAG_METADATA_EXTRACTION")
+        os.environ["RAG_METADATA_EXTRACTION"] = "1" if args.metadata_extraction else "0"
+        try:
+            counts = (
+                execute_batch(
+                    queries,
+                    runner,
+                    writer,
+                    on_progress=lambda position, total, query_id, status: print(
+                        f"[{position}/{total}] {status} {query_id}"
+                    ),
+                )
+                if runner is not None
+                else {"succeeded": 0, "failed": 0, "skipped": 0}
             )
-            if runner is not None
-            else {"succeeded": 0, "failed": 0, "skipped": 0}
-        )
+        finally:
+            if prev_meta_env is None:
+                os.environ.pop("RAG_METADATA_EXTRACTION", None)
+            else:
+                os.environ["RAG_METADATA_EXTRACTION"] = prev_meta_env
     except (OSError, BatchInputError, subprocess.CalledProcessError) as exc:
         print(f"Batch execution setup failed: {exc}", file=sys.stderr)
         return 1

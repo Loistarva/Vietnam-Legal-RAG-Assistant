@@ -389,31 +389,64 @@ def verify_remote_source(
     return result
 
 
-def _config_values(retrieval_cfg: dict[str, Any], rerank_cfg: dict[str, Any]) -> dict[str, Any]:
+def _config_values(
+    retrieval_cfg: dict[str, Any],
+    rerank_cfg: Any,
+    *,
+    legacy_top5: bool = False,
+) -> dict[str, Any]:
+    from reranking.reranker import RerankerConfig
+
     retrieval = retrieval_cfg.get("retrieval")
     hybrid = retrieval_cfg.get("hybrid")
-    reranker = rerank_cfg.get("reranker")
     if not isinstance(retrieval, dict) or not isinstance(hybrid, dict):
         raise PrecomputeError("retrieval/config.yaml cần có các mục retrieval và hybrid.")
-    if not isinstance(reranker, dict):
-        raise PrecomputeError("reranking/config.yaml cần có mục reranker.")
+    if isinstance(rerank_cfg, RerankerConfig):
+        rerank_output_k = rerank_cfg.rerank_output_k
+        max_evidence = rerank_cfg.max_evidence
+        max_candidates = rerank_cfg.max_candidates
+        candidate_text = rerank_cfg.candidate_text
+        reranker_backend = rerank_cfg.backend
+        reranker_model = rerank_cfg.model
+    else:
+        reranker = rerank_cfg.get("reranker") if isinstance(rerank_cfg, dict) else None
+        if not isinstance(reranker, dict):
+            raise PrecomputeError("reranking/config.yaml cần có mục reranker.")
+        if "rerank_top_k" in reranker:
+            if "rerank_output_k" in reranker or "max_evidence" in reranker:
+                raise PrecomputeError(
+                    "reranking/config.yaml không được khai báo đồng thời rerank_top_k với "
+                    "rerank_output_k hoặc max_evidence."
+                )
+            legacy_k = reranker.get("rerank_top_k")
+            rerank_output_k = legacy_k
+            max_evidence = legacy_k
+        else:
+            rerank_output_k = reranker.get("rerank_output_k")
+            max_evidence = reranker.get("max_evidence")
+        max_candidates = reranker.get("max_candidates")
+        candidate_text = reranker.get("candidate_text")
+        reranker_backend = reranker.get("backend")
+        reranker_model = reranker.get("model")
 
     values = {
         "retrieval_top_k": retrieval.get("retrieval_top_k"),
         # In the current retrieval config, result_top_k is stored as hybrid.top_k.
         "result_top_k": retrieval.get("result_top_k", hybrid.get("top_k")),
         "rrf_k": hybrid.get("rrf_k"),
-        "rerank_top_k": reranker.get("rerank_top_k"),
-        "max_candidates": reranker.get("max_candidates"),
-        "candidate_text": reranker.get("candidate_text"),
-        "reranker_backend": reranker.get("backend"),
-        "reranker_model": reranker.get("model"),
+        "rerank_output_k": rerank_output_k,
+        "max_evidence": max_evidence,
+        "max_candidates": max_candidates,
+        "candidate_text": candidate_text,
+        "reranker_backend": reranker_backend,
+        "reranker_model": reranker_model,
     }
     expected = {
         "retrieval_top_k": 50,
         "result_top_k": 10,
         "rrf_k": 60,
-        "rerank_top_k": 5,
+        "rerank_output_k": 5 if legacy_top5 else 10,
+        "max_evidence": 5,
         "max_candidates": 50,
         "candidate_text": EXPECTED_CANDIDATE_TEXT,
         "reranker_backend": "cross_encoder",
@@ -421,7 +454,7 @@ def _config_values(retrieval_cfg: dict[str, Any], rerank_cfg: dict[str, Any]) ->
     mismatches = {
         key: (values.get(key), expected_value)
         for key, expected_value in expected.items()
-        if values.get(key) != expected_value
+        if isinstance(values.get(key), bool) or values.get(key) != expected_value
     }
     if mismatches:
         details = "; ".join(
@@ -439,7 +472,12 @@ def build_precompute_records(
     candidate_text_builder,
     reranker_config_values: dict[str, Any],
     expected_corpus_sha256: str | None = None,
+    *,
+    legacy_top5: bool = False,
 ) -> list[dict[str, Any]]:
+    rerank_output_k = int(reranker_config_values["rerank_output_k"])
+    max_evidence = int(reranker_config_values["max_evidence"])
+
     source_by_id: dict[str, dict[str, Any]] = {}
     for record in source_records:
         query_id = record.get("query_id") or record.get("id")
@@ -471,7 +509,6 @@ def build_precompute_records(
         source_rerank_expected = {
             "backend": "cross_encoder",
             "model": reranker_config_values["reranker_model"],
-            "rerank_top_k": reranker_config_values["rerank_top_k"],
             "max_candidates": reranker_config_values["max_candidates"],
             "candidate_text": EXPECTED_CANDIDATE_TEXT,
         }
@@ -486,6 +523,13 @@ def build_precompute_records(
                 for key, (actual, expected) in source_rerank_mismatches.items()
             )
             raise PrecomputeError(f"G3 reranker config không đúng cho {query_id}: {details}")
+        if "rerank_output_k" in source_rerank_config and source_rerank_config["rerank_output_k"] is not None:
+            src_output_k = source_rerank_config["rerank_output_k"]
+            if not isinstance(src_output_k, int) or isinstance(src_output_k, bool) or src_output_k < rerank_output_k:
+                raise PrecomputeError(
+                    f"G3 reranker config không đúng cho {query_id}: "
+                    f"rerank_output_k={src_output_k!r}, cần >= {rerank_output_k}."
+                )
 
         source_run_config = source_record.get("config")
         if not isinstance(source_run_config, dict):
@@ -528,10 +572,10 @@ def build_precompute_records(
         if not hits:
             raise PrecomputeError(f"G3 record {query_id} không có reranked candidates.")
         source_result_count = len(hits)
-        if source_result_count < int(reranker_config_values["rerank_top_k"]):
+        if source_result_count < rerank_output_k:
             raise PrecomputeError(
                 f"G3 record {query_id} chỉ có {source_result_count} results; "
-                f"cần ít nhất rerank_top_k={reranker_config_values['rerank_top_k']}."
+                f"cần ít nhất rerank_output_k={rerank_output_k}."
             )
         if source_result_count > int(reranker_config_values["result_top_k"]):
             raise PrecomputeError(
@@ -562,7 +606,7 @@ def build_precompute_records(
                 raise PrecomputeError(f"G3 {query_id}/{chunk_id} có rank không hợp lệ.")
             if not isinstance(score, (int, float)) or isinstance(score, bool):
                 raise PrecomputeError(f"G3 {query_id}/{chunk_id} thiếu reranker score.")
-            if rank > int(reranker_config_values["rerank_top_k"]):
+            if rank > rerank_output_k:
                 continue
             candidate = candidate_text_builder(hit, mode=EXPECTED_CANDIDATE_TEXT)
             if not isinstance(candidate, str) or not candidate.strip():
@@ -598,10 +642,21 @@ def build_precompute_records(
         ranks = [row["rank"] for row in output_hits]
         if len(set(ranks)) != len(ranks):
             raise PrecomputeError(f"G3 {query_id} có rank trùng.")
-        if len(output_hits) != int(reranker_config_values["rerank_top_k"]):
+        if len(output_hits) != rerank_output_k:
             raise PrecomputeError(
-                f"G3 {query_id} không đủ Top-{reranker_config_values['rerank_top_k']} reranked hits."
+                f"G3 {query_id} không đủ Top-{rerank_output_k} reranked hits."
             )
+
+        reranker_cfg_out: dict[str, Any] = {
+            "backend": reranker_config_values["reranker_backend"],
+            "model": reranker_config_values["reranker_model"],
+            "max_candidates": reranker_config_values["max_candidates"],
+            "rerank_output_k": rerank_output_k,
+            "max_evidence": max_evidence,
+            "candidate_text": EXPECTED_CANDIDATE_TEXT,
+        }
+        if legacy_top5:
+            reranker_cfg_out["rerank_top_k"] = rerank_output_k
 
         source_config = source_record.get("config")
         outputs.append({
@@ -618,13 +673,7 @@ def build_precompute_records(
                 "result_top_k": reranker_config_values["result_top_k"],
                 "rrf_k": reranker_config_values["rrf_k"],
             },
-            "reranker_config": {
-                "backend": reranker_config_values["reranker_backend"],
-                "model": reranker_config_values["reranker_model"],
-                "max_candidates": reranker_config_values["max_candidates"],
-                "rerank_top_k": reranker_config_values["rerank_top_k"],
-                "candidate_text": EXPECTED_CANDIDATE_TEXT,
-            },
+            "reranker_config": reranker_cfg_out,
             "source_run_config": sanitize_source_config(source_config),
             "reranked_result_count": len(output_hits),
             "source_result_count": source_result_count,
@@ -659,7 +708,7 @@ def write_new_file(path: Path, content: bytes) -> None:
             temp_path.unlink()
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-artifact", type=Path, default=DEFAULT_SOURCE_ARTIFACT,
                         help="Local G3 artifact: retrieval/results/dev_hybrid_reranker.json")
@@ -682,7 +731,12 @@ def main() -> int:
                         help="Run date YYYYMMDD; default is current UTC date")
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--manifest-output", type=Path, default=DEFAULT_MANIFEST)
-    args = parser.parse_args()
+    parser.add_argument(
+        "--legacy-top5",
+        action="store_true",
+        help="Chế độ tương thích cấu hình cũ: xuất pool Top-5 (rerank_output_k=5, max_evidence=5).",
+    )
+    args = parser.parse_args(argv)
 
     try:
         if not re.fullmatch(r"\d{8}", args.run_date):
@@ -712,10 +766,12 @@ def main() -> int:
         ids_sha = sha256_bytes(("\n".join(official_ids) + "\n").encode("utf-8"))
 
         print("[3/7] Load benchmark dates and config snapshots...")
+        from reranking.reranker import load_reranker_config
+
         benchmark_rows = read_benchmark(args.benchmark, official_ids)
         retrieval_cfg = read_yaml(args.retrieval_config)
-        rerank_cfg = read_yaml(args.rerank_config)
-        config_values = _config_values(retrieval_cfg, rerank_cfg)
+        rerank_cfg = load_reranker_config(args.rerank_config)
+        config_values = _config_values(retrieval_cfg, rerank_cfg, legacy_top5=args.legacy_top5)
 
         config_bundle = {
             "retrieval_config_path": args.retrieval_config.resolve().relative_to(ROOT).as_posix(),
@@ -751,7 +807,7 @@ def main() -> int:
         candidate_text_builder = load_candidate_text_builder()
         output_records = build_precompute_records(
             source_records, benchmark_rows, official_ids, candidate_text_builder, config_values,
-            expected_corpus_sha256=corpus_sha,
+            expected_corpus_sha256=corpus_sha, legacy_top5=args.legacy_top5,
         )
 
         output_path = args.output_dir / f"{args.run_date}_dev30_retrieval.jsonl"

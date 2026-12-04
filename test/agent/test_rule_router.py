@@ -18,6 +18,7 @@ from agent.router.rule_router import (
     RouterInputError,
     RuleRouter,
 )
+from schemas.models import SCHEMA_VERSION
 
 
 class RuleRouterTest(unittest.TestCase):
@@ -37,7 +38,7 @@ class RuleRouterTest(unittest.TestCase):
             "Chồng mất không để lại di chúc. Di sản chia theo hàng thừa kế nào?",
             query_id="NEG_DEV_025", as_of_date="2026-10-15",
         ).to_canonical()
-        self.assertEqual(canonical.schema_version, "week10_v1.1")
+        self.assertEqual(canonical.schema_version, SCHEMA_VERSION)
         self.assertEqual(canonical.route, "LEGAL_OUT_OF_SCOPE")
         self.assertEqual(canonical.query_id, "NEG_DEV_025")
         self.assertEqual(canonical.policy_version, "rule_router_v5")

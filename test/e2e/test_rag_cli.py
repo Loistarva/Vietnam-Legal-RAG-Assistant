@@ -41,7 +41,7 @@ def test_branches_and_exit_codes(capsys, query, code, expected):
 def test_success_prints_answer_citations_and_evidence(capsys):
     assert cli.main(["--mock", "--as-of-date", "2026-01-01", LEGAL]) == 0
     out = capsys.readouterr().out
-    assert "Căn cứ trích dẫn:" in out and "[1] [MOCK]" in out and "Evidence (2):" in out
+    assert "Căn cứ trích dẫn:" in out and "[1] [MOCK]" in out and "Evidence (5):" in out
 
 
 @pytest.mark.req("IR3.1-AC3")

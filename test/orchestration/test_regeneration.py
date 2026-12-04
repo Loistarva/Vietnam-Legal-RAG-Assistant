@@ -66,7 +66,7 @@ def test_retry_uses_original_payload_and_bounds(monkeypatch, marker, reason, not
     first, second = generate.call_args_list
     assert second.args[0] == first.args[0] + "\n\n" + REPAIR_NOTES[note]
     assert first.args[1:] == second.args[1:]
-    assert first.kwargs == second.kwargs == {"structured_output": True, "max_evidence_index": 2}
+    assert first.kwargs == second.kwargs == {"structured_output": True, "max_evidence_index": 5}
     first_gate, second_gate = gate.call_args_list
     assert first_gate.args[0] is second_gate.args[0] is result.payload
     assert result.payload.as_of_date == "2025-01-01"

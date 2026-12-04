@@ -106,8 +106,9 @@ def test_summarization_response_fixtures_and_error_contract_5_3_4b():
 def test_week10_qa_backward_compatibility_preserved_with_week12_summary():
     from typing import get_args
 
-    assert SCHEMA_VERSION == "week10_v1.1"
-    assert set(get_args(SchemaVersionType)) == {"week10_v1.0", "week10_v1.1"}
+    # GĐ3 moved the Q&A contract to week14_v1.0; the week10 versions stay accepted.
+    assert SCHEMA_VERSION == "week14_v1.0"
+    assert set(get_args(SchemaVersionType)) == {"week10_v1.0", "week10_v1.1", "week14_v1.0"}
     assert len(CANONICAL_SCHEMA_MODELS) == 10
     assert len(SUMMARY_SCHEMA_MODELS) == 5
 

@@ -14,19 +14,13 @@ from pathlib import Path
 from typing import Callable
 
 from monitoring.pii_masker import PIIMasker
+from orchestration.events import SAFE_METADATA_KEYS as _ORCHESTRATION_SAFE_METADATA_KEYS
 from schemas.models import LogEvent
 
-SAFE_METADATA_KEYS = frozenset({
-    "action", "as_of_date", "as_of_date_source", "candidate_count", "candidate_source", "citation_count",
-    "corpus_hash", "corpus_version", "done_reason", "error_type", "evidence_count", "fast_path",
-    "grounding_status", "http_status", "invalid_indices", "kept_count", "llm_calls", "matched_rule_id",
-    "min_evidence_score", "min_top1_score", "model", "model_digest", "model_version", "parse_status",
-    "policy_version", "prompt_version", "reason", "reason_code", "request_id", "session_id",
-    "retrieval_config_version", "retrieval_config_hash", "retryable", "route", "run_mode", "status",
-    "threshold_config_version", "token_input", "token_output", "top1_score", "total_chars", "total_ms",
-    "transport", "truncated", "ttft_model_ms", "violation_codes", "bm25_ms", "dense_ms", "rrf_ms",
-    "rerank_ms", "context_ms",
+_LOGGER_ONLY_METADATA_KEYS = frozenset({
+    "model_version", "retrieval_config_hash", "bm25_ms", "dense_ms", "rrf_ms", "rerank_ms", "context_ms",
 })
+SAFE_METADATA_KEYS = _ORCHESTRATION_SAFE_METADATA_KEYS | _LOGGER_ONLY_METADATA_KEYS
 _DEBUG_KEYS = frozenset({"query", "prompt", "answer_draft"})
 _IDENTITY_KEY = secrets.token_bytes(32)
 

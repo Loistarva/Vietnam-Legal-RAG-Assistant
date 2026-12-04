@@ -281,7 +281,7 @@ class LegacyParentResolverPipelineTest(unittest.TestCase):
         versions = RunVersions(corpus_version="mock:corpus", retrieval_config_version="mock:retrieval",
                                threshold_config_version=confidence.threshold_config_version)
         for resolver, prefix, expected_stats in (
-            (LegacyResolverWithStats(), "[LEGACY_PARENT]", {"parents_attached": 2, "parents_missing": 0}),
+            (LegacyResolverWithStats(), "[LEGACY_PARENT]", {"parents_attached": 5, "parents_missing": 0}),
             (MinimalLegacyResolver(), "[MINIMAL_PARENT]", None),
         ):
             with self.subTest(resolver=type(resolver).__name__):

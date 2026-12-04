@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from retrieval.adapter import RetrievalAdapter
-from schemas.models import RetrievalBundle
+from schemas.models import SCHEMA_VERSION, RetrievalBundle
 
 
 class FakePipeline:
@@ -54,7 +54,7 @@ def test_adapter_returns_canonical_bundle_and_propagates_temporal_date():
     bundle = make_adapter(pipeline).retrieve("Điều kiện kết hôn?", "2026-10-15", {"query_id": "Q-1"})
 
     assert isinstance(bundle, RetrievalBundle)
-    assert bundle.schema_version == "week10_v1.1"
+    assert bundle.schema_version == SCHEMA_VERSION
     assert bundle.query_id == "Q-1"
     assert bundle.as_of_date == "2026-10-15"
     assert bundle.candidates[0].query_id == "Q-1"
@@ -292,7 +292,12 @@ def test_handoff_fixture_roundtrips_canonical_bundle_and_preserves_trace():
     for sample in fixture["cases"]:
         bundle = RetrievalBundle.model_validate(sample["bundle"])
         trace = sample["trace"]
-        assert bundle.model_dump(mode="json") == sample["bundle"]
+        dumped = bundle.model_dump(mode="json")
+        if dumped.get("metadata_filters") is not None and sample["bundle"].get("metadata_filters") is not None:
+            for new_field in ("document_ids", "article_ids", "clause_ids"):
+                if new_field not in sample["bundle"]["metadata_filters"]:
+                    assert dumped["metadata_filters"].pop(new_field) is None
+        assert dumped == sample["bundle"]
         assert trace["query_id"] == bundle.query_id
         assert trace["as_of_date"] == bundle.as_of_date
         assert trace["corpus_hash"] == bundle.corpus_hash

@@ -78,9 +78,10 @@ class RetrievalAdapter:
             raise ValueError("top_k phải là số nguyên dương")
 
         normalized_filters = normalize_metadata_filters(filters)
+        applied_filters = MetadataFilters.model_validate(normalized_filters) if normalized_filters else None
         result = self.pipeline.run(
             query=query.strip(), query_id=query_id.strip(), as_of_date=normalized_date, top_k=top_k,
-            metadata_filters=normalized_filters or None,
+            metadata_filters=applied_filters.model_dump(exclude_none=True) if applied_filters else None,
         )
         rows = result.get("results")
         if not isinstance(rows, list):
@@ -116,7 +117,7 @@ class RetrievalAdapter:
             query=query.strip(),
             retriever=result.get("retriever"),
             top_k=top_k or result.get("top_k"),
-            metadata_filters=MetadataFilters(**normalized_filters) if normalized_filters else None,
+            metadata_filters=applied_filters,
             latency_breakdown=latency_breakdown,
         )
 
