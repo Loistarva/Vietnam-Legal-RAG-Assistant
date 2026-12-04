@@ -4,8 +4,11 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, PositiveInt
 
-CONFIG_PATH = Path(__file__).resolve().parents[1] / "configs" / "sessions.yaml"
-DEFAULT_DB = Path("data/runtime/sessions.sqlite3")
+ROOT = Path(__file__).resolve().parents[1]
+CONFIG_PATH = ROOT / "configs" / "sessions.yaml"
+# Anchored at the repository root so the API and scripts/purge_expired.py use the same file
+# whatever the working directory (the git-ignored /data/runtime/, NFR7.1 retention).
+DEFAULT_DB = ROOT / "data" / "runtime" / "sessions.sqlite3"
 
 
 class SessionConfig(BaseModel):
