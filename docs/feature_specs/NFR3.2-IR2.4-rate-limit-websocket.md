@@ -18,6 +18,7 @@
 ## 2. Phạm vi
 
 - **Làm:** dependency rate limit cho `/api/v1/ask`, `/api/v1/ask/stream`, `/api/v1/sessions/*`; backend bộ nhớ in-memory (mặc định, D-16) kèm Protocol `RateLimitBackend` sạch để cắm Redis sau; contract `RATE_LIMITED` (HTTP 429); cập nhật OpenAPI và xử lý thông báo 429 trên `frontend/api_client.py`.
+- **Bổ sung 05/12/2026 (sau khi hợp nhất PR #72):** giới hạn theo IP cho `POST /api/v1/summarize` (bộ đếm riêng) và thông báo 429 trên tab Tóm tắt (`frontend/components/summary_panel.py`).
 - **Không làm:** WebSocket `GET /api/v1/ask/ws` (`Deferred`); rate limit theo từng API key/tenant; chặn IP vĩnh viễn; cài dependency `redis` trong đợt GĐ3 (01–13/12) (D-16).
 
 ## 3. Thiết kế: Rate Limiter (`api/rate_limit.py`, mới)
@@ -38,9 +39,15 @@ Theo sơ đồ: API Key Guard → Validation → Rate Limiter → Session Manage
           → body validation (422)
           → parameter dependency: enforce_session_rate_limit(request) (429, chỉ giới hạn theo IP)
           → handler
+
+/summarize:
+  request → CORS → route dependency: require_api_key (401)
+          → route dependency: enforce_summarize_rate_limit(request) (429, chỉ theo IP; gán query_id "sum_<hex>")
+          → handler: đọc multipart (408/413/415/422) → chờ slot tóm tắt → xử lý
 ```
 
 - **Bắt buộc** đặt `enforce_ask_rate_limit` phụ thuộc vào `validated_ask_request` (không đặt chung danh sách route `dependencies=[...]` với `require_api_key`): bảo đảm FastAPI kiểm 401 và 422 **trước** khi kiểm hạn mức, để request 401/422 không bao giờ tốn hạn mức (`NFR3.2-AC3`).
+- `/summarize` kiểm hạn mức **trước khi đọc tệp tải lên** (tới 10 MB), để request vượt hạn mức không tốn băng thông và bộ nhớ. Vì vậy request bị 408/413/415/422 do tệp vẫn tính vào hạn mức; request 401 thì không.
 - `GET /api/v1/health` không giới hạn (`NFR3.2-AC5`).
 
 ### 3.2. Thuật toán (check-before-increment)
@@ -56,7 +63,7 @@ Cửa sổ trượt xấp xỉ bằng hai cửa sổ cố định (sliding windo
 
 | Phạm vi | Khóa | Mặc định |
 | --- | --- | --- |
-| IP | `ip:<địa chỉ client>` | `/ask*`: 20 request / 60 s; `/sessions/*`: 120 / 60 s |
+| IP | `ip:<nhóm endpoint>:<client_hash>` (mỗi nhóm `ask`, `sessions`, `summarize` một bộ đếm) | `/ask*`: 20 request / 60 s; `/sessions/*`: 120 / 60 s; `/summarize`: 5 / 60 s |
 | Phiên | `session:<session_hash>` (spec FR7; nếu phiên tắt thì dùng `session_id` request gửi) | `/ask*`: 10 / 60 s |
 
 - Địa chỉ client: `request.client.host`. Chỉ đọc `X-Forwarded-For` khi IP kết nối nằm trong `trusted_proxies`; không thì bỏ qua header (chống giả IP). Khi đọc, duyệt danh sách từ **phải sang trái**, bỏ qua các hop thuộc `trusted_proxies` và lấy IP hợp lệ đầu tiên không thuộc `trusted_proxies`. Không lấy phần tử đầu (trái cùng), vì client tự ghi được phần đó. Header rỗng, gặp hop không phải IP hợp lệ, hoặc mọi hop đều thuộc `trusted_proxies` thì dùng IP kết nối.
@@ -73,6 +80,7 @@ Cửa sổ trượt xấp xỉ bằng hai cửa sổ cố định (sliding windo
   - `message`: `"Bạn gửi quá nhiều yêu cầu. Vui lòng thử lại sau ít phút."`
   - `details`: `[ValidationDetail(loc=["rate_limit", scope], msg=f"Vượt giới hạn theo {scope}; thử lại sau {n} giây", type="rate_limited")]` (với `scope` ∈ `{"ip", "session"}`).
 - `/ask/stream`: kiểm trước khi mở stream → trả 429 JSON như trên (giống 401/422 hiện nay).
+- `/summarize`: 429 dùng envelope chung `ApiError` như trên (không có `retryable`, giống lỗi guard 401 của endpoint này); `query_id` dạng `sum_<hex>`. Tab Tóm tắt hiển thị thời gian chờ đọc từ `Retry-After`.
 - Không chạy pipeline, không tạo phiên, không lưu lượt (`FR7.2-AC6`).
 - Log stage `api`: `events.emit("api", "rate_limited", "rejected", error_code="RATE_LIMITED", rate_limit_scope=scope, retry_after_seconds=n, client_hash=client_hash, http_status=429)`. Không ghi IP gốc hay `session_id` gốc (`client_hash` dùng HMAC với `LEGAL_RAG_SESSION_HASH_KEY`, hoặc SHA-256 + muối ngẫu nhiên khởi tạo mỗi lần chạy nếu phiên tắt).
 
@@ -85,7 +93,7 @@ Cửa sổ trượt xấp xỉ bằng hai cửa sổ cố định (sliding windo
 ## 4. Contract (`week14_v1.0`)
 
 - `ErrorCode` thêm `"RATE_LIMITED"`; SRS 5.3.4 thêm dòng: `RATE_LIMITED` → HTTP 429, body `ApiError` + header `Retry-After`.
-- `api/openapi.json`: thêm response `429` (`ApiError`) cho `/api/v1/ask`, `/api/v1/ask/stream`, `/api/v1/sessions/*`.
+- `api/openapi.json`: thêm response `429` (`ApiError`) cho `/api/v1/ask`, `/api/v1/ask/stream`, `/api/v1/sessions/*`; bổ sung 05/12/2026 cho `/api/v1/summarize` (SRS mục 5.3.4b, Bảng 2 thêm dòng `RATE_LIMITED`). Không đổi schema.
 
 ## 5. Tham số
 
@@ -96,6 +104,7 @@ Cửa sổ trượt xấp xỉ bằng hai cửa sổ cố định (sliding windo
 | `rate_limit.ask_per_ip` | 20 / 60 s | như trên | Mỗi câu live 30–100 s; 20/phút chặn được lặp vòng |
 | `rate_limit.ask_per_session` | 10 / 60 s | như trên | Một người gõ tay không quá 10 câu/phút |
 | `rate_limit.sessions_per_ip` | 120 / 60 s | như trên | Endpoint đọc rẻ |
+| `rate_limit.summarize_per_ip` | 5 / 60 s | như trên | Mỗi bản án chạy vài phút trên 1 slot (`LEGAL_RAG_SUMMARY_MAX_CONCURRENCY=1`); 5/phút đủ để gửi lại thủ công, chặn gửi dồn |
 | `rate_limit.trusted_proxies` | `[]` | như trên | Không tin `X-Forwarded-For` mặc định |
 
 ## 6. Tiêu chí chấp nhận
@@ -107,6 +116,7 @@ Cửa sổ trượt xấp xỉ bằng hai cửa sổ cố định (sliding windo
 - **NFR3.2-AC5** Given `/api/v1/health`, Then không bao giờ 429.
 - **NFR3.2-AC6** Given backend giả ném lỗi kết nối, Then request được cho qua (fail-open) và log có `rate_limit_backend_unavailable`.
 - **NFR3.2-AC7** Log sự kiện `rate_limited` không chứa IP gốc hay `session_id` gốc (chỉ có `client_hash` / `session_hash`).
+- **NFR3.2-AC8** (bổ sung 05/12/2026) Given `summarize_per_ip = 1/60 s`, When cùng IP gửi 2 upload hợp lệ tới `/api/v1/summarize`, Then upload thứ 2 là 429 `RATE_LIMITED` (`details[0].loc == ["rate_limit", "ip"]`, có `Retry-After`, `query_id` dạng `sum_<hex>` trùng header `X-Query-ID`) và tệp không được đọc. Request thiếu API key vẫn 401 và không tính vào hạn mức; hạn mức `/summarize` độc lập với `/ask`.
 
 ## 7. Cách đo
 
@@ -119,6 +129,7 @@ Cửa sổ trượt xấp xỉ bằng hai cửa sổ cố định (sliding windo
 - Chạy lại: IR2.1, IR2.2, IR2.4 (SSE), IR2.5, NFR3.1, FR9.9, `test/api/`.
 - `test/api/test_openapi_contract.py::test_paths_methods_and_security`: cập nhật tập mã HTTP của `/ask` thêm `429` cùng snapshot `api/openapi.json` mới.
 - Streamlit (`frontend/api_client.py`): xử lý 429 bằng thông báo thân thiện đọc `Retry-After` (IR1.3-AC2).
+- `/summarize` (FR10.8, sửa 05/12/2026): request chờ slot tóm tắt ngay trong event loop, không giữ worker thread. Trước đây mỗi request chờ giữ một thread của threadpool chung (40 thread), nên 45 upload xếp hàng làm `/health` treo quá 60 s và `/ask` mất khoảng 57 s. Hết `deadline_seconds` khi đang chờ slot vẫn trả 504 `LLM_TIMEOUT` (`retryable=true`) như cũ.
 
 ## 9. Rủi ro
 
