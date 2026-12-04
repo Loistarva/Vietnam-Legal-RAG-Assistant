@@ -351,7 +351,18 @@ class LegalVectorStore:
                 self.client = QdrantClient(url=url)
             elif self.persistent:
                 Path(storage_path).mkdir(parents=True, exist_ok=True)
-                self.client = QdrantClient(path=storage_path)
+                try:
+                    self.client = QdrantClient(path=storage_path)
+                except RuntimeError as exc:
+                    if "already accessed by another instance" not in str(exc):
+                        raise
+                    raise RuntimeError(
+                        "QDRANT_EMBEDDED_LOCKED: Qdrant local storage đang được tiến trình khác sử dụng. "
+                        "Đóng client/API/batch đang giữ storage trước khi mở lại. "
+                        "Để chạy API và batch đồng thời, migrate sang Qdrant server và cấu hình "
+                        "QDRANT_URL (xem docs/operations/qdrant_server.md). "
+                        "Không xóa file lock hoặc tự chuyển sang database rỗng."
+                    ) from exc
             else:
                 self.client = QdrantClient(":memory:")
             if recreate and self.collection_name in self._collection_names():
