@@ -12,6 +12,8 @@ QUESTIONS_MANIFEST = ROOT / "docs" / "test_questions_freeze.json"
 GOLD_MANIFEST = ROOT / "docs" / "test_gold_freeze.json"
 RUN_CONFIG_MANIFEST = ROOT / "docs" / "test_run_config_freeze.json"
 CONSUMED_TEST_SETS = ROOT / "docs" / "freezes" / "consumed_test_sets.json"
+# Read-only copy of the manifests that locked the official Test30 run on the 28-document corpus.
+V1_FREEZE_DIR = ROOT / "docs" / "freezes" / "v1_28docs"
 RESULTS_DIRS = ("evaluation/results", "retrieval/results")
 
 
@@ -83,6 +85,30 @@ def _file_sha256(path: Path) -> str:
         return hashlib.sha256(content).hexdigest()
     except OSError as exc:
         raise ValueError(f"Không đọc được đầu vào Test {path}: {exc}") from exc
+
+
+def _git_blob_sha256(commit: str, relative_path: str) -> str:
+    blob = subprocess.run(
+        ["git", "-C", str(ROOT), "show", f"{commit}:{relative_path}"],
+        capture_output=True,
+        check=False,
+    )
+    if blob.returncode:
+        raise ValueError(f"Không đọc được {relative_path} tại commit {commit}.")
+    return hashlib.sha256(blob.stdout.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def _last_commit(path: Path) -> str:
+    relative = path.resolve().relative_to(ROOT).as_posix()
+    log = subprocess.run(
+        ["git", "-C", str(ROOT), "log", "-1", "--format=%H", "--", relative],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if log.returncode or not log.stdout.strip():
+        raise ValueError(f"Kết quả Test phải được commit trước khi chấm: {relative}")
+    return log.stdout.strip()
 
 
 def _require_clean_worktree_except_results() -> None:
@@ -187,8 +213,17 @@ def check_test_freeze_hashes(
     reranking_config_path: Path,
     top_k: int,
     methods: Sequence[str],
+    *,
+    manifest_dir: Path | None = None,
+    config_sha256: dict[str, str] | None = None,
 ) -> str:
-    """Validate the freeze manifests and return the canonical question hash."""
+    """Validate the freeze manifests and return the canonical question hash.
+
+    ``manifest_dir`` reads the three manifests from an archived freeze instead of ``docs/``.
+    ``config_sha256`` supplies the retrieval/reranking config hashes instead of hashing the
+    working-tree files (used when scoring results saved under an earlier config).
+    """
+    questions_manifest, gold_manifest_path, run_config_manifest = _manifest_paths(manifest_dir)
     queries = _read_json(queries_path)
     ground_truth = _read_json(ground_truth_path)
     if not isinstance(queries, list) or not queries:
@@ -196,7 +231,7 @@ def check_test_freeze_hashes(
     if not isinstance(ground_truth, list):
         raise ValueError("Ground truth phải là JSON array.")
 
-    question_manifest = _read_json(QUESTIONS_MANIFEST)
+    question_manifest = _read_json(questions_manifest)
     question_hash = _canonical_sha256(queries)
     query_ids = [row.get("id") for row in queries if isinstance(row, dict)]
     if (
@@ -231,7 +266,7 @@ def check_test_freeze_hashes(
             )
         test_gold.append(label)
 
-    gold_manifest = _read_json(GOLD_MANIFEST)
+    gold_manifest = _read_json(gold_manifest_path)
     gold_payload = {"questions": queries, "test_ground_truth": test_gold}
     if (
         gold_manifest.get("sha256") != _canonical_sha256(gold_payload)
@@ -240,13 +275,15 @@ def check_test_freeze_hashes(
     ):
         raise ValueError("Test questions/gold không khớp manifest SHA-256 đã khóa.")
 
-    run_manifest = _read_json(RUN_CONFIG_MANIFEST)
+    run_manifest = _read_json(run_config_manifest)
     expected_hashes = run_manifest.get("sha256", {})
-    actual_hashes = {
-        "corpus": _file_sha256(chunks_path),
-        "retrieval_config": _file_sha256(retrieval_config_path),
-        "reranking_config": _file_sha256(reranking_config_path),
-    }
+    actual_hashes = {"corpus": _file_sha256(chunks_path)}
+    if config_sha256 is None:
+        actual_hashes["retrieval_config"] = _file_sha256(retrieval_config_path)
+        actual_hashes["reranking_config"] = _file_sha256(reranking_config_path)
+    else:
+        actual_hashes["retrieval_config"] = config_sha256["retrieval_config"]
+        actual_hashes["reranking_config"] = config_sha256["reranking_config"]
     for name, actual in actual_hashes.items():
         if expected_hashes.get(name) != actual:
             raise ValueError(f"{name} không khớp cấu hình/hash Test đã khóa.")
@@ -254,6 +291,14 @@ def check_test_freeze_hashes(
         raise ValueError("top_k hoặc danh sách phương pháp khác cấu hình Test đã khóa.")
 
     return question_hash
+
+
+def _manifest_paths(manifest_dir: Path | None) -> tuple[Path, Path, Path]:
+    if manifest_dir is None:
+        return QUESTIONS_MANIFEST, GOLD_MANIFEST, RUN_CONFIG_MANIFEST
+    return tuple(  # type: ignore[return-value]
+        manifest_dir / path.name for path in (QUESTIONS_MANIFEST, GOLD_MANIFEST, RUN_CONFIG_MANIFEST)
+    )
 
 
 def verify_test_run(
@@ -288,6 +333,42 @@ def verify_test_run(
         retrieval_config_path,
         reranking_config_path,
     ))
+
+
+def verify_saved_test_results(
+    queries_path: Path,
+    ground_truth_path: Path,
+    chunks_path: Path,
+    results_path: Path,
+    top_k: int,
+    methods: Sequence[str],
+    *,
+    freeze_dir: Path = V1_FREEZE_DIR,
+) -> str:
+    """Check saved Test results against the freeze that produced them; return their commit.
+
+    Read-only scoring: no D-12 block, since nothing is retrieved or generated. The
+    retrieval/reranking config hashes come from the commit that saved ``results_path``, not
+    from the working tree, so results made under an earlier config (rerank Top-5, freeze v1)
+    are never reported as matching a later freeze, and vice versa.
+    """
+    results_commit = _last_commit(results_path)
+    check_test_freeze_hashes(
+        queries_path, ground_truth_path, chunks_path, Path(), Path(), top_k, methods,
+        manifest_dir=freeze_dir,
+        config_sha256={
+            "retrieval_config": _git_blob_sha256(results_commit, "retrieval/config.yaml"),
+            "reranking_config": _git_blob_sha256(results_commit, "reranking/config.yaml"),
+        },
+    )
+    _require_committed((
+        *_manifest_paths(freeze_dir),
+        queries_path,
+        ground_truth_path,
+        chunks_path,
+        results_path,
+    ))
+    return results_commit
 
 
 def validate_test_gold(
