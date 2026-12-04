@@ -76,6 +76,13 @@ _GATE_FAIL_ERROR_CODES = {"JSON_INVALID", "CITATION_INVALID"}
 SESSION_ID_REGEX = re.compile(r"^s_[A-Za-z0-9_-]{32}$")
 MAX_METADATA_FILTER_IDS = 30
 MAX_SESSION_LOOKUP_IDS = 50
+# JSON Schema mirrors of the validators below (they still run and keep the Vietnamese messages).
+# Inputs are stripped first (str_strip_whitespace), so "not blank" means "has a non-space character".
+_NON_BLANK_SCHEMA = {"pattern": r"\S"}
+_SESSION_ID_SCHEMA = {"pattern": SESSION_ID_REGEX.pattern}
+# Session timestamps as written by datetime.isoformat(): date, "T", time with seconds, optional zone.
+ISO_TIMESTAMP_REGEX = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})?$")
+_ISO_TIMESTAMP_SCHEMA = {"pattern": ISO_TIMESTAMP_REGEX.pattern}
 
 _ROUTER_ROUTE_MAP: dict[str, RouteType] = {
     "LEGAL_HNGD": "LEGAL_IN_SCOPE",
@@ -357,17 +364,30 @@ class RouteDecision(StrictBaseModel):
         return _check_iso_date(v, "as_of_date", required=False)
 
 
+_FILTER_SINGLE_LIST_PAIRS = (("document_id", "document_ids"), ("article_id", "article_ids"), ("clause_id", "clause_ids"))
+# Array keywords next to anyOf apply only when the value is an array, so null stays valid.
+_FILTER_ID_LIST_SCHEMA = {"minItems": 1, "maxItems": MAX_METADATA_FILTER_IDS, "uniqueItems": True,
+                          "items": {"type": "string", **_NON_BLANK_SCHEMA}}
+
+
 class MetadataFilters(StrictBaseModel):
     """Serializable exact-match and list-membership filters shared by BM25 and Dense retrieval."""
-    document_type: str | None = None
-    document_number: str | None = None
-    document_id: str | None = None
-    article_id: str | None = None
-    clause_id: str | None = None
-    validity_status: str | None = None
-    document_ids: list[str] | None = None
-    article_ids: list[str] | None = None
-    clause_ids: list[str] | None = None
+    # Mirror the validators below in JSON Schema: a single field and its list may not both be non-null.
+    model_config = ConfigDict(**StrictBaseModel.model_config, json_schema_extra={"allOf": [
+        {"not": {"required": [single, plural],
+                 "properties": {single: {"type": "string"}, plural: {"type": "array"}}}}
+        for single, plural in _FILTER_SINGLE_LIST_PAIRS
+    ]})
+
+    document_type: str | None = Field(default=None, json_schema_extra=_NON_BLANK_SCHEMA)
+    document_number: str | None = Field(default=None, json_schema_extra=_NON_BLANK_SCHEMA)
+    document_id: str | None = Field(default=None, json_schema_extra=_NON_BLANK_SCHEMA)
+    article_id: str | None = Field(default=None, json_schema_extra=_NON_BLANK_SCHEMA)
+    clause_id: str | None = Field(default=None, json_schema_extra=_NON_BLANK_SCHEMA)
+    validity_status: str | None = Field(default=None, json_schema_extra=_NON_BLANK_SCHEMA)
+    document_ids: list[str] | None = Field(default=None, json_schema_extra=_FILTER_ID_LIST_SCHEMA)
+    article_ids: list[str] | None = Field(default=None, json_schema_extra=_FILTER_ID_LIST_SCHEMA)
+    clause_ids: list[str] | None = Field(default=None, json_schema_extra=_FILTER_ID_LIST_SCHEMA)
 
     @field_validator(
         "document_type", "document_number", "document_id", "article_id", "clause_id", "validity_status",
@@ -396,11 +416,7 @@ class MetadataFilters(StrictBaseModel):
 
     @model_validator(mode="after")
     def validate_exclusive_single_and_list_fields(self) -> "MetadataFilters":
-        for single_field, list_field in (
-            ("document_id", "document_ids"),
-            ("article_id", "article_ids"),
-            ("clause_id", "clause_ids"),
-        ):
+        for single_field, list_field in _FILTER_SINGLE_LIST_PAIRS:
             if getattr(self, single_field) is not None and getattr(self, list_field) is not None:
                 raise ValueError(
                     f"Không được truyền đồng thời '{single_field}' và '{list_field}' trong MetadataFilters"
@@ -859,10 +875,19 @@ class ErrorDetail(StrictBaseModel):
 
 class AskResponse(StrictBaseModel):
     """Đầu ra API chuẩn hóa tách bạch rạch ròi SUCCESS / ABSTAIN / NEEDS_CLARIFICATION / ERROR."""
+    # week14_v1.0 rule mirrored in JSON Schema; the older week10 status rules live only in the validator.
+    model_config = ConfigDict(**StrictBaseModel.model_config, json_schema_extra={"allOf": [{
+        "if": {"properties": {"status": {"const": "ABSTAIN"}, "error_code": {"const": "CLARIFICATION_LIMIT"}},
+               "required": ["status", "error_code"]},
+        "then": {"properties": {"grounding_status": {"const": "NOT_RUN"},
+                                "abstention_message": {"type": "string", **_NON_BLANK_SCHEMA}},
+                 "required": ["grounding_status", "abstention_message"]},
+    }]})
+
     schema_version: SchemaVersionType = SCHEMA_VERSION
     query_id: str = Field(..., min_length=1)
     request_id: str | None = None
-    session_id: str | None = None
+    session_id: str | None = Field(default=None, json_schema_extra=_NON_BLANK_SCHEMA)
     as_of_date: str
     as_of_date_source: AsOfDateSource
     status: ResponseStatus
@@ -1037,6 +1062,8 @@ def _validate_session_id(value: str, field_name: str = "session_id") -> str:
 
 def _validate_iso_timestamp(value: str, field_name: str) -> str:
     text = _non_empty_field(value, field_name)
+    if not ISO_TIMESTAMP_REGEX.match(text):
+        raise ValueError(f"Trường '{field_name}' phải chuẩn ISO-8601 dạng YYYY-MM-DDTHH:MM:SS, nhận được: '{text}'")
     try:
         datetime.fromisoformat(text.replace("Z", "+00:00"))
     except ValueError as exc:
@@ -1047,7 +1074,10 @@ def _validate_iso_timestamp(value: str, field_name: str) -> str:
 class SessionLookupRequest(StrictBaseModel):
     """POST /api/v1/sessions/lookup request body (FR7.5, week14_v1.0)."""
     schema_version: SchemaVersionType = SCHEMA_VERSION
-    session_ids: list[str]
+    session_ids: list[str] = Field(..., json_schema_extra={
+        "minItems": 1, "maxItems": MAX_SESSION_LOOKUP_IDS, "uniqueItems": True,
+        "items": {"type": "string", **_SESSION_ID_SCHEMA},
+    })
 
     @field_validator("session_ids")
     @classmethod
@@ -1064,10 +1094,10 @@ class SessionLookupRequest(StrictBaseModel):
 
 class SessionSummary(StrictBaseModel):
     """Metadata summary of one active session (FR7.5, week14_v1.0)."""
-    session_id: str
-    title: str = Field(..., min_length=1)
-    created_at: str
-    last_turn_at: str
+    session_id: str = Field(..., json_schema_extra=_SESSION_ID_SCHEMA)
+    title: str = Field(..., min_length=1, json_schema_extra=_NON_BLANK_SCHEMA)
+    created_at: str = Field(..., json_schema_extra=_ISO_TIMESTAMP_SCHEMA)
+    last_turn_at: str = Field(..., json_schema_extra=_ISO_TIMESTAMP_SCHEMA)
     turn_count: int = Field(..., ge=0)
 
     @field_validator("session_id")
@@ -1095,7 +1125,7 @@ class SessionLookupResponse(StrictBaseModel):
 class SessionTurnsRequest(StrictBaseModel):
     """POST /api/v1/sessions/turns request body (FR7.5, week14_v1.0)."""
     schema_version: SchemaVersionType = SCHEMA_VERSION
-    session_id: str
+    session_id: str = Field(..., json_schema_extra=_SESSION_ID_SCHEMA)
 
     @field_validator("session_id")
     @classmethod
@@ -1115,9 +1145,9 @@ class SessionTurnVersions(StrictBaseModel):
 class SessionTurn(StrictBaseModel):
     """One stored conversation turn returned by /api/v1/sessions/turns (FR7.2, FR7.5)."""
     turn_index: int = Field(..., ge=1)
-    query_id: str = Field(..., min_length=1)
-    asked_at: str
-    question: str = Field(..., min_length=1)
+    query_id: str = Field(..., min_length=1, json_schema_extra=_NON_BLANK_SCHEMA)
+    asked_at: str = Field(..., json_schema_extra=_ISO_TIMESTAMP_SCHEMA)
+    question: str = Field(..., min_length=1, json_schema_extra=_NON_BLANK_SCHEMA)
     display: dict[str, Any]
     clarification_round: int = Field(default=0, ge=0)
     versions: SessionTurnVersions
@@ -1136,8 +1166,8 @@ class SessionTurn(StrictBaseModel):
 class SessionTurnsResponse(StrictBaseModel):
     """POST /api/v1/sessions/turns response body (FR7.5, week14_v1.0)."""
     schema_version: SchemaVersionType = SCHEMA_VERSION
-    session_id: str
-    title: str = Field(..., min_length=1)
+    session_id: str = Field(..., json_schema_extra=_SESSION_ID_SCHEMA)
+    title: str = Field(..., min_length=1, json_schema_extra=_NON_BLANK_SCHEMA)
     turns: list[SessionTurn] = Field(default_factory=list)
 
     @field_validator("session_id")
@@ -1154,7 +1184,7 @@ class SessionTurnsResponse(StrictBaseModel):
 class SessionDeleteRequest(StrictBaseModel):
     """POST /api/v1/sessions/delete request body (FR7.4, FR7.5, week14_v1.0)."""
     schema_version: SchemaVersionType = SCHEMA_VERSION
-    session_id: str
+    session_id: str = Field(..., json_schema_extra=_SESSION_ID_SCHEMA)
 
     @field_validator("session_id")
     @classmethod

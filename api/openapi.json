@@ -137,6 +137,39 @@
       },
       "AskResponse": {
         "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "error_code": {
+                  "const": "CLARIFICATION_LIMIT"
+                },
+                "status": {
+                  "const": "ABSTAIN"
+                }
+              },
+              "required": [
+                "status",
+                "error_code"
+              ]
+            },
+            "then": {
+              "properties": {
+                "abstention_message": {
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "grounding_status": {
+                  "const": "NOT_RUN"
+                }
+              },
+              "required": [
+                "grounding_status",
+                "abstention_message"
+              ]
+            }
+          }
+        ],
         "description": "Đầu ra API chuẩn hóa tách bạch rạch ròi SUCCESS / ABSTAIN / NEEDS_CLARIFICATION / ERROR.",
         "properties": {
           "abstention_message": {
@@ -309,6 +342,7 @@
                 "type": "null"
               }
             ],
+            "pattern": "\\S",
             "title": "Session Id"
           },
           "status": {
@@ -715,6 +749,7 @@
             "type": "string"
           },
           "session_id": {
+            "pattern": "^s_[A-Za-z0-9_-]{32}$",
             "title": "Session Id",
             "type": "string"
           }
@@ -741,10 +776,14 @@
           },
           "session_ids": {
             "items": {
+              "pattern": "^s_[A-Za-z0-9_-]{32}$",
               "type": "string"
             },
+            "maxItems": 50,
+            "minItems": 1,
             "title": "Session Ids",
-            "type": "array"
+            "type": "array",
+            "uniqueItems": true
           }
         },
         "required": [
@@ -783,19 +822,23 @@
         "description": "Metadata summary of one active session (FR7.5, week14_v1.0).",
         "properties": {
           "created_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})?$",
             "title": "Created At",
             "type": "string"
           },
           "last_turn_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})?$",
             "title": "Last Turn At",
             "type": "string"
           },
           "session_id": {
+            "pattern": "^s_[A-Za-z0-9_-]{32}$",
             "title": "Session Id",
             "type": "string"
           },
           "title": {
             "minLength": 1,
+            "pattern": "\\S",
             "title": "Title",
             "type": "string"
           },
@@ -820,6 +863,7 @@
         "description": "One stored conversation turn returned by /api/v1/sessions/turns (FR7.2, FR7.5).",
         "properties": {
           "asked_at": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?(Z|[+-]\\d{2}:\\d{2})?$",
             "title": "Asked At",
             "type": "string"
           },
@@ -836,11 +880,13 @@
           },
           "query_id": {
             "minLength": 1,
+            "pattern": "\\S",
             "title": "Query Id",
             "type": "string"
           },
           "question": {
             "minLength": 1,
+            "pattern": "\\S",
             "title": "Question",
             "type": "string"
           },
@@ -942,6 +988,7 @@
             "type": "string"
           },
           "session_id": {
+            "pattern": "^s_[A-Za-z0-9_-]{32}$",
             "title": "Session Id",
             "type": "string"
           }
@@ -967,11 +1014,13 @@
             "type": "string"
           },
           "session_id": {
+            "pattern": "^s_[A-Za-z0-9_-]{32}$",
             "title": "Session Id",
             "type": "string"
           },
           "title": {
             "minLength": 1,
+            "pattern": "\\S",
             "title": "Title",
             "type": "string"
           },

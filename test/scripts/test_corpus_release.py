@@ -1,6 +1,7 @@
 """Release CLI acceptance checks with isolated corpus and backend fixtures."""
 from copy import deepcopy
 import json
+import subprocess
 
 import pytest
 
@@ -415,3 +416,130 @@ def test_index_writes_only_new_backends_and_rejects_short_es(registry, monkeypat
     assert touched == new_names
     assert not touched & {active["index"]["es_index"], active["index"]["qdrant_collection"]}
     assert not any(action == "es.delete" for action, _ in log)
+
+
+class _ResumableBackends:
+    """ES and Qdrant fakes whose state survives across `index` runs (metadata is written last)."""
+
+    def __init__(self, record, es_count):
+        self.record, self.es_count, self.log = record, es_count, []
+        self.es_meta = self.qdrant_meta = None
+        self.es_exists = self.collection_exists = False
+        self.fail_dense = True
+        outer = self
+
+        class Indices:
+            def exists(self, index):
+                return outer.es_exists
+
+            def create(self, index):
+                outer.log.append("es.create")
+                outer.es_exists = True
+
+            def get_mapping(self, index):
+                return {index: {"mappings": {"_meta": outer.es_meta or {}}}}
+
+        class Es:
+            indices = Indices()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def count(self, index):
+                return {"count": outer.es_count}
+
+        class Qdrant:
+            def __init__(self, path):
+                pass
+
+            def collection_exists(self, name):
+                return outer.collection_exists
+
+            def create_collection(self, name, **_):
+                outer.log.append("qdrant.create")
+                outer.collection_exists = True
+
+            def count(self, name, exact=True):
+                return type("Count", (), {"count": outer.es_count})()
+
+            def close(self):
+                pass
+
+        self.es, self.qdrant = Es, Qdrant
+
+    def bm25(self, path, index_name, expected_corpus_sha256, client):
+        self.log.append("es.bulk")
+        self.es_meta = {"corpus_sha256": expected_corpus_sha256}
+        return {"index_count": self.es_count}
+
+    def dense(self, *args, **kwargs):
+        self.log.append("dense.build --recreate" if "--recreate" in args else "dense.build")
+        if self.fail_dense:
+            raise subprocess.CalledProcessError(1, "build_index.py")
+        index = self.record["index"]
+        self.qdrant_meta = dict(corpus_sha256=self.record["corpus_sha256"], collection_name=index["qdrant_collection"],
+                                model_name=index["dense_model"], dimension=index["dimension"], mock_mode=False)
+
+
+@pytest.mark.req("FR8.9-AC5")
+def test_index_resumes_after_interrupted_qdrant_build(registry, monkeypatch, tmp_path):
+    import qdrant_client
+
+    import retrieval.build_bm25_index as bm25
+
+    registry.candidate()
+    records = registry.records
+    records[-1]["index"]["index_dir"] = str(tmp_path / "index")
+    cli.write(registry.path, cli.dump(records))
+    backends = _ResumableBackends(registry.records[-1], es_count=2)
+    monkeypatch.setattr(cli, "build_indexes", _REAL_BUILD_INDEXES)
+    monkeypatch.setattr(cli, "collection_mismatches", _REAL_COLLECTION_MISMATCHES)
+    monkeypatch.setattr(cli, "es_client", backends.es)
+    monkeypatch.setattr(qdrant_client, "QdrantClient", backends.qdrant)
+    monkeypatch.setattr(bm25, "build_bm25_index", backends.bm25)
+    monkeypatch.setattr(cli, "run", backends.dense)
+    monkeypatch.setattr(cli, "read_index_metadata", lambda storage, collection: backends.qdrant_meta)
+
+    assert registry.command("index") == 1
+    assert registry.records[-1]["status"] == "staged"
+    assert backends.log == ["es.create", "es.bulk", "qdrant.create", "dense.build"]
+
+    backends.fail_dense = False
+    assert registry.command("index") == 0
+    assert registry.records[-1]["status"] == "indexed"
+    # The complete ES index is reused; the half-built collection is rebuilt from scratch.
+    assert backends.log[4:] == ["dense.build --recreate"]
+
+
+@pytest.mark.req("FR8.9-AC5")
+def test_index_resumes_interrupted_es_build_and_refuses_foreign_metadata(registry, monkeypatch, tmp_path):
+    import qdrant_client
+
+    import retrieval.build_bm25_index as bm25
+
+    registry.candidate()
+    records = registry.records
+    records[-1]["index"]["index_dir"] = str(tmp_path / "index")
+    cli.write(registry.path, cli.dump(records))
+    backends = _ResumableBackends(registry.records[-1], es_count=2)
+    backends.es_exists, backends.fail_dense = True, False  # reserved, bulk interrupted: no _meta yet
+    monkeypatch.setattr(cli, "build_indexes", _REAL_BUILD_INDEXES)
+    monkeypatch.setattr(cli, "collection_mismatches", _REAL_COLLECTION_MISMATCHES)
+    monkeypatch.setattr(cli, "es_client", backends.es)
+    monkeypatch.setattr(qdrant_client, "QdrantClient", backends.qdrant)
+    monkeypatch.setattr(bm25, "build_bm25_index", backends.bm25)
+    monkeypatch.setattr(cli, "run", backends.dense)
+    monkeypatch.setattr(cli, "read_index_metadata", lambda storage, collection: backends.qdrant_meta)
+
+    backends.collection_exists = True
+    backends.qdrant_meta = {"corpus_sha256": "other", "collection_name": "x"}
+    assert registry.command("index") == 1
+    assert backends.log == ["es.bulk"]  # ES resumed; a collection built for another corpus is not rebuilt
+
+    backends.qdrant_meta = None
+    assert registry.command("index") == 0
+    assert backends.log[1:] == ["dense.build --recreate"]
+    assert registry.records[-1]["status"] == "indexed"

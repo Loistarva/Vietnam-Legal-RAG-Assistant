@@ -233,29 +233,48 @@ def build_from_directory(record, path):
     storage = ROOT / index["index_dir"] / "qdrant_storage"
     name, collection = index["es_index"], index["qdrant_collection"]
     with es_client() as es:
+        # The builder writes _meta.corpus_sha256 only after a complete bulk load, so an index
+        # without it is this release's interrupted build: rerun the upserting builder on it.
+        built = False
         if es.indices.exists(index=name):
             metadata = es.indices.get_mapping(index=name)[name]["mappings"].get("_meta", {})
-            if metadata.get("corpus_sha256") != sha:
+            if metadata.get("corpus_sha256") not in (None, sha):
                 raise ValueError(f"Index đã tồn tại: {name}")
-            es_count = es.count(index=name)["count"]
+            built = metadata.get("corpus_sha256") == sha
         else:
             # Atomically reserve the name before the upserting builder opens it.
             es.indices.create(index=name)
-            stats = build_bm25_index(path, index_name=name, expected_corpus_sha256=sha, client=es)
-            es_count = stats["index_count"]
+        if built:
+            es_count = es.count(index=name)["count"]
+        else:
+            es_count = build_bm25_index(path, index_name=name, expected_corpus_sha256=sha, client=es)["index_count"]
     storage.parent.mkdir(parents=True, exist_ok=True)
     with closing(QdrantClient(path=str(storage))) as client:
         exists = client.collection_exists(collection)
         if not exists:
             client.create_collection(collection, vectors_config=VectorParams(size=index["dimension"],
                                                                             distance=Distance.COSINE))
-    if not exists:
+    # Metadata is written last too: a collection without it is a partial build of this staged
+    # release and is rebuilt from scratch; one with metadata must match the reviewed release.
+    partial = exists and _qdrant_metadata(storage, collection) is None
+    if exists and not partial and collection_mismatches(record):
+        raise ValueError(f"Collection đã tồn tại với metadata khác bản duyệt: {collection}")
+    if not exists or partial:
         run("scripts/build_index.py", "--input", path, "--collection", collection,
-            "--index-dir", storage.parent, "--model", index["dense_model"], "--expected-corpus-sha256", sha)
+            "--index-dir", storage.parent, "--model", index["dense_model"], "--expected-corpus-sha256", sha,
+            *(["--recreate"] if partial else []))
     if collection_mismatches(record):
         raise ValueError(f"Metadata collection không khớp: {collection}")
     with closing(QdrantClient(path=str(storage))) as client:
         return es_count, client.count(collection, exact=True).count
+
+
+def _qdrant_metadata(storage, collection):
+    try:
+        metadata = read_index_metadata(storage, collection)
+    except (OSError, ValueError):
+        return None
+    return metadata if isinstance(metadata, dict) else None
 
 
 def collection_mismatches(record):
@@ -640,5 +659,3 @@ if __name__ == "__main__":
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
     raise SystemExit(main())
-
-

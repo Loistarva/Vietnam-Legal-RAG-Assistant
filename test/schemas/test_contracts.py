@@ -42,9 +42,9 @@ from schemas.models import (
     SessionLookupResponse,
     SessionSummary,
     SessionTurn,
+    SessionTurnVersions,
     SessionTurnsRequest,
     SessionTurnsResponse,
-    SessionTurnVersions,
     StructuredRAGOutput,
     TokenUsage,
     export_json_schemas,
@@ -843,6 +843,36 @@ def test_week14_v1_0_contract_additions():
     with pytest.raises(ValidationError):
         MetadataFilters(document_ids=[f"d{i}" for i in range(31)])
 
+    # 1b. The exported JSON Schema enforces the same list and exclusivity rules on raw JSON.
+    filters_validator = jsonschema.Draft202012Validator(MetadataFilters.model_json_schema())
+    for invalid in (
+        {"document_ids": []},
+        {"article_ids": [f"a{i}" for i in range(31)]},
+        {"clause_ids": ["c1", "c1"]},
+        {"document_id": "x", "document_ids": ["y"]},
+        {"article_id": "x", "article_ids": ["y"]},
+        {"clause_id": "x", "clause_ids": ["y"]},
+        {"document_ids": [""]},
+        {"article_ids": ["a1", "   "]},
+        {"clause_ids": ["\t"]},
+        {"document_id": ""},
+        {"validity_status": "  "},
+    ):
+        assert not filters_validator.is_valid(invalid), invalid
+        with pytest.raises(ValidationError):
+            MetadataFilters.model_validate(invalid)
+    for valid in (
+        {"document_ids": [f"d{i}" for i in range(30)]},
+        {"document_id": "x", "document_ids": None},
+        {"document_id": "x", "article_ids": ["y"]},
+        {},
+    ):
+        assert filters_validator.is_valid(valid), valid
+        MetadataFilters.model_validate(valid)
+    generated = json.loads((Path(__file__).resolve().parents[2] / "schemas/generated/retrieval_bundle.schema.json")
+                           .read_text(encoding="utf-8"))
+    assert generated["$defs"]["MetadataFilters"] == MetadataFilters.model_json_schema()
+
     # 2. AskResponse.session_id, AskTimings.cache_lookup_ms, CLARIFICATION_LIMIT
     sid = "s_" + "a" * 32
     ok_resp = AskResponse(
@@ -911,19 +941,89 @@ def test_week14_v1_0_contract_additions():
     )
     assert SessionLookupResponse(sessions=[summary]).sessions[0].turn_count == 1
     assert SessionTurnsRequest(session_id=sid).session_id == sid
-    turn = SessionTurn(
+    turn_fields = dict(
         turn_index=1,
         query_id="q_1",
         asked_at="2026-12-01T00:00:00Z",
         question="Tuổi kết hôn?",
         display={"status": "SUCCESS"},
-        versions=SessionTurnVersions(prompt_version="v1.2", corpus_version="sha256:abc"),
     )
-    assert turn.versions.model is None
     with pytest.raises(ValidationError):
-        SessionTurn(turn_index=1, query_id="q_1", asked_at="2026-12-01T00:00:00Z", question="Q?", display={})
+        SessionTurn(**turn_fields)
+    turn = SessionTurn(**turn_fields, versions=SessionTurnVersions(prompt_version="v1.2", model="qwen2.5:7b"))
+    assert turn.versions.model_dump() == {
+        "prompt_version": "v1.2", "corpus_version": None, "retrieval_config_version": None,
+        "threshold_config_version": None, "model": "qwen2.5:7b",
+    }
     with pytest.raises(ValidationError):
-        SessionTurnVersions(prompt_version="v1", extra_field="x")
+        SessionTurnVersions(prompt_version="v1.2", extra_key="x")  # type: ignore[call-arg]
     assert SessionTurnsResponse(session_id=sid, title="Tuổi kết hôn?", turns=[turn]).turns[0].turn_index == 1
     assert SessionDeleteRequest(session_id=sid).session_id == sid
 
+    # 3b. Session request schemas export the limits and the id pattern the validators enforce.
+    lookup_validator = jsonschema.Draft202012Validator(SessionLookupRequest.model_json_schema())
+    other_ids = ["s_" + f"{i:032d}" for i in range(51)]
+    for invalid in ({"session_ids": []}, {"session_ids": other_ids}, {"session_ids": [sid, sid]},
+                    {"session_ids": ["invalid"]}, {"session_ids": [sid, "s_short"]}):
+        assert not lookup_validator.is_valid(invalid), invalid
+        with pytest.raises(ValidationError):
+            SessionLookupRequest.model_validate(invalid)
+    for valid in ({"session_ids": [sid]}, {"session_ids": other_ids[:50]}):
+        assert lookup_validator.is_valid(valid)
+        SessionLookupRequest.model_validate(valid)
+    for model in (SessionTurnsRequest, SessionDeleteRequest):
+        validator = jsonschema.Draft202012Validator(model.model_json_schema())
+        for invalid in ({"session_id": "invalid"}, {"session_id": ""}, {"session_id": sid + "x"}, {}):
+            assert not validator.is_valid(invalid), (model.__name__, invalid)
+            with pytest.raises(ValidationError):
+                model.model_validate(invalid)
+        assert validator.is_valid({"session_id": sid})
+        model.model_validate({"session_id": sid})
+
+
+def _week14_parity_cases():
+    """(model, valid raw JSON, invalid variants) for every constraint week14_v1.0 adds or changes."""
+    sid = "s_" + "a" * 32
+    limit = AskResponse(**_success_response_kwargs(
+        status="ABSTAIN", answer=None, citations=[], evidence=[], grounding_status="NOT_RUN",
+        abstention_message="Quá số vòng làm rõ.", abstention_reason="CLARIFICATION_ROUNDS_EXCEEDED",
+        error_code="CLARIFICATION_LIMIT", session_id=sid,
+    )).model_dump(mode="json")
+    summary = {"session_id": sid, "title": "Tuổi kết hôn?", "created_at": "2026-12-01T00:00:00Z",
+               "last_turn_at": "2026-12-01T00:01:00.123456+07:00", "turn_count": 1}
+    turn = {"turn_index": 1, "query_id": "q_1", "asked_at": "2026-12-01T00:00:00", "question": "Tuổi kết hôn?",
+            "display": {"status": "SUCCESS"}, "clarification_round": 0, "versions": {"model": "qwen2.5:7b"}}
+    turns = {"session_id": sid, "title": "Tuổi kết hôn?", "turns": [turn]}
+    return [
+        (AskResponse, limit, [
+            {**limit, "session_id": ""}, {**limit, "session_id": "   "},
+            {**limit, "grounding_status": "ABSTAIN"}, {**limit, "abstention_message": None},
+            {**limit, "abstention_message": "  "},
+        ]),
+        (SessionSummary, summary, [
+            {**summary, "title": "  "}, {**summary, "created_at": "2026-12-01"},
+            {**summary, "last_turn_at": "01/12/2026 00:00"}, {**summary, "created_at": "2026-12-01T00:00"},
+        ]),
+        (SessionTurn, turn, [
+            {**turn, "query_id": " "}, {**turn, "question": "\t"}, {**turn, "asked_at": "hôm nay"},
+            {k: v for k, v in turn.items() if k != "versions"}, {**turn, "versions": {"model": "x", "extra": 1}},
+        ]),
+        (SessionTurnsResponse, turns, [
+            {**turns, "title": " "}, {**turns, "session_id": "s_short"},
+            {**turns, "turns": [{**turn, "asked_at": "2026-12-01"}]},
+        ]),
+    ]
+
+
+@pytest.mark.req("FR7.5")
+@pytest.mark.req("FR3.5")
+@pytest.mark.parametrize("model, valid, invalid_cases", _week14_parity_cases(),
+                         ids=lambda value: getattr(value, "__name__", ""))
+def test_week14_json_schema_and_pydantic_agree(model, valid, invalid_cases):
+    validator = jsonschema.Draft202012Validator(model.model_json_schema())
+    assert validator.is_valid(valid)
+    model.model_validate(valid)
+    for invalid in invalid_cases:
+        assert not validator.is_valid(invalid), invalid
+        with pytest.raises(ValidationError):
+            model.model_validate(invalid)
