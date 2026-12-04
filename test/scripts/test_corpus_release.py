@@ -2,6 +2,7 @@
 from copy import deepcopy
 import json
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -70,6 +71,8 @@ def registry(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "load_reranking", lambda: {"parent_context": {"parents_file": reg.records[-1]["parents_path"]}})
     monkeypatch.setattr(cli, "run_pytest", lambda fast: {"returncode": 0, "fast": fast})
     monkeypatch.setattr(cli, "retrieval_metrics", lambda *args: {"recall@5": 1, "mrr@5": 1})
+    config = cli.load_config()
+    monkeypatch.setattr(cli, "load_config", lambda: {**config, "regression_benchmark": "dev45"})
     assert reg.stage("baseline", [child("a"), child("b")], "--baseline") == 0
     return reg
 
@@ -543,3 +546,106 @@ def test_index_resumes_interrupted_es_build_and_refuses_foreign_metadata(registr
     assert registry.command("index") == 0
     assert backends.log[1:] == ["dense.build --recreate"]
     assert registry.records[-1]["status"] == "indexed"
+
+
+def dev_v2(registry, monkeypatch, *, missing=(), recall=0.84, tvr=1.0, benchmark="dev_v2"):
+    """Switch the fixture registry to the Dev v2 regression (D-22) with fake Benchmark v2 files."""
+    bench = {}
+    for key, docs in (("positive", ["b", *(d for d, split in missing if split == "dev")]),
+                      ("test_positive", ["c", *(d for d, split in missing if split == "test")]),
+                      ("negative", [])):
+        path = registry.root / "bench" / f"{key}.jsonl"
+        cli.write(path, "\n".join(json.dumps(dict(id=f"{key}_{d}", gold_citations=[dict(doc_key=d)]))
+                                  for d in docs))
+        bench[key] = str(path)
+    bench.update(staging_dir=str(registry.root), expected_positive=300, expected_negative=60, min_tvr=1.0)
+    config = {**cli.load_config(), "regression_benchmark": benchmark, "dev_v2": bench}
+    monkeypatch.setattr(cli, "load_config", lambda: config)
+    monkeypatch.setattr(cli, "doc_keys", lambda path: {row["document_id"] for row in cli.chunks(path)})
+    calls = []
+
+    def metrics(record, path, bench):
+        calls.append(record["release_id"])
+        return {"recall@5": recall, "tvr": tvr, "summary": "x"}
+    monkeypatch.setattr(cli, "dev_v2_metrics", metrics)
+    return calls
+
+
+@pytest.mark.req("FR8.9-AC10")
+def test_dev_v2_first_release_runs_on_candidate_only_without_baseline(registry, monkeypatch):
+    calls = dev_v2(registry, monkeypatch)
+    registry.indexed()
+    assert registry.command("regress") == 0
+    record = registry.records[-1]
+    result = record["regression"]
+    assert (result["status"], result["benchmark"]) == ("pass", "dev_v2")
+    assert result["retrieval_dev_v2"]["baseline"] is None and "recall_drop" not in result["retrieval_dev_v2"]
+    assert calls == [record["release_id"]]
+
+
+@pytest.mark.req("FR8.9-AC10")
+@pytest.mark.parametrize("missing, status, code", [((("x", "dev"),), "fail", 1),
+                                                   ((("x", "test"),), "fail_test_anchor", 0)])
+def test_dev_v2_missing_gold_documents(registry, monkeypatch, missing, status, code):
+    dev_v2(registry, monkeypatch, missing=missing)
+    registry.indexed()
+    assert registry.command("regress") == code
+    result = registry.records[-1]["regression"]
+    assert result["status"] == status
+    split = missing[0][1]
+    assert result["gold_anchor"][split] == [{"id": f"{'positive' if split == 'dev' else 'test_positive'}_x",
+                                             "anchor": "x"}]
+
+
+@pytest.mark.req("FR8.9-AC10")
+def test_dev_v2_temporal_violation_fails(registry, monkeypatch):
+    dev_v2(registry, monkeypatch, tvr=0.999)
+    registry.indexed()
+    assert registry.command("regress") == 1
+    assert registry.records[-1]["regression"]["status"] == "fail"
+
+
+@pytest.mark.req("FR8.9-AC10")
+@pytest.mark.parametrize("recall, expected", [(0.87, "fail"), (0.88, "pass")])
+def test_dev_v2_compares_with_active_dev_v2_release(registry, monkeypatch, recall, expected):
+    dev_v2(registry, monkeypatch, recall=recall)
+    records = registry.records
+    records[0]["regression"] = {"retrieval_dev_v2": {"candidate": {"recall@5": 0.9}}}
+    cli.write(registry.path, cli.dump(records))
+    registry.indexed()
+    assert registry.command("regress") == int(expected == "fail")
+    result = registry.records[-1]["regression"]
+    assert result["status"] == expected and result["retrieval_dev_v2"]["recall_drop"] == pytest.approx(0.9 - recall)
+
+
+@pytest.mark.req("FR8.9-AC10")
+def test_failed_regression_can_be_rerun(registry, monkeypatch):
+    dev_v2(registry, monkeypatch, tvr=0.5)
+    registry.indexed()
+    assert registry.command("regress") == 1
+    assert registry.records[-1]["status"] == "regressed"
+    dev_v2(registry, monkeypatch)
+    assert registry.command("regress") == 0
+    assert registry.records[-1]["regression"]["status"] == "pass"
+    assert registry.command("approve", "--reviewer", "Reviewer", "--scope", "Corpus") == 0
+    assert registry.command("regress") == 1
+    assert registry.records[-1]["status"] == "approved"
+
+
+def test_unknown_regression_benchmark_is_refused(registry, monkeypatch, capsys):
+    dev_v2(registry, monkeypatch, benchmark="dev30")
+    registry.indexed()
+    assert registry.command("regress") == 1
+    assert "regression_benchmark" in capsys.readouterr().err
+    assert registry.records[-1]["status"] == "indexed"
+
+
+@pytest.mark.req("FR8.9-AC10")
+def test_dev_v2_regress_refuses_missing_test_v2_drafts(registry, monkeypatch, capsys):
+    """Test v2 drafts are not in git (TL review of PR #88): regress names the missing file instead of skipping."""
+    calls = dev_v2(registry, monkeypatch)
+    Path(cli.load_config()["dev_v2"]["test_positive"]).unlink()
+    registry.indexed()
+    assert registry.command("regress") == 1
+    assert "PR #77" in capsys.readouterr().err
+    assert registry.records[-1]["status"] == "indexed" and calls == []

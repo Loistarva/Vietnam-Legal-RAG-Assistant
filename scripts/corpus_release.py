@@ -378,6 +378,90 @@ def retrieval_metrics(record, path, gold):
                 "ci": metrics["confidence_intervals"]["average"]}
 
 
+def jsonl(path):
+    return [json.loads(line) for line in Path(path).read_text(encoding="utf-8-sig").splitlines() if line.strip()]
+
+
+def doc_keys(path):
+    keys = set()
+    for row in chunks(path):
+        key = row.get("doc_key") or row.get("metadata", {}).get("doc_key")
+        if key:
+            keys.add(str(key).strip())
+    return keys
+
+
+def missing_gold_documents(path, bench):
+    """Benchmark v2 gold documents absent from the candidate corpus; Test v2 is only checked, never run."""
+    present = doc_keys(path)
+    missing = {}
+    for split, key in (("dev", "positive"), ("test", "test_positive")):
+        if not (ROOT / bench[key]).is_file():
+            # Test v2 drafts are not in git (TL review of PR #88); the anchor check still needs them.
+            raise ValueError(f"Thiếu {bench[key]}: lấy bản nháp Test v2 từ nhánh data/corpus-v3-staging (PR #77)")
+        missing[split] = [{"id": row["id"], "anchor": cit["doc_key"]}
+                          for row in jsonl(ROOT / bench[key]) for cit in row.get("gold_citations", [])
+                          if str(cit.get("doc_key") or "").strip() not in present]
+    return missing
+
+
+def dev_v2_metrics(record, path, bench):
+    """Run the Dev v2 retrieval regression (300 Positive + 60 Negative) on the release's own indexes."""
+    index = record["index"]
+    out = ROOT / (Path(record["report"]).with_suffix("").as_posix() + "_dev_v2")
+    run("scripts/run_corpus_v3_dev_regression.py", "--chunks", path, "--es-index", index["es_index"],
+        "--es-url", os.getenv("ELASTICSEARCH_URL", "http://localhost:9200"),
+        "--qdrant-dir", ROOT / index["index_dir"] / "qdrant_storage", "--qdrant-collection",
+        index["qdrant_collection"], "--staging-dir", ROOT / bench["staging_dir"],
+        "--dev-pos", ROOT / bench["positive"], "--dev-neg", ROOT / bench["negative"], "--out-dir", out)
+    summary = read(out / "summary.json")
+    if summary.get("corpus_sha256") != record["corpus_sha256"]:
+        raise ValueError("Kết quả hồi quy Dev v2 không thuộc kho này")
+    counts = (summary.get("dev_positive_count"), summary.get("dev_negative_count"))
+    if counts != (bench["expected_positive"], bench["expected_negative"]):
+        raise ValueError(f"Dev v2 sai số câu: {counts}")
+    positive, negative = summary["dev_positive"], summary["dev_negative"]
+    return {"recall@5": positive["post_rerank"]["cit_recall@5"],
+            "doc_recall@5": positive["post_rerank"]["doc_recall@5"],
+            "cit_mrr@10": positive["post_rerank"]["cit_mrr@10"],
+            "tvr": min(positive["tvr"], negative["tvr"]),
+            "confidence_pass_rate": positive["confidence_pass_rate"],
+            "negative_reject_rate": negative["combined_reject_rate"],
+            "summary": location(out / "summary.json")}
+
+
+def regress_dev_v2(record, active, fast, config):
+    bench = config["dev_v2"]
+    tests = run_pytest(fast)
+    retrieval = {}
+    with corpus_path(record) as new:
+        anchors = missing_gold_documents(new, bench)
+        try:
+            retrieval["candidate"] = dev_v2_metrics(record, new, bench)
+        except subprocess.CalledProcessError as exc:
+            retrieval["error"] = str(exc)
+    failed = tests["returncode"] != 0 or bool(anchors["dev"]) or "error" in retrieval
+    if "candidate" in retrieval:
+        candidate = retrieval["candidate"]
+        failed |= candidate["tvr"] < bench["min_tvr"]
+        previous = ((active or {}).get("regression", {}).get("retrieval_dev_v2", {}).get("candidate"))
+        if previous:
+            drop = Decimal(str(previous["recall@5"])) - Decimal(str(candidate["recall@5"]))
+            retrieval["recall_drop"] = float(drop)
+            failed |= drop > Decimal(str(config["max_recall_drop"]))
+        else:
+            # First release measured on Dev v2: no comparable baseline; the reviewer judges the numbers.
+            retrieval["baseline"] = None
+    result = dict(status="fail" if failed else "pass", benchmark="dev_v2", pytest=tests, gold_anchor=anchors,
+                  retrieval_dev_v2=retrieval)
+    if anchors["test"]:
+        result["warning"] = "Test v2 cần khóa lại"
+        print(result["warning"])
+        if not failed:
+            result["status"] = "fail_test_anchor"
+    return result
+
+
 def run_pytest(fast):
     args = ["-m", "pytest", "-q", *(FAST if fast else [])]
     result = subprocess.run([sys.executable, *args], cwd=ROOT)
@@ -511,10 +595,16 @@ def transition(args, record, active, config):
         record["index"].update(es_count=es, qdrant_count=dense, built_at=now())
         record["status"] = "indexed"
     elif step == "regress":
-        require(record, "indexed")
+        # A failed or outdated measurement may be rerun; approve reads the latest result.
+        require(record, "indexed", "regressed")
         if not active or record["previous_release_id"] != active["release_id"]:
             raise ValueError("Phiên bản active đã thay đổi hoặc còn thiếu")
-        record["regression"] = regress(record, active, args.fast or config["regression_mode"] == "fast", config)
+        fast = args.fast or config["regression_mode"] == "fast"
+        benchmark = config.get("regression_benchmark", "dev45")
+        if benchmark not in ("dev45", "dev_v2"):
+            raise ValueError(f"regression_benchmark không hợp lệ: {benchmark}")
+        run_regression = regress_dev_v2 if benchmark == "dev_v2" else regress
+        record["regression"] = run_regression(record, active, fast, config)
         record["regression"]["report"] = record["report"]
         record["status"] = "regressed"
     elif step == "approve":
@@ -597,8 +687,12 @@ def parse(argv):
     return parser.parse_args(argv)
 
 
+def load_config():
+    return yaml.safe_load((ROOT / "configs/corpus_release.yaml").read_text(encoding="utf-8"))
+
+
 def execute(args, argv):
-    config = yaml.safe_load((ROOT / "configs/corpus_release.yaml").read_text(encoding="utf-8"))
+    config = load_config()
     registry = args.registry or ROOT / config["registry_path"]
     registry.parent.mkdir(parents=True, exist_ok=True)
     lock = registry.with_suffix(registry.suffix + ".lock")
