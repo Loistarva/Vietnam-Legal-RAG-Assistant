@@ -715,6 +715,7 @@
             "type": "string"
           },
           "session_id": {
+            "pattern": "^s_[A-Za-z0-9_-]{32}$",
             "title": "Session Id",
             "type": "string"
           }
@@ -741,10 +742,14 @@
           },
           "session_ids": {
             "items": {
+              "pattern": "^s_[A-Za-z0-9_-]{32}$",
               "type": "string"
             },
+            "maxItems": 50,
+            "minItems": 1,
             "title": "Session Ids",
-            "type": "array"
+            "type": "array",
+            "uniqueItems": true
           }
         },
         "required": [
@@ -791,6 +796,7 @@
             "type": "string"
           },
           "session_id": {
+            "pattern": "^s_[A-Za-z0-9_-]{32}$",
             "title": "Session Id",
             "type": "string"
           },
@@ -942,6 +948,7 @@
             "type": "string"
           },
           "session_id": {
+            "pattern": "^s_[A-Za-z0-9_-]{32}$",
             "title": "Session Id",
             "type": "string"
           }
@@ -967,6 +974,7 @@
             "type": "string"
           },
           "session_id": {
+            "pattern": "^s_[A-Za-z0-9_-]{32}$",
             "title": "Session Id",
             "type": "string"
           },
