@@ -96,10 +96,27 @@ def test_long_composition_runs_reply_alone(conversation):
     assert service.router.calls[-1]["query"] == reply and outcome.effective_query is None
 
 
+@pytest.mark.req("FR3.5-AC4")
+@pytest.mark.req("FR3.5-AC2")
+def test_long_replies_stay_in_the_round_count(conversation):
+    ask, *_ = conversation
+    first = ask(LEGAL + " [mock:clarify]")
+    long_reply = LEGAL + " [mock:clarify] " + "a" * 1900
+    second = ask(long_reply)
+    assert second.retrieval_trace["clarification"]["compose_skipped"] == "too_long"
+    assert second.response.status == "NEEDS_CLARIFICATION"
+    assert (second.clarification_round, second.clarification_root) == (2, first.clarification_root)
+    third = ask(long_reply).response
+    assert (third.status, third.error_code) == ("ABSTAIN", "CLARIFICATION_LIMIT")
+
+
 @pytest.mark.req("FR3.5-AC5")
+@pytest.mark.req("FR3.5-AC6")
 @pytest.mark.parametrize("base,reply,selected,expected,source", [
     (LEGAL, "Có đăng ký", None, "2015-06-01", "user_input"),
-    ("Năm 2011 " + LEGAL, "Năm 2012", "2016-01-01", "2016-01-01", "user_input"),
+    (LEGAL, "Có đăng ký", "2016-01-01", "2016-01-01", "user_input"),
+    ("Năm 2011 " + LEGAL, "Năm 2012", "2016-01-01", "2012-12-31", "query_text"),
+    ("Năm 2011 " + LEGAL, "Có đăng ký", "2016-01-01", "2011-12-31", "query_text"),
     ("Năm 2011 " + LEGAL, "Có đăng ký", None, "2011-12-31", "query_text"),
 ])
 def test_clarification_date_priority(conversation, base, reply, selected, expected, source):

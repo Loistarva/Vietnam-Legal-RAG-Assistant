@@ -47,7 +47,7 @@ from orchestration.response_builder import (
     rag_fields,
 )
 from sessions.manager import PendingClarification, SessionContext, VERSION_FIELDS
-from retrieval.temporal import extract_question_as_of_date, resolve_interactive_as_of_date
+from retrieval.temporal import extract_question_as_of_date, normalize_as_of_date, resolve_interactive_as_of_date
 from schemas.models import (
     AskRequest,
     AskResponse,
@@ -131,13 +131,15 @@ class AskService:
         return resolved, DATE_SOURCES[source]
 
     def _clarification_date(self, request: AskRequest, pending: PendingClarification) -> tuple[str, str]:
-        if request.as_of_date:
-            return request.as_of_date, "user_input"
+        # Same precedence as a single turn (resolve_interactive_as_of_date): dates written in the
+        # question (reply, then the pending base query) before the UI date (FR7 spec 4.5 step 3).
         today = self._today() if self._today else date.today()
         for text in (request.query, pending.base_query):
             extracted = extract_question_as_of_date(text, today=today)
             if extracted:
                 return extracted, "query_text"
+        if request.as_of_date is not None and str(request.as_of_date).strip():
+            return normalize_as_of_date(request.as_of_date), "user_input"
         if pending.as_of_date_source in {"query_text", "user_input"}:
             return pending.as_of_date, pending.as_of_date_source
         return today.isoformat(), "system_today"
@@ -279,8 +281,10 @@ class AskService:
         clarification_round = 0
         clarification_root = None
         if session_context and response.status == "NEEDS_CLARIFICATION":
-            clarification_round = pending.round + 1 if effective_query else 1
-            clarification_root = pending.root if effective_query else session_context.next_index
+            # A reply too long to compose still continues the pending chain (FR3.5-AC4).
+            continues = pending is not None and (effective_query is not None or compose_skipped)
+            clarification_round = pending.round + 1 if continues else 1
+            clarification_root = pending.root if continues else session_context.next_index
             if clarification_round > session_context.max_clarification_rounds:
                 response = AskResponse.model_validate({
                     **response.model_dump(), "status": "ABSTAIN", "clarification": None,
