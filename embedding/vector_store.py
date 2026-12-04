@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from retrieval.temporal import is_effective_at as _is_effective_at
 from retrieval.temporal import normalize_as_of_date, normalize_date
-from retrieval.metadata_filters import metadata_matches, normalize_metadata_filters
+from retrieval.metadata_filters import ID_LIST_FIELDS, metadata_matches, normalize_metadata_filters
 
 try:
     from qdrant_client import QdrantClient
@@ -25,6 +25,7 @@ try:
         Filter,
         IsEmptyCondition,
         IsNullCondition,
+        MatchAny,
         MatchValue,
         PayloadField,
         PointStruct,
@@ -508,8 +509,12 @@ class LegalVectorStore:
             temporal_filter = self.build_active_legal_filter(as_of_date=as_of_str) if as_of_str else None
             metadata_conditions = []
             for key, value in metadata_filters.items():
-                payload_key = key if key in {"document_id", "article_id", "clause_id"} else f"metadata.{key}"
-                metadata_conditions.append(FieldCondition(key=payload_key, match=MatchValue(value=value)))
+                if key in ID_LIST_FIELDS:
+                    condition = FieldCondition(key=ID_LIST_FIELDS[key], match=MatchAny(any=list(value)))
+                else:
+                    payload_key = key if key in ID_LIST_FIELDS.values() else f"metadata.{key}"
+                    condition = FieldCondition(key=payload_key, match=MatchValue(value=value))
+                metadata_conditions.append(condition)
             query_filter = Filter(must=[*([temporal_filter] if temporal_filter is not None else []),
                                         *metadata_conditions]) if (temporal_filter is not None or metadata_conditions) else None
             fetch_k = top_k

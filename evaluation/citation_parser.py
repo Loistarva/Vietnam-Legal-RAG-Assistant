@@ -43,7 +43,8 @@ def _normalized_with_offsets(text: str) -> tuple[str, list[tuple[int, int]]]:
     return "".join(chars), offsets
 
 
-def _alias_mentions(text: str, alias_map: dict[str, Any]) -> list[dict[str, Any]]:
+def find_alias_mentions(text: str, alias_map: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return non-overlapping document mentions with their identity resolutions."""
     normalized, offsets = _normalized_with_offsets(text)
     found: dict[tuple[int, int, str], dict[str, Any]] = {}
     for key, entry in alias_map["aliases"].items():
@@ -101,7 +102,7 @@ def _sentence_bounds(text: str, position: int) -> tuple[int, int]:
     return left, min(ends) if ends else len(text)
 
 
-def _parse_provisions(text: str) -> list[dict[str, Any]]:
+def parse_provisions(text: str) -> list[dict[str, Any]]:
     """Read numeric Điều/Khoản and lettered Điểm references without inference."""
     provisions: list[dict[str, Any]] = []
     for match in _PROVISION_RE.finditer(text):
@@ -174,6 +175,10 @@ def _parse_provisions(text: str) -> list[dict[str, Any]]:
     return [p for p in provisions if p["article_number"] is not None]
 
 
+_alias_mentions = find_alias_mentions
+_parse_provisions = parse_provisions
+
+
 def parse_citations(
     answer: str,
     alias_map: dict[str, Any] | None = None,
@@ -198,8 +203,8 @@ def parse_citations(
     else:
         validate_alias_map(alias_map)
 
-    aliases = _alias_mentions(answer, alias_map)
-    provisions = _parse_provisions(answer)
+    aliases = find_alias_mentions(answer, alias_map)
+    provisions = parse_provisions(answer)
     citations: list[dict[str, Any]] = []
     used_aliases: set[int] = set()
     for provision in provisions:

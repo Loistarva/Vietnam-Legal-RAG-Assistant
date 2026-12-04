@@ -17,10 +17,11 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from agent.router.adapter import RuleRouterAdapter
+from agent.router.metadata_extraction import load_metadata_extraction_config
 from monitoring.pii_masker import PIIMasker
 from monitoring.structured_logger import StructuredLogger
 from orchestration.ask_service import AskService
@@ -40,7 +41,11 @@ class ServiceSettings:
     qdrant_path: str | None = None
     event_log: str | None = None
     clarification_catalog: str | None = None
+    metadata_extraction_config: str | None = None
     regeneration_enabled: bool = True
+    litellm_url: str | None = None
+    litellm_api_key: str | None = field(default=None, repr=False)
+    litellm_client_config: str | None = None
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "ServiceSettings":
@@ -59,7 +64,10 @@ class ServiceSettings:
         return cls(mode=mode, regeneration_enabled=regeneration == "on",
                    precomputed=get("RAG_PRECOMPUTED"), elasticsearch_url=get("ELASTICSEARCH_URL"),
                    qdrant_url=get("QDRANT_URL"), qdrant_path=get("QDRANT_PATH"), event_log=get("LEGAL_RAG_EVENT_LOG"),
-                   clarification_catalog=get("LEGAL_RAG_CLARIFICATION_CATALOG"))
+                   clarification_catalog=get("LEGAL_RAG_CLARIFICATION_CATALOG"),
+                   metadata_extraction_config=get("LEGAL_RAG_METADATA_EXTRACTION_CONFIG"),
+                   litellm_url=get("LEGAL_RAG_LITELLM_URL"), litellm_api_key=get("LEGAL_RAG_LITELLM_API_KEY"),
+                   litellm_client_config=get("LEGAL_RAG_LITELLM_CLIENT_CONFIG"))
 
 
 def parse_api_keys(value: str) -> tuple[str, ...]:
@@ -68,6 +76,8 @@ def parse_api_keys(value: str) -> tuple[str, ...]:
 
 def build_event_sink(settings: ServiceSettings, *, secret_values: Iterable[str] = ()) -> EventSink:
     if settings.event_log:
+        if settings.litellm_api_key:
+            secret_values = (*secret_values, settings.litellm_api_key)
         return StructuredLogger(settings.event_log, masker=PIIMasker(secret_values=secret_values))
     return NullEventSink()
 
@@ -76,6 +86,7 @@ def build_ask_service(settings: ServiceSettings | None = None, *, sink: EventSin
                       secret_values: Iterable[str] = ()) -> AskService:
     """Real router + the shared RAGPipeline in production mode (or the mock pipeline)."""
     settings = settings or ServiceSettings.from_env()
+    secret_values = tuple(secret_values)
     regeneration = RegenerationPolicy() if settings.regeneration_enabled else None
     catalog = load_clarification_catalog(settings.clarification_catalog) if settings.clarification_catalog else None
     if settings.mode == "mock":
@@ -85,13 +96,32 @@ def build_ask_service(settings: ServiceSettings | None = None, *, sink: EventSin
     else:
         from orchestration.rag_pipeline import build_pipeline
 
-        pipeline = build_pipeline(precomputed=settings.precomputed, elasticsearch_url=settings.elasticsearch_url,
+        generator = None
+        if settings.litellm_url:
+            from model_gateway.openai_compatible import OpenAICompatibleGateway, load_litellm_client_config
+
+            generator = OpenAICompatibleGateway(settings.litellm_url, load_litellm_client_config(settings.litellm_client_config),
+                                                api_key=settings.litellm_api_key, secret_values=secret_values)
+        pipeline = build_pipeline(generator=generator, precomputed=settings.precomputed, elasticsearch_url=settings.elasticsearch_url,
                                   qdrant_url=settings.qdrant_url, qdrant_path=settings.qdrant_path,
                                   run_mode=PRODUCTION_RUN_MODE, regeneration=regeneration)
     router = RuleRouterAdapter()
+    meta_config = (
+        load_metadata_extraction_config(settings.metadata_extraction_config)
+        if settings.metadata_extraction_config
+        else load_metadata_extraction_config()
+    )
+    metadata_extractor = None
+    if meta_config.enabled:
+        from orchestration.rag_pipeline import build_metadata_extractor
+
+        # Same corpus as retrieval; live mode also checks the hash the pipeline loaded (FR2.2, FR8.9).
+        expected = None if settings.mode == "mock" else pipeline.versions.corpus_version
+        metadata_extractor = build_metadata_extractor(meta_config, expected_corpus_version=expected)
     if sink is None:
         sink = build_event_sink(settings, secret_values=secret_values)
-    return AskService(router, pipeline, sink=sink, clarification_catalog=catalog)
+    return AskService(router, pipeline, sink=sink, clarification_catalog=catalog,
+                      metadata_extractor=metadata_extractor)
 
 
 __all__ = ["PRODUCTION_RUN_MODE", "ServiceSettings", "build_ask_service", "build_event_sink", "parse_api_keys"]

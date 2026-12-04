@@ -116,6 +116,11 @@ def main() -> None:
             method,
             "--top-k",
             str(args.top_k),
+            "--fresh-run",
+            "--retrieval-config",
+            str(retrieval_config),
+            "--reranking-config",
+            str(reranking_config),
         ]
         if method == "hybrid_reranker":
             metrics_command.extend(("--results", str(args.results), "--metrics", str(args.metrics)))

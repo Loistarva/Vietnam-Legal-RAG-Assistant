@@ -13,7 +13,7 @@ from typing import Any, Protocol, Sequence
 from retrieval.rrf import reciprocal_rank_fusion
 from retrieval.settings import load_settings, resolve_rrf_k
 from retrieval.temporal import effective_period, is_effective_at, normalize_as_of_date
-from retrieval.metadata_filters import metadata_matches, normalize_metadata_filters
+from retrieval.metadata_filters import ID_LIST_FIELDS, metadata_matches, normalize_metadata_filters
 
 
 logger = logging.getLogger(__name__)
@@ -140,6 +140,13 @@ class ElasticsearchBM25Retriever:
         raw_query = query.strip()
         as_of = normalize_as_of_date(as_of_date)
         filters = normalize_metadata_filters(metadata_filters)
+        conditions = self.build_temporal_filter(as_of)
+        for key, value in filters.items():
+            if key in ID_LIST_FIELDS:
+                conditions.append({"terms": {ID_LIST_FIELDS[key]: list(value)}})
+            else:
+                field = f"metadata.{key}" if key in {"document_type", "document_number", "validity_status"} else key
+                conditions.append({"term": {field: value}})
         self._verify_index_tokenizer()
         segmented_query = _segment_bm25_query(
             raw_query, tokenizer=self.tokenizer, tokenizer_version=self.tokenizer_version,
@@ -163,13 +170,7 @@ class ElasticsearchBM25Retriever:
                     }},
                 ],
                 "minimum_should_match": 1,
-                "filter": [
-                    *self.build_temporal_filter(as_of),
-                    *[{"term": {
-                        (f"metadata.{key}" if key in {"document_type", "document_number", "validity_status"}
-                         else key): value
-                    }} for key, value in filters.items()],
-                ],
+                "filter": conditions,
             }
         })
         rows = []
@@ -332,7 +333,7 @@ class HybridRetriever:
                 normalized, f"as_of_date={as_of}", f"top_k={requested_top_k}",
                 f"candidate_k={self.config.candidate_k}",
                 f"rrf_k={self.config.rrf_k}", f"filter={component_key(self.metadata_filter)}",
-                f"metadata_filters={sorted(normalize_metadata_filters(metadata_filters).items())}",
+                f"metadata_filters={sorted(filters.items())}",
                 f"reranker={component_key(self.reranker)}",
             ])
             cache_key = hashlib.sha256(key_text.encode("utf-8")).hexdigest()

@@ -80,8 +80,8 @@ def test_legal_question_goes_through_every_stage_and_returns_verified_answer(e2e
     assert body["evidence"][0]["chunk_id"] == body["citations"][0]["chunk_id"]
     assert body["timings"]["llm_total_ms"] is not None and body["timings"]["ttft_model_ms"] == 1000.0
     stages = [row["stage"] for row in e2e.events(body["query_id"])]
-    assert stages == ["api", "router", "retrieval", "retrieval", "rerank", "confidence", "context", "llm", "llm",
-                      "citation", "gate", "response", "api"]
+    assert stages == ["api", "router", "retrieval", "retrieval", "rerank", "confidence", "confidence", "context", "llm",
+                      "llm", "citation", "gate", "response", "api"]
     assert (e2e.source.calls, e2e.stub.calls) == (1, 1)
 
 
@@ -110,7 +110,7 @@ def test_empty_or_low_confidence_evidence_does_not_call_generation(e2e, marker, 
     assert "llm" not in stages and "gate" not in stages
 
 
-@pytest.mark.parametrize("indices", [[1, 7], [3]])
+@pytest.mark.parametrize("indices", [[1, 7], [6]])
 def test_citation_outside_context_fails_gate_and_hides_draft(e2e, indices):
     draft = "Bản nháp có căn cứ [7] không nằm trong ngữ cảnh."
     e2e.stub.reply = {"answer": draft, "evidence_indices": indices, "abstained": False, "abstention_reason": None,
@@ -125,7 +125,7 @@ def test_citation_outside_context_fails_gate_and_hides_draft(e2e, indices):
 
 
 def test_inline_marker_outside_context_fails_gate(e2e):
-    e2e.stub.reply = {"answer": "Theo [1] và [4].", "evidence_indices": [1], "abstained": False,
+    e2e.stub.reply = {"answer": "Theo [1] và [6].", "evidence_indices": [1], "abstained": False,
                       "abstention_reason": None, "needs_clarification": False}
     _, body = e2e.ask(LEGAL)
     assert (body["grounding_status"], body["abstention_reason"]) == ("FAIL", "ANSWER_MARKER_OUTSIDE_CONTEXT")

@@ -97,15 +97,29 @@ class AskOutcome:
     events: list[LogEvent] = field(default_factory=list)
 
 
+def _extract_or_skip(extractor: Any, query: str, events: StageEmitter) -> Any:
+    """FR2.2 filters are optional: an extractor failure is logged and the question runs unfiltered."""
+    from agent.router.metadata_extraction import MetadataExtractionResult
+
+    try:
+        return extractor.extract(query)
+    except Exception as exc:  # noqa: BLE001 - logged below; retrieval continues without filters
+        events.emit("router", "metadata_filters_extracted", "error", error_type=type(exc).__name__,
+                    fallback="extraction_failed")
+        return MetadataExtractionResult(None, {"skipped": "extraction_failed", "rules": []})
+
+
 class AskService:
     """CLI and API call ``run``; dependencies are injected (fakes in tests, real modules in
     ``orchestration.wiring``)."""
 
     def __init__(self, router: Router, pipeline: RAGPipeline, *, sink: EventSink | None = None,
-                 today: Any = None, clarification_catalog: ClarificationCatalog | None = None):
+                 today: Any = None, clarification_catalog: ClarificationCatalog | None = None,
+                 metadata_extractor: Any | None = None):
         self.router = router
         self.pipeline = pipeline
         self.clarification_catalog = clarification_catalog
+        self.metadata_extractor = metadata_extractor
         self.sink = sink or NullEventSink()
         self._today = today  # callable returning a date, for tests
 
@@ -148,8 +162,32 @@ class AskService:
             fields = policy_abstention_fields(route)
         else:
             try:
+                run_kwargs: dict[str, Any] = {}
+                extractor = self.metadata_extractor
+                if extractor is not None and getattr(getattr(extractor, "config", None), "enabled", True):
+                    extracted = _extract_or_skip(extractor, request.query, events)
+                    metadata_filters = extracted.metadata_filters
+                    extraction_trace = extracted.trace
+                    fallback_on_empty = getattr(getattr(extractor, "config", None), "fallback_on_empty", True)
+                    dumped_filters = metadata_filters.model_dump(exclude_none=True) if metadata_filters else {}
+                    doc_count = (
+                        len(metadata_filters.document_ids)
+                        if metadata_filters and metadata_filters.document_ids is not None
+                        else (1 if metadata_filters and metadata_filters.document_id else 0)
+                    )
+                    events.emit(
+                        "router",
+                        "metadata_filters_extracted",
+                        "ok",
+                        filter_fields=sorted(dumped_filters.keys()),
+                        document_count=doc_count,
+                        fallback=None,
+                    )
+                    run_kwargs["metadata_filters"] = metadata_filters
+                    run_kwargs["extraction_trace"] = extraction_trace
+                    run_kwargs["fallback_on_empty"] = fallback_on_empty
                 rag = self.pipeline.run(query_id=query_id, query=request.query, as_of_date=as_of_date,
-                                        as_of_date_source=as_of_date_source, events=events)
+                                        as_of_date_source=as_of_date_source, events=events, **run_kwargs)
                 clarification = None
                 if rag.record.grounding_status == "NEEDS_CLARIFICATION":
                     missing_facts = rag.llm_response.missing_facts if rag.llm_response is not None else []

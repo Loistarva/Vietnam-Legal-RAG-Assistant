@@ -8,8 +8,7 @@ The filter reads the reranker score of the already ranked Top-k results:
 * otherwise results below ``min_evidence_score`` are dropped. Results are sorted by
   score, so only a tail is removed and the kept rows stay a prefix of the ranking.
 
-LLM Judge and MMR from the diagram are off this sprint (Sprint 9 plan V3). The
-values are chosen on the Dev questions outside the 30 official IDs plus Dev 1's
+Threshold values are chosen on the Dev questions outside the 30 official IDs plus Dev 1's
 negative set (reports/retrieval/confidence_threshold_dev_calibration.md) and are
 recorded as ``threshold_config_version``.
 """
@@ -20,6 +19,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
+
+from reranking.mmr import MMRConfig
 
 DEFAULT_CONFIDENCE_CONFIG = Path(__file__).resolve().parent / "confidence.yaml"
 CONFIG_KEYS = ("enabled", "score_field", "min_top1_score", "min_evidence_score", "threshold_config_version")
@@ -80,6 +81,25 @@ def load_confidence_config(path: str | Path = DEFAULT_CONFIDENCE_CONFIG, **overr
     return ConfidenceConfig(**values)
 
 
+def load_mmr_config(path: str | Path = DEFAULT_CONFIDENCE_CONFIG) -> MMRConfig:
+    """Read MMR settings, using the disabled default for historical confidence files."""
+    import yaml
+
+    try:
+        data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise ValueError(f"Cannot read MMR configuration from {path}: {exc}") from exc
+    if not isinstance(data, Mapping) or not isinstance(section := data.get("mmr", {}), Mapping):
+        raise ValueError("mmr configuration must be a mapping")
+    unknown = sorted(set(section) - set(MMRConfig().describe().keys()))
+    if unknown:
+        raise ValueError(f"Unknown mmr keys: {unknown}")
+    values = dict(section)
+    if "lambda" in values:
+        values["lambda_"] = values.pop("lambda")
+    return MMRConfig(**values)
+
+
 @dataclass(frozen=True)
 class ConfidenceDecision:
     status: Literal["ok", "empty", "low_confidence"]
@@ -128,4 +148,5 @@ def apply_confidence_threshold(results: Sequence[Mapping[str, Any]], config: Con
     return ConfidenceDecision(status="ok", kept=kept, dropped=dropped, top1_score=top1)
 
 
-__all__ = ["DEFAULT_CONFIDENCE_CONFIG", "ConfidenceConfig", "ConfidenceDecision", "apply_confidence_threshold", "load_confidence_config"]
+__all__ = ["DEFAULT_CONFIDENCE_CONFIG", "ConfidenceConfig", "ConfidenceDecision", "apply_confidence_threshold",
+           "load_confidence_config", "load_mmr_config"]

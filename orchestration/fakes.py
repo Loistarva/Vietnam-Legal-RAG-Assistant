@@ -12,7 +12,7 @@ Markers in the question pick a branch (the router still runs on the real text):
 * ``[mock:clarify]``    model asks for details  -> NEEDS_CLARIFICATION
 * ``[mock:clarify_facts]`` model supplies missing fact codes -> NEEDS_CLARIFICATION
 * ``[mock:abstain]``    model abstains          -> ABSTAIN (model)
-* ``[mock:gate_fail]``  model cites [6] of 2    -> Gate FAIL, CITATION_INVALID, no draft returned
+* ``[mock:gate_fail]``  model cites [6]         -> Gate FAIL, CITATION_INVALID, no draft returned
 * ``[mock:bad_json]``   unparsable model output -> Gate FAIL, JSON_INVALID
 * ``[mock:truncated]``   every answer reaches the length limit
 * ``[mock:truncated_once]`` truncated until the repair note is present
@@ -31,7 +31,10 @@ from typing import Any
 from model_gateway.llm_gateway import GatewayExecutionError
 from orchestration.rag_pipeline import RAGPipeline, RunVersions
 from orchestration.regeneration import RegenerationPolicy
-from reranking.confidence import load_confidence_config
+from reranking.confidence import load_confidence_config, load_mmr_config
+from reranking.mmr import MMRConfig
+from reranking.reranker import load_reranker_config
+from retrieval.metadata_filters import metadata_matches, normalize_metadata_filters
 from schemas.models import LLMResponse, TokenUsage
 
 MOCK_MARKER = re.compile(r"\[mock:([a-z_]+)\]")
@@ -74,7 +77,7 @@ def mock_row(i: int, *, score: float) -> dict[str, Any]:
 
 
 class FixtureSource:
-    """Two reranked candidates (scores 0.95, 0.8); markers empty the list or lower the scores."""
+    """Ten ranked candidates; markers empty the list or lower the scores."""
 
     name = "mock_fixture"
     measures_retrieval = True
@@ -82,7 +85,10 @@ class FixtureSource:
     def __init__(self) -> None:
         self.calls = 0
 
-    def fetch(self, *, query_id: str, query: str, as_of_date: str) -> dict[str, Any]:
+    def fetch(self, *, query_id: str, query: str, as_of_date: str,
+              metadata_filters: Any = None) -> dict[str, Any]:
+        """Post-filter like the precomputed source; mock rows carry no document IDs, so a
+        filter empties the list and the pipeline takes its recorded unfiltered fallback."""
         self.calls += 1
         markers = mock_markers(query)
         if "empty" in markers:
@@ -90,7 +96,12 @@ class FixtureSource:
         elif "low" in markers:
             rows = [mock_row(1, score=0.2), mock_row(2, score=0.1)]
         else:
-            rows = [mock_row(1, score=0.95), mock_row(2, score=0.8)]
+            scores = (0.95, 0.8, 0.78, 0.75, 0.72, 0.7, 0.65, 0.6, 0.5, 0.4)
+            rows = [mock_row(rank, score=score) for rank, score in enumerate(scores, 1)]
+        normalized = normalize_metadata_filters(metadata_filters)
+        if normalized:
+            rows = [dict(row, rank=rank) for rank, row in
+                    enumerate((row for row in rows if metadata_matches(row, normalized)), 1)]
         return {"query_id": query_id, "query": query, "retriever": "mock_fixture", "as_of_date": as_of_date,
                 "results": rows}
 
@@ -158,14 +169,18 @@ class ScriptedGenerator:
 
 
 def build_mock_pipeline(*, run_mode: str = "C_production_rag", generator: ScriptedGenerator | None = None,
-                        source: FixtureSource | None = None, regeneration: RegenerationPolicy | None = None) -> RAGPipeline:
+                        source: FixtureSource | None = None, regeneration: RegenerationPolicy | None = None,
+                        mmr: MMRConfig | None = None) -> RAGPipeline:
     """Real orchestrator and Gate with fixture retrieval and a scripted model; the real
     confidence thresholds (reranking/confidence.yaml) apply."""
     confidence = load_confidence_config()
+    reranker = load_reranker_config()
     versions = RunVersions(corpus_version="mock:corpus", retrieval_config_version="mock:retrieval",
                            threshold_config_version=confidence.threshold_config_version)
     return RAGPipeline(source or FixtureSource(), generator or ScriptedGenerator(), versions=versions,
-                       confidence=confidence, rerank_top_k=5, max_context_chars=6000, run_mode=run_mode,
+                       confidence=confidence, rerank_output_k=reranker.rerank_output_k,
+                       max_evidence=reranker.max_evidence, mmr=mmr or load_mmr_config(),
+                       max_context_chars=6000, run_mode=run_mode,
                        regeneration=regeneration)
 
 

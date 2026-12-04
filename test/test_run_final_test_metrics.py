@@ -71,7 +71,7 @@ class RunFinalTestMetricsTest(unittest.TestCase):
         )
 
     def _run(self):
-        with patch("scripts.run_final_test_metrics.verify_test_run", return_value="locked-commit"), \
+        with patch("scripts.run_final_test_metrics.verify_saved_test_results", return_value="locked-commit"), \
              patch("sys.argv", [
             "run_final_test_metrics.py",
             "--queries", str(self.queries_path),
@@ -108,6 +108,8 @@ class RunFinalTestMetricsTest(unittest.TestCase):
             _file_sha256(self.results_path),
         )
         self.assertEqual(report["run_config"]["top_k"], 10)
+        self.assertEqual(report["test_run_commit"], "locked-commit")
+        self.assertEqual(report["test_freeze_dir"], "docs/freezes/v1_28docs")
 
     def test_test_metric_input_hashes_are_independent_of_windows_line_endings(self):
         from evaluation.test_run_freeze import _file_sha256
