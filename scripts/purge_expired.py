@@ -1,7 +1,7 @@
 """Purge expired conversation history and expired JSONL event logs."""
 import os
+import re
 from datetime import UTC, datetime, timedelta
-from itertools import chain
 from pathlib import Path
 import sys
 
@@ -9,6 +9,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sessions.config import DEFAULT_DB, load_session_config
 from sessions.store import SqliteSessionStore
+
+
+def event_log_files(event_log: Path) -> list[Path]:
+    """The configured log file and its dated rotations ``<stem>.<YYYY-MM-DD>[.N]<suffix>``.
+
+    Other files in the folder (benchmark JSONL, ``<stem>_backup.jsonl``) are never touched, and a
+    directory is not a log file, so it yields nothing."""
+    if event_log.is_dir() or not event_log.parent.is_dir():
+        return []
+    stem, suffix = map(re.escape, (event_log.stem, event_log.suffix))
+    rotated = re.compile(rf"{stem}\.\d{{4}}-\d{{2}}-\d{{2}}(?:\.\d+)?{suffix}")
+    return [event_log, *(path for path in event_log.parent.iterdir() if rotated.fullmatch(path.name))]
 
 
 def purge(db: Path, event_log: Path | None, *, now: datetime, retention_days: int) -> tuple[int, int]:
@@ -20,14 +32,7 @@ def purge(db: Path, event_log: Path | None, *, now: datetime, retention_days: in
         finally:
             store.close()
     if event_log:
-        if event_log.is_dir():
-            paths = event_log.glob("*.jsonl")
-        elif event_log.parent.is_dir():
-            paths = event_log.parent.glob(f"{event_log.stem}*.jsonl")
-            if event_log.suffix != ".jsonl":
-                paths = chain(paths, (event_log,))
-        else:
-            return sessions_removed, logs_removed
+        paths = event_log_files(event_log)
         cutoff = (now - timedelta(days=retention_days)).timestamp()
         for path in paths:
             if path.is_file() and path.stat().st_mtime < cutoff:

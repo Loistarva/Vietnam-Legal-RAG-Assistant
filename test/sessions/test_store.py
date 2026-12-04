@@ -33,13 +33,21 @@ def test_ttl_lookup_cascade_and_log_retention(tmp_path):
     assert record.expires_at == (now + timedelta(days=30)).isoformat()
     assert store.delete(newer)
     store.close()
-    for filename, age in [("events.jsonl", 29), ("events.2026-10-01.jsonl", 31), ("other.jsonl", 31), ("old.txt", 31)]:
+    kept = ["events.jsonl", "other.jsonl", "benchmark.jsonl", "events_backup.jsonl", "events.old.jsonl", "old.txt"]
+    for filename in [*kept, "events.2026-10-01.jsonl", "events.2026-10-02.1.jsonl"]:
         path = tmp_path / filename
         path.touch()
-        timestamp = (now - timedelta(days=age)).timestamp()
+        timestamp = (now - timedelta(days=29 if filename == "events.jsonl" else 31)).timestamp()
         os.utime(path, (timestamp, timestamp))
-    assert purge(db, tmp_path / "events.jsonl", now=now, retention_days=30) == (1, 1)
-    assert all((tmp_path / name).is_file() for name in ["events.jsonl", "other.jsonl", "old.txt"])
-    assert not (tmp_path / "events.2026-10-01.jsonl").exists()
+    # A directory is not a log file: nothing in it is removed.
+    assert purge(tmp_path / "missing.sqlite3", tmp_path, now=now, retention_days=30) == (0, 0)
+    assert purge(db, tmp_path / "events.jsonl", now=now, retention_days=30) == (1, 2)
+    assert all((tmp_path / name).is_file() for name in kept)
+    assert not any((tmp_path / name).exists() for name in ["events.2026-10-01.jsonl", "events.2026-10-02.1.jsonl"])
+    stale_log = tmp_path / "events.jsonl"
+    timestamp = (now - timedelta(days=31)).timestamp()
+    os.utime(stale_log, (timestamp, timestamp))
+    assert purge(tmp_path / "missing.sqlite3", stale_log, now=now, retention_days=30) == (0, 1)
+    assert not stale_log.exists() and all((tmp_path / name).is_file() for name in kept[1:])
     with sqlite3.connect(db) as connection:
         assert connection.execute("SELECT session_id FROM turns").fetchall() == [(recent,), (recent,)]
