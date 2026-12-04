@@ -17,12 +17,12 @@ class SummaryConfig(BaseModel):
     max_pages: int = Field(default=50, gt=0)
     max_chars: int = Field(default=200_000, gt=0)
     context_tokens: int = Field(default=32768, ge=1024)
-    output_tokens: int = Field(default=2048, ge=256)
+    output_tokens: int = Field(default=4096, ge=256)
     safety_tokens: int = Field(default=256, ge=64)
-    batch_bytes: int = Field(default=8000, ge=128)
+    batch_bytes: int = Field(default=3500, ge=128)
     max_image_area_fraction: float = Field(default=0.10, gt=0, le=1)
     max_llm_calls: int = Field(default=64, ge=1)
-    max_total_tokens: int = Field(default=300_000, gt=0)
+    max_total_tokens: int = Field(default=600_000, gt=0)
     deadline_seconds: float = Field(default=900.0, gt=0)
     max_repair_attempts: Literal[0, 1] = 1
     allow_model_fallback: Literal[False] = False

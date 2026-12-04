@@ -3,7 +3,7 @@ import time
 from uuid import uuid4
 
 from schemas.models import (
-    FactLedger, InventoryResult, ParsedDocument, SemanticVerdict, StructuredSummary, SummaryPatch,
+    FactLedger, ParsedDocument, SemanticVerdict, StructuredSummary, SummaryPatch,
     SummarizationResponse, SummarySource,
 )
 from summarization.checklist_qa import check_ledger, deterministic_qa, issue, report, valid_ref
@@ -11,6 +11,13 @@ from summarization.config import SummaryConfig
 from summarization.context_planner import plan_context, source_payload
 from summarization.errors import SummaryError
 from summarization.field_routing import group_facts_by_field, route_summary_items_by_ledger
+from summarization.offset_aligner import (
+    RawFactLedger,
+    RawInventoryResult,
+    align_fact_ledger_offsets,
+    align_inventory_offsets,
+    extract_json_schema,
+)
 from summarization.parser import parse_document, sha256
 from summarization.release_gate import apply_patch, decide
 from summarization.runtime import Budget, ModelCaller, PROFILE_PATH, PROMPT_PATH, PROMPT_VERSION
@@ -104,6 +111,8 @@ class SummarizationService:
         ledger_facts = []
         reassigned_item_count = 0
         contradictory_verdict_count = 0
+        aligned_offset_count = 0
+        unaligned_quote_count = 0
         started = begin("summarization_generate")
         if experiment == "A":
             summary = caller.call("generate", {"sources": [s.model_dump() for b in plan.batches for s in b.sources]}, StructuredSummary)
@@ -111,7 +120,15 @@ class SummarizationService:
         else:
             for batch in plan.batches:
                 payload = source_payload(batch.sources, section_map)
-                ledger_part = caller.call("extract", payload, FactLedger)
+                raw_ledger = caller.call(
+                    "extract",
+                    payload,
+                    RawFactLedger,
+                    schema=extract_json_schema(RawFactLedger),
+                )
+                ledger_part, align_stats = align_fact_ledger_offsets(raw_ledger, doc, allowed=batch.sources)
+                aligned_offset_count += align_stats.aligned_offset_count
+                unaligned_quote_count += align_stats.unaligned_quote_count
                 if check_ledger(ledger_part, doc, batch.sources):
                     raise SummaryError("SUMMARY_GENERATION_FAILED")
                 # Re-key per batch instead of deduplicating contradictory assertions.
@@ -135,12 +152,22 @@ class SummarizationService:
             return EvaluationDraft(document_id=doc.document_id, summary=summary,
                                    provenance=self._provenance(doc, caller, budget, plan, events, 0,
                                                                reassigned_item_count=reassigned_item_count,
-                                                               contradictory_verdict_count=contradictory_verdict_count))
+                                                               contradictory_verdict_count=contradictory_verdict_count,
+                                                               aligned_offset_count=aligned_offset_count,
+                                                               unaligned_quote_count=unaligned_quote_count))
 
         started = begin("summarization_verify")
         # Inventory never sees the generated ledger or summary.
         for batch in plan.batches:
-            inv = caller.call("inventory", source_payload(batch.sources, section_map), InventoryResult)
+            raw_inv = caller.call(
+                "inventory",
+                source_payload(batch.sources, section_map),
+                RawInventoryResult,
+                schema=extract_json_schema(RawInventoryResult),
+            )
+            inv, inv_align_stats = align_inventory_offsets(raw_inv, doc, allowed=batch.sources)
+            aligned_offset_count += inv_align_stats.aligned_offset_count
+            unaligned_quote_count += inv_align_stats.unaligned_quote_count
             if check_ledger(FactLedger(facts=inv.facts), doc, batch.sources):
                 raise SummaryError("SUMMARY_GENERATION_FAILED")
             for i, fact in enumerate(inv.facts):
@@ -264,6 +291,8 @@ class SummarizationService:
             doc, caller, budget, plan, events, attempts,
             reassigned_item_count=reassigned_item_count,
             contradictory_verdict_count=contradictory_verdict_count,
+            aligned_offset_count=aligned_offset_count,
+            unaligned_quote_count=unaligned_quote_count,
         )
         event("summarization_response", time.monotonic())
         return SummarizationResponse(request_id=request_id, document_id=doc.document_id,
@@ -272,14 +301,17 @@ class SummarizationService:
                                      error_code=None if released else "SUMMARY_QA_FAILED", provenance=provenance)
 
     def _provenance(self, doc, caller, budget, plan, events, attempts, *,
-                    reassigned_item_count: int = 0, contradictory_verdict_count: int = 0):
+                    reassigned_item_count: int = 0, contradictory_verdict_count: int = 0,
+                    aligned_offset_count: int = 0, unaligned_quote_count: int = 0):
         return {"document_sha256": doc.document_sha256, "normalized_text_sha256": doc.normalized_text_sha256,
                 "parser_version": doc.parser_version, "path": plan.path,
                 "planned_batch_ids": [b.batch_id for b in plan.batches], "source_coverage_status": plan.source_coverage_status,
                 "logical_calls": budget.logical_calls, "physical_attempts": budget.attempts,
                 "reserved_token_upper_bound": budget.reserved_tokens, "calls": budget.calls,
                 "repair_attempts": attempts, "reassigned_item_count": reassigned_item_count,
-                "contradictory_verdict_count": contradictory_verdict_count, "stages": events,
+                "contradictory_verdict_count": contradictory_verdict_count,
+                "aligned_offset_count": aligned_offset_count,
+                "unaligned_quote_count": unaligned_quote_count, "stages": events,
                 "prompt_version": PROMPT_VERSION,
                 "prompt_bundle_sha256": sha256(PROMPT_PATH.read_bytes().replace(b"\r\n", b"\n")),
                 "profile_sha256": sha256(PROFILE_PATH.read_bytes().replace(b"\r\n", b"\n")),
