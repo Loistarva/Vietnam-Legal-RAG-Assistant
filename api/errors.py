@@ -45,9 +45,15 @@ class ApiError(BaseModel):
     details: list[ValidationDetail] = Field(default_factory=list)
 
 
+class SummaryApiError(ApiError):
+    retryable: bool
+
+
 def error_response(status_code: int, code: ErrorCode, message: str, *, query_id: str | None = None,
-                   details: list[ValidationDetail] | None = None, headers: dict[str, str] | None = None) -> JSONResponse:
-    body = ApiError(error_code=code, message=message, query_id=query_id, details=details or [])
+                   details: list[ValidationDetail] | None = None, headers: dict[str, str] | None = None,
+                   retryable: bool | None = None) -> JSONResponse:
+    values = dict(error_code=code, message=message, query_id=query_id, details=details or [])
+    body = ApiError(**values) if retryable is None else SummaryApiError(**values, retryable=retryable)
     return JSONResponse(status_code=status_code, content=body.model_dump(mode="json"), headers=headers)
 
 

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import queue as sync_queue
 import threading
 import time
 from collections.abc import AsyncIterator
@@ -41,6 +42,8 @@ from sessions.hashing import generate_session_id
 router = APIRouter(prefix="/api/v1")
 
 SSE_VERSION = "sse_v2"
+# How long the worker keeps its pipeline slot waiting for the stream to confirm the client is there.
+TURN_DECISION_TIMEOUT_S = 30.0
 PHASES = {"router": "routing", "retrieval": "retrieving", "rerank": "reranking", "confidence": "reranking",
           "context": "generating",
           "llm": "generating", "citation": "validating", "gate": "validating"}
@@ -81,21 +84,17 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
     started = time.perf_counter()
     loop = asyncio.get_running_loop()
     queue: asyncio.Queue = asyncio.Queue()
-    stream_closed = threading.Event()
 
-    def client_connected() -> bool:
-        if stream_closed.is_set():
-            return False
-        check = request.is_disconnected()
+    # FR7 spec 4.4: a turn is stored only when its final event is sent. The stream decides (client
+    # still connected) and the worker records inside its slot, so a queued request on the same
+    # session reads the updated turn_count; the stream sends the final event after the record.
+    keep_turn: sync_queue.Queue = sync_queue.Queue(maxsize=1)
+
+    def client_keeps_turn() -> bool:
         try:
-            pending = asyncio.run_coroutine_threadsafe(check, loop)
-        except RuntimeError:  # the event loop has shut down
-            check.close()
-            return False
-        try:
-            return not pending.result(timeout=1.0) and not stream_closed.is_set()
-        except (RuntimeError, TimeoutError):
-            pending.cancel()
+            loop.call_soon_threadsafe(queue.put_nowait, ("ready", None))
+            return keep_turn.get(timeout=TURN_DECISION_TIMEOUT_S)
+        except (RuntimeError, sync_queue.Empty):  # loop closed or stream gone without answering
             return False
 
     def work() -> None:
@@ -105,7 +104,7 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
                 context = begin_session(request, body, new_session_id=new_session_id)
                 kwargs = {"session_context": context} if context else {}
                 outcome = service.run(body, query_id=query_id, sink=_QueueSink(loop, queue), **kwargs)
-                if context and client_connected():
+                if context and client_keeps_turn():
                     manager.record_turn(context, body, outcome, log)
         except InvalidAskRequest as exc:
             outcome = exc
@@ -125,6 +124,7 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
         seq = 0
         seen: set[str] = set()
         finished = False
+        decided = False
         log.emit("api", "request_received", "accepted", request_id=body.request_id,
                  transport="sse")
         try:
@@ -134,6 +134,13 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
             loop.run_in_executor(None, work)
             while True:
                 kind, item = await queue.get()
+                if kind == "ready":
+                    decided = True
+                    connected = not await request.is_disconnected()
+                    keep_turn.put_nowait(connected)
+                    if not connected:
+                        return
+                    continue
                 if kind == "stage":
                     phase = PHASES.get(item.stage)
                     if phase is None or phase in seen:
@@ -153,7 +160,7 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
                                     message="Hệ thống gặp lỗi khi xử lý request").model_dump(mode="json")
                     final_status = "ERROR"
                 else:
-                    if await request.is_disconnected():
+                    if not decided and await request.is_disconnected():
                         return
                     response = item.response
                     data = response.model_dump(mode="json")
@@ -166,7 +173,8 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
                 yield format_sse("error" if final_status == "ERROR" else "final", seq, data)
                 return
         finally:
-            stream_closed.set()
+            if not decided:
+                keep_turn.put_nowait(False)
             if not finished:
                 log.emit("api", "client_disconnected", "cancelled", duration_ms=elapsed(), transport="sse")
 

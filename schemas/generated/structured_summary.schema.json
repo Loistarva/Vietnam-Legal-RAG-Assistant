@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema_version": "week12_v1.0",
+  "$defs": {
+    "SourceRef": {
+      "additionalProperties": false,
+      "properties": {
+        "document_id": {
+          "minLength": 1,
+          "title": "Document Id",
+          "type": "string"
+        },
+        "paragraph_id": {
+          "minLength": 1,
+          "title": "Paragraph Id",
+          "type": "string"
+        },
+        "start": {
+          "minimum": 0,
+          "title": "Start",
+          "type": "integer"
+        },
+        "end": {
+          "exclusiveMinimum": 0,
+          "title": "End",
+          "type": "integer"
+        },
+        "quote": {
+          "minLength": 1,
+          "title": "Quote",
+          "type": "string"
+        }
+      },
+      "required": [
+        "document_id",
+        "paragraph_id",
+        "start",
+        "end",
+        "quote"
+      ],
+      "title": "SourceRef",
+      "type": "object"
+    },
+    "SummaryField": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": [
+                "PRESENT"
+              ],
+              "type": "string"
+            },
+            "items": {
+              "items": {
+                "$ref": "#/$defs/SummaryItem"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "status",
+            "items"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": [
+                "NOT_STATED",
+                "NOT_APPLICABLE",
+                "UNRESOLVED"
+              ],
+              "type": "string"
+            },
+            "items": {
+              "items": {
+                "$ref": "#/$defs/SummaryItem"
+              },
+              "maxItems": 0,
+              "type": "array"
+            }
+          },
+          "required": [
+            "status",
+            "items"
+          ],
+          "type": "object"
+        }
+      ],
+      "title": "SummaryField"
+    },
+    "SummaryItem": {
+      "additionalProperties": false,
+      "properties": {
+        "item_id": {
+          "pattern": "^[A-Za-z0-9_:-]{1,80}$",
+          "title": "Item Id",
+          "type": "string"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "fact_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Fact Ids",
+          "type": "array"
+        },
+        "source_refs": {
+          "items": {
+            "$ref": "#/$defs/SourceRef"
+          },
+          "minItems": 1,
+          "title": "Source Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "item_id",
+        "text",
+        "source_refs"
+      ],
+      "title": "SummaryItem",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "facts": {
+      "$ref": "#/$defs/SummaryField"
+    },
+    "legal_issues": {
+      "$ref": "#/$defs/SummaryField"
+    },
+    "arguments": {
+      "$ref": "#/$defs/SummaryField"
+    },
+    "court_reasoning": {
+      "$ref": "#/$defs/SummaryField"
+    },
+    "decision": {
+      "$ref": "#/$defs/SummaryField"
+    }
+  },
+  "required": [
+    "facts",
+    "legal_issues",
+    "arguments",
+    "court_reasoning",
+    "decision"
+  ],
+  "title": "StructuredSummary",
+  "type": "object"
+}

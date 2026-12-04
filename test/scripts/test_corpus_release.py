@@ -183,10 +183,12 @@ def test_failed_review_and_prune(registry, monkeypatch):
     registry.indexed()
     monkeypatch.setattr(cli, "run_pytest", lambda _: {"returncode": 1})
     assert registry.command("regress") == 1
-    flags = ["--reviewer", "R", "--scope", "S", "--reject"]
+    flags = ["--reviewer", "R", "--scope", "S"]
     assert registry.command("approve", *flags) == 1
     assert registry.command("approve", *flags, "--allow-failed-regression") == 1
-    assert registry.command("approve", *flags, "--allow-failed-regression", "--notes", "reason") == 0
+    assert registry.records[-1]["status"] == "regressed"
+    # Rejecting a failed release is the safe direction and needs no override.
+    assert registry.command("approve", *flags, "--reject") == 0
     assert registry.records[-1]["review"]["status"] == "rejected"
     called = []
     monkeypatch.setattr(cli, "prune", lambda r: called.append(r["release_id"]))

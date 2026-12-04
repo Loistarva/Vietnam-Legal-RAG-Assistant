@@ -1,0 +1,28 @@
+{
+  "schema_version": "week12_v1.0",
+  "task_type": "legal_judgment_summarization",
+  "request_id": "synthetic_contract_fixture",
+  "document_id": "judgment_4e6abbf8d3b12d2ebbe4cfcc",
+  "status": "QA_FAILED",
+  "summary": null,
+  "verification_report": {
+    "verification_complete": false,
+    "issues": [
+      {
+        "issue_type": "VERIFICATION_INCOMPLETE",
+        "severity": "CRITICAL",
+        "target_id": "document",
+        "repairable": false
+      }
+    ],
+    "verified_batch_ids": []
+  },
+  "sources": [],
+  "error_code": "SUMMARY_QA_FAILED",
+  "provenance": {
+    "mock": true,
+    "fixture_version": "judgment_fixture_v1",
+    "not_live_evidence": true
+  },
+  "disclaimer": "Bản tóm tắt do AI tạo, cần đối chiếu bản án gốc; không thay thế tư vấn pháp lý."
+}

@@ -34,6 +34,7 @@ from orchestration.regeneration import RegenerationPolicy
 from reranking.confidence import load_confidence_config, load_mmr_config
 from reranking.mmr import MMRConfig
 from reranking.reranker import load_reranker_config
+from retrieval.metadata_filters import metadata_matches, normalize_metadata_filters
 from schemas.models import LLMResponse, TokenUsage
 
 MOCK_MARKER = re.compile(r"\[mock:([a-z_]+)\]")
@@ -84,7 +85,10 @@ class FixtureSource:
     def __init__(self) -> None:
         self.calls = 0
 
-    def fetch(self, *, query_id: str, query: str, as_of_date: str) -> dict[str, Any]:
+    def fetch(self, *, query_id: str, query: str, as_of_date: str,
+              metadata_filters: Any = None) -> dict[str, Any]:
+        """Post-filter like the precomputed source; mock rows carry no document IDs, so a
+        filter empties the list and the pipeline takes its recorded unfiltered fallback."""
         self.calls += 1
         markers = mock_markers(query)
         if "empty" in markers:
@@ -94,6 +98,10 @@ class FixtureSource:
         else:
             scores = (0.95, 0.8, 0.78, 0.75, 0.72, 0.7, 0.65, 0.6, 0.5, 0.4)
             rows = [mock_row(rank, score=score) for rank, score in enumerate(scores, 1)]
+        normalized = normalize_metadata_filters(metadata_filters)
+        if normalized:
+            rows = [dict(row, rank=rank) for rank, row in
+                    enumerate((row for row in rows if metadata_matches(row, normalized)), 1)]
         return {"query_id": query_id, "query": query, "retriever": "mock_fixture", "as_of_date": as_of_date,
                 "results": rows}
 

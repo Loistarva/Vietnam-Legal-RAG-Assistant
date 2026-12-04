@@ -16,6 +16,7 @@ if str(ROOT) not in sys.path:
 from embedding.dense_retriever import DenseRetriever
 from embedding.vector_store import LegalVectorStore, chunk_file_sha256
 from embedding.model_registry import ModelRegistry
+from evaluation.test_run_freeze import require_queries_not_consumed
 from reranking.pipeline import to_contract_result
 from retrieval.hybrid_retriever import (
     ElasticsearchBM25Retriever,
@@ -81,6 +82,7 @@ def read_queries(path: Path) -> list[tuple[str, str, str]]:
         raise ValueError(f"Không đọc được benchmark query file {path}: {exc}") from exc
     if not isinstance(data, list) or not data:
         raise ValueError("Benchmark query set phải là JSON list không rỗng")
+    require_queries_not_consumed(data)  # D-12
     queries = []
     for index, row in enumerate(data, 1):
         if not isinstance(row, dict):

@@ -51,3 +51,15 @@ def test_ttl_lookup_cascade_and_log_retention(tmp_path):
     assert not stale_log.exists() and all((tmp_path / name).is_file() for name in kept[1:])
     with sqlite3.connect(db) as connection:
         assert connection.execute("SELECT session_id FROM turns").fetchall() == [(recent,), (recent,)]
+
+
+@pytest.mark.req("NFR7.1")
+def test_default_session_db_does_not_depend_on_working_directory(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from sessions.config import DEFAULT_DB
+
+    monkeypatch.chdir(tmp_path)
+    root = Path(__file__).resolve().parents[2]
+    assert DEFAULT_DB.is_absolute()
+    assert DEFAULT_DB == root / "data" / "runtime" / "sessions.sqlite3"

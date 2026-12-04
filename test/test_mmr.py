@@ -229,6 +229,65 @@ def test_mmr_raises_value_error_with_chunk_id_on_missing_required_fields(bad_fie
             similarity(rows[0], rows[1], MMRConfig(enabled=True))
 
 
+@pytest.mark.req("FR3.2-AC8")
+@pytest.mark.parametrize("enabled", [True, False])
+@pytest.mark.parametrize("bad_value", [None, "", "   ", 7])
+def test_mmr_raises_value_error_on_missing_or_blank_chunk_id(enabled, bad_value):
+    rows = [make_candidate(1, 0.9), make_candidate(2, 0.8)]
+    if bad_value is None:
+        del rows[1]["chunk_id"]
+    else:
+        rows[1]["chunk_id"] = bad_value
+    with pytest.raises(ValueError, match="candidate 2: missing chunk_id"):
+        select_evidence(rows, MMRConfig(enabled=enabled), max_evidence=2)
+
+
+@pytest.mark.req("FR3.2-AC8")
+@pytest.mark.parametrize("enabled", [True, False])
+def test_mmr_raises_value_error_on_duplicate_chunk_id(enabled):
+    rows = [make_candidate(1, 0.9, chunk_id="dup_chunk"), make_candidate(2, 0.8),
+            make_candidate(3, 0.7, chunk_id="dup_chunk")]
+    with pytest.raises(ValueError, match="dup_chunk: duplicate chunk_id"):
+        select_evidence(rows, MMRConfig(enabled=enabled), max_evidence=2)
+
+
+@pytest.mark.req("FR3.2-AC2")
+def test_mmr_dev_path_guard_matches_whole_words_and_ignores_temp_dirs(tmp_path):
+    root = evaluate_mmr_dev.ROOT
+    accepted = [
+        tmp_path / "dev_latest.json",
+        tmp_path / "test_dir" / "dev_current.json",
+        root / "reports" / "dev_latest.json",
+        root / ".pytest_tmp" / "test_case0" / "dev.json",  # pytest basetemp inside the checkout
+        root / "data" / "benchmark" / "queries_dev.json",
+    ]
+    refused = [
+        tmp_path / "queries_test.json",
+        tmp_path / "Test30.json",
+        root / "retrieval" / "results" / "test" / "dev.json",
+        root / "evaluation" / "results" / "precompute" / "test30_s12_001" / "reranked.json",
+    ]
+    for path in accepted:
+        evaluate_mmr_dev.reject_test_path(path, "queries")
+    for path in refused:
+        with pytest.raises(ValueError, match="Test"):
+            evaluate_mmr_dev.reject_test_path(path, "artifact")
+
+
+@pytest.mark.req("FR3.2-AC13")
+def test_mmr_dev_refuses_consumed_test_id_relabelled_as_dev(tmp_path):
+    from evaluation.test_run_freeze import load_consumed_test_sets
+
+    consumed = load_consumed_test_sets()[0]["test_ids"][0]
+    queries = tmp_path / "queries_dev.json"
+    queries.write_text(json.dumps([{"id": consumed, "question": "Q?", "split": "dev"}]), encoding="utf-8")
+    with pytest.raises(ValueError, match="D-12"):
+        evaluate_mmr_dev.load_dev_eval_cases(
+            artifact_path=tmp_path / "dev_artifact.json", queries_path=queries,
+            ground_truth_path=tmp_path / "ground_truth.json", official_ids_path=tmp_path / "ids.txt",
+        )
+
+
 @pytest.mark.req("FR3.2-AC10")
 def test_load_mmr_config_reads_repo_file_and_rejects_invalid_yaml(tmp_path):
     mmr_cfg = load_mmr_config()
