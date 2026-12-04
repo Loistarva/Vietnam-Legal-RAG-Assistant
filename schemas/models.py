@@ -81,7 +81,12 @@ MAX_SESSION_LOOKUP_IDS = 50
 _NON_BLANK_SCHEMA = {"pattern": r"\S"}
 _SESSION_ID_SCHEMA = {"pattern": SESSION_ID_REGEX.pattern}
 # Session timestamps as written by datetime.isoformat(): date, "T", time with seconds, optional zone.
-ISO_TIMESTAMP_REGEX = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})?$")
+# The pattern bounds each field (month 01-12, day 01-31, hour 00-23); Pydantic also rejects
+# impossible calendar dates such as 02-30, which a JSON Schema pattern cannot express.
+ISO_TIMESTAMP_REGEX = re.compile(
+    r"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,6})?"
+    r"(Z|[+-]([01]\d|2[0-3]):[0-5]\d)?$"
+)
 _ISO_TIMESTAMP_SCHEMA = {"pattern": ISO_TIMESTAMP_REGEX.pattern}
 
 _ROUTER_ROUTE_MAP: dict[str, RouteType] = {
@@ -882,6 +887,9 @@ class AskResponse(StrictBaseModel):
         "then": {"properties": {"grounding_status": {"const": "NOT_RUN"},
                                 "abstention_message": {"type": "string", **_NON_BLANK_SCHEMA}},
                  "required": ["grounding_status", "abstention_message"]},
+    }, {
+        "if": {"properties": {"status": {"const": "ERROR"}}, "required": ["status"]},
+        "then": {"properties": {"error_code": {"not": {"const": "CLARIFICATION_LIMIT"}}}},
     }]})
 
     schema_version: SchemaVersionType = SCHEMA_VERSION
@@ -1011,6 +1019,8 @@ class AskResponse(StrictBaseModel):
                 raise ValueError("status='ERROR' bắt buộc phải có answer=None")
             if self.error_code is None:
                 raise ValueError("status='ERROR' bắt buộc phải có error_code")
+            if self.error_code == "CLARIFICATION_LIMIT":
+                raise ValueError("error_code='CLARIFICATION_LIMIT' chỉ dùng với status='ABSTAIN'")
             if self.grounding_status == "PASS":
                 raise ValueError("status='ERROR' không thể có grounding_status='PASS'")
             if (

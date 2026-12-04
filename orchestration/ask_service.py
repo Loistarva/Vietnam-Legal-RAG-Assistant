@@ -106,6 +106,18 @@ class AskOutcome:
     clarification_root: int | None = None
 
 
+def _extract_or_skip(extractor: Any, query: str, events: StageEmitter) -> Any:
+    """FR2.2 filters are optional: an extractor failure is logged and the question runs unfiltered."""
+    from agent.router.metadata_extraction import MetadataExtractionResult
+
+    try:
+        return extractor.extract(query)
+    except Exception as exc:  # noqa: BLE001 - logged below; retrieval continues without filters
+        events.emit("router", "metadata_filters_extracted", "error", error_type=type(exc).__name__,
+                    fallback="extraction_failed")
+        return MetadataExtractionResult(None, {"skipped": "extraction_failed", "rules": []})
+
+
 class AskService:
     """CLI and API call ``run``; dependencies are injected (fakes in tests, real modules in
     ``orchestration.wiring``)."""
@@ -198,7 +210,7 @@ class AskService:
                 run_kwargs: dict[str, Any] = {}
                 extractor = self.metadata_extractor
                 if extractor is not None and getattr(getattr(extractor, "config", None), "enabled", True):
-                    extracted = extractor.extract(request.query)
+                    extracted = _extract_or_skip(extractor, request.query, events)
                     metadata_filters = extracted.metadata_filters
                     extraction_trace = extracted.trace
                     fallback_on_empty = getattr(getattr(extractor, "config", None), "fallback_on_empty", True)
@@ -229,6 +241,8 @@ class AskService:
                 if cached is not None:
                     versions = cached["versions"]
                     trace = cached["trace"]
+                    if isinstance(trace.get("llm"), dict) and "cost_usd" in trace["llm"]:
+                        trace["llm"] = {**trace["llm"], "cost_usd": 0.0}  # no model call on a hit (NFR8.1)
                     trace["cache"] = dict(answer="hit", retrieval="disabled", prompt="disabled",
                                           served_from_query_id=cached["served_from_query_id"])
                 else:

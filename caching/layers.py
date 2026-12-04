@@ -136,10 +136,20 @@ class CachingGenerator:
         key = prompt_cache_key(prompt=prompt, structured_output_schema_version=schema_identity,
                                corpus_version=self.corpus_version, **model_identity(self.generator))
         self._call.metadata = {}
+        started = perf_counter()
         cached, _ = self.layer.lookup(key, events, cache_trace)
         if cached is not None:
-            self._call.metadata = {**cached["metadata"], "cache_hit": True}
-            return LLMResponse.model_validate(dict(cached["response"], query_id=query_id))
+            # No model ran: report zero cost and the lookup time, not the stored call's (NFR8.1, NFR2.2).
+            metadata = {**cached["metadata"], "cache_hit": True}
+            if "cost_usd" in metadata:
+                metadata["cost_usd"] = 0.0
+            self._call.metadata = metadata
+            replay = dict(cached["response"], query_id=query_id,
+                          latency_ms=round((perf_counter() - started) * 1000.0, 3))
+            for field in ("load_duration_ms", "prompt_eval_duration_ms", "eval_duration_ms",
+                          "total_duration_ms", "ttft_model_ms"):
+                replay[field] = None
+            return LLMResponse.model_validate(replay)
         response = self.generator.generate(prompt, query_id, run_mode, prompt_version, **options)
         metadata = getattr(self.generator, "last_call_metadata", {})
         self._call.metadata = {**metadata, "cache_hit": False}

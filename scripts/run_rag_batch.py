@@ -608,6 +608,10 @@ def main(argv: Sequence[str] | None = None, *, official: bool = False) -> int:
             file=sys.stderr,
         )
         return 2
+    if args.metadata_extraction and args.runner != DEFAULT_RUNNER:
+        # Only the built-in runner reads RAG_METADATA_EXTRACTION; the manifest must not claim otherwise.
+        print("--metadata-extraction chỉ dùng với bộ chạy mặc định.", file=sys.stderr)
+        return 2
     # The built-in batch adapter constructs native, fallback-locked Qwen independently of API wiring.
     if (official or args.allow_test_split) and args.runner != DEFAULT_RUNNER:
         print("Lượt đánh giá chính thức phải dùng bộ chạy Qwen gốc.", file=sys.stderr)
