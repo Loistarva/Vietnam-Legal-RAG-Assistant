@@ -13,9 +13,11 @@ if str(ROOT_DIR) not in sys.path:
 from evaluation.provenance import build_report_metadata, metric_cutoffs
 from evaluation.run_evaluation import load_parent_ids, read_json_array, run_evaluation
 from evaluation.test_run_freeze import (
+    ROOT as FREEZE_ROOT,
     V1_FREEZE_DIR,
     validate_test_gold,
     verify_saved_test_results,
+    verify_test_run,
 )
 
 QUERIES_TEST_PATH = ROOT_DIR / "data" / "benchmark" / "queries_test.json"
@@ -44,14 +46,24 @@ def main() -> None:
     parser.add_argument("--metrics", type=Path)
     parser.add_argument("--method", choices=METHODS, default="hybrid_reranker")
     parser.add_argument("--top-k", type=int, default=10)
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
         "--freeze-dir",
         type=Path,
-        default=V1_FREEZE_DIR,
-        help="Thư mục manifest freeze đã sinh ra kết quả (mặc định: freeze v1 28 văn bản; "
-        "dùng docs cho freeze hiện hành).",
+        help="Chấm lại kết quả đã commit: thư mục manifest freeze đã sinh ra kết quả "
+        "(mặc định: freeze v1 28 văn bản; dùng docs cho freeze hiện hành).",
     )
+    mode.add_argument(
+        "--fresh-run",
+        action="store_true",
+        help="Chấm kết quả vừa tạo trong lượt run_final_test.py: kiểm freeze hiện hành, "
+        "cấu hình của lượt chạy và D-12 như bước preflight.",
+    )
+    parser.add_argument("--retrieval-config", type=Path, help="Chỉ dùng cùng --fresh-run.")
+    parser.add_argument("--reranking-config", type=Path, help="Chỉ dùng cùng --fresh-run.")
     args = parser.parse_args()
+    if not args.fresh_run and (args.retrieval_config or args.reranking_config):
+        parser.error("--retrieval-config/--reranking-config chỉ dùng cùng --fresh-run.")
 
     default_results = (
         RESULTS_DIR / "hybrid_reranker_test.json"
@@ -67,15 +79,30 @@ def main() -> None:
     queries = read_json_array(args.queries)
     ground_truth = read_json_array(args.ground_truth)
     validate_test_gold(queries, ground_truth)
-    test_run_commit = verify_saved_test_results(
-        args.queries,
-        args.ground_truth,
-        args.chunks,
-        results_path,
-        args.top_k,
-        METHODS,
-        freeze_dir=args.freeze_dir,
-    )
+    if args.fresh_run:
+        # Results written by this run_final_test.py run: same checks as its preflight.
+        freeze_dir = FREEZE_ROOT / "docs"
+        test_run_commit = verify_test_run(
+            args.queries,
+            args.ground_truth,
+            args.chunks,
+            args.retrieval_config or ROOT_DIR / "retrieval" / "config.yaml",
+            args.reranking_config or ROOT_DIR / "reranking" / "config.yaml",
+            args.top_k,
+            METHODS,
+        )
+    else:
+        # Committed results from an earlier run: check the freeze and config that produced them.
+        freeze_dir = args.freeze_dir or V1_FREEZE_DIR
+        test_run_commit = verify_saved_test_results(
+            args.queries,
+            args.ground_truth,
+            args.chunks,
+            results_path,
+            args.top_k,
+            METHODS,
+            freeze_dir=freeze_dir,
+        )
     parent_by_chunk = load_parent_ids(args.chunks)
     report_metadata = build_report_metadata(
         results_path,
@@ -88,7 +115,8 @@ def main() -> None:
         args.top_k,
     )
     report_metadata["test_run_commit"] = test_run_commit
-    report_metadata["test_freeze_dir"] = _display_path(args.freeze_dir)
+    report_metadata["test_freeze_dir"] = _display_path(freeze_dir)
+    report_metadata["scoring_mode"] = "fresh_run" if args.fresh_run else "saved_results"
     run_evaluation(
         results_path,
         queries,
