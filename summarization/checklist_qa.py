@@ -31,6 +31,41 @@ def valid_ref(ref: SourceRef, doc: ParsedDocument, allowed: list[SourceRef] | No
     return False
 
 
+_NUMBER_JOINERS = frozenset(".,/")
+
+
+def _continues_token(left: str, right: str) -> bool:
+    return (left.isdigit() and right.isdigit()) or (left.isalpha() and right.isalpha())
+
+
+def cuts_token(text: str, start: int, end: int) -> bool:
+    """True when ``text[start:end]`` starts or ends inside a word or number.
+
+    The numeric/citation checks below compare an item with its quotes, so a
+    quote holding a prefix of a longer number (``3000000`` of ``30000000``,
+    ``Điều 123`` of ``Điều 1234``, ``12/10`` of ``12/10/2024``) must be invalid.
+    """
+    if start > 0:
+        if _continues_token(text[start - 1], text[start]):
+            return True
+        if text[start].isdigit() and text[start - 1] in _NUMBER_JOINERS and start > 1 and text[start - 2].isdigit():
+            return True
+    if end < len(text):
+        if _continues_token(text[end - 1], text[end]):
+            return True
+        if (text[end - 1].isdigit() and text[end] in _NUMBER_JOINERS
+                and end + 1 < len(text) and text[end + 1].isdigit()):
+            return True
+    return False
+
+
+def _whole_token_ref(ref: SourceRef, doc: ParsedDocument, allowed=None) -> bool:
+    if not valid_ref(ref, doc, allowed):
+        return False
+    paragraph = next(p for p in doc.paragraphs if p.paragraph_id == ref.paragraph_id)
+    return not cuts_token(paragraph.text, ref.start, ref.end)
+
+
 def issue(kind: str, target: str, severity: str = "MAJOR") -> VerificationIssue:
     from summarization.config import load_profile
     return VerificationIssue(issue_type=kind, severity=severity, target_id=target,
@@ -43,7 +78,7 @@ def check_ledger(ledger: FactLedger, doc: ParsedDocument, allowed=None) -> list[
     if len(ids) != len(set(ids)):
         issues.append(issue("ID_DUPLICATE", "ledger"))
     for fact in ledger.facts:
-        if any(not valid_ref(r, doc, allowed) for r in fact.source_refs):
+        if any(not _whole_token_ref(r, doc, allowed) for r in fact.source_refs):
             issues.append(issue("SOURCE_INVALID", fact.fact_id))
     return issues
 
@@ -93,7 +128,7 @@ def deterministic_qa(summary: StructuredSummary, ledger: FactLedger, doc: Parsed
         issues.append(issue("ID_DUPLICATE", "summary"))
     facts = {f.fact_id for f in ledger.facts}
     for item in items:
-        if any(not valid_ref(r, doc) for r in item.source_refs):
+        if any(not _whole_token_ref(r, doc) for r in item.source_refs):
             issues.append(issue("SOURCE_INVALID", item.item_id))
         if not item.fact_ids or any(f not in facts for f in item.fact_ids):
             issues.append(issue("FACT_INVALID", item.item_id))

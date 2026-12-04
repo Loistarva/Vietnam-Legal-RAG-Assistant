@@ -8,7 +8,7 @@ from typing import Any, Literal
 from pydantic import Field
 
 from schemas.models import FactLedger, InventoryResult, JudgmentFact, ParsedDocument, SourceRef, SummaryBase
-from summarization.checklist_qa import valid_ref
+from summarization.checklist_qa import cuts_token, valid_ref
 
 _CURLY_TRANSLATION = str.maketrans({"“": '"', "”": '"', "‘": "'", "’": "'"})
 _PUNCT_NO_PRE_SPACE = frozenset(",.;:?!")
@@ -135,7 +135,7 @@ def _valid_candidate_spans(
 ) -> list[tuple[int, int]]:
     out: list[tuple[int, int]] = []
     for start, end in raw_spans:
-        if 0 <= start < end <= len(para_text):
+        if 0 <= start < end <= len(para_text) and not cuts_token(para_text, start, end):
             cand = SourceRef(
                 document_id=doc.document_id,
                 paragraph_id=paragraph_id,
@@ -181,6 +181,7 @@ def align_source_ref(
         and ref.end is not None
         and 0 <= ref.start < ref.end <= len(para_text)
         and para_text[ref.start : ref.end] == ref.quote
+        and not cuts_token(para_text, ref.start, ref.end)
     ):
         exact = SourceRef(
             document_id=doc.document_id,

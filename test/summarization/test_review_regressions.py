@@ -786,3 +786,28 @@ def test_field_routing_preserves_same_field_identical_duplicates_when_moved():
     assert count == 2
     assert len(routed.arguments.items) == 2
     assert any(i.issue_type == "ID_DUPLICATE" for i in deterministic_qa(routed, ledger, doc))
+
+
+@pytest.mark.req("FR10.6")
+def test_deterministic_qa_rejects_summary_ref_cutting_an_amount():
+    doc = identify_sections(parse_document(FIXTURE.read_bytes(), "text/plain", SummaryConfig()))
+    p_dec = next(p for p in doc.paragraphs if p.text.startswith("Buộc"))
+    full = SourceRef(document_id=doc.document_id, paragraph_id=p_dec.paragraph_id,
+                     start=0, end=len(p_dec.text), quote=p_dec.text)
+    cut_end = p_dec.text.index("3000000") + len("300000")  # 3000000 -> 300000
+    cut = SourceRef(document_id=doc.document_id, paragraph_id=p_dec.paragraph_id,
+                    start=0, end=cut_end, quote=p_dec.text[:cut_end])
+    ledger = FactLedger(facts=[JudgmentFact(fact_id="F_DEC", text=p_dec.text, assertion_type="COURT_DECISION",
+                                            importance="CRITICAL", source_refs=[full])])
+    summary = StructuredSummary(
+        facts=SummaryField(status="NOT_STATED", items=[]),
+        legal_issues=SummaryField(status="NOT_STATED", items=[]),
+        arguments=SummaryField(status="NOT_STATED", items=[]),
+        court_reasoning=SummaryField(status="NOT_STATED", items=[]),
+        decision=SummaryField(status="PRESENT", items=[
+            SummaryItem(item_id="S_DEC", text="Buộc Ông A cấp dưỡng cho Cháu C 300000 đồng.",
+                        fact_ids=["F_DEC"], source_refs=[cut]),
+        ]),
+    )
+    issues = deterministic_qa(summary, ledger, doc)
+    assert any(i.issue_type == "SOURCE_INVALID" and i.target_id == "S_DEC" for i in issues)

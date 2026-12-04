@@ -253,3 +253,100 @@ def test_pipeline_quote_only_extract_and_inventory_pass_end_to_end():
     with pytest.raises(SummaryError, match="SUMMARY_GENERATION_FAILED"):
         SummarizationService(FabricatingExtractorGateway(), SummaryConfig()).run(FIXTURE.read_bytes(), "text/plain")
     assert json.dumps(captured_schemas["extract"])  # sanity
+
+
+# A relaxed match must never end or start inside a number or word: a prefix of a
+# longer amount/article/date would pass the quote-based numeric checks in checklist_qa.
+@pytest.mark.req("FR10.6")
+@pytest.mark.parametrize(
+    ("source", "quote"),
+    [
+        ("Buộc ông A cấp dưỡng 30000000 đồng cho cháu C.", "Buộc ông A cấp dưỡng 3000000."),
+        ("Buộc ông A cấp dưỡng 30000000 đồng cho cháu C.", "Buộc ông A cấp dưỡng 3000000"),
+        ("Buộc ông A trả 30.000.000 đồng cho bà B.", "Buộc ông A trả 30.000"),
+        ("Áp dụng Điều 1234 của Bộ luật X.", "Áp dụng Điều 123."),
+        ("Kể từ ngày 12/10/2024 bị đơn phải trả.", "Kể từ ngày 12/10"),
+        ("Bà B được nhận 5000000 đồng.", "000000 đồng"),
+        ("Chấp nhận yêu cầu ly hôn của Ông A.", "Chấp nhận yêu cầu ly hô"),
+    ],
+)
+def test_quote_cutting_a_number_or_word_fails_closed(source, quote):
+    doc = _doc([("P001_001", source)])
+    raw = RawFactLedger(facts=[RawJudgmentFact(
+        fact_id="F_CUT", text=quote, assertion_type="COURT_DECISION", importance="CRITICAL",
+        source_refs=[RawSourceRef(document_id=doc.document_id, paragraph_id="P001_001", quote=quote)])])
+    ledger, stats = align_fact_ledger_offsets(raw, doc)
+    assert (stats.aligned_offset_count, stats.unaligned_quote_count) == (0, 1)
+    assert [i.issue_type for i in check_ledger(ledger, doc)] == ["SOURCE_INVALID"]
+
+
+@pytest.mark.req("FR10.6")
+def test_supplied_offsets_cutting_a_number_are_not_accepted_by_fast_path():
+    source = "Buộc ông A cấp dưỡng 30000000 đồng cho cháu C."
+    doc = _doc([("P001_001", source)])
+    quote = "Buộc ông A cấp dưỡng 3000000"
+    raw = RawFactLedger(facts=[RawJudgmentFact(
+        fact_id="F_CUT", text=quote, assertion_type="COURT_DECISION", importance="CRITICAL",
+        source_refs=[RawSourceRef(document_id=doc.document_id, paragraph_id="P001_001",
+                                  quote=quote, start=0, end=len(quote))])])
+    ledger, stats = align_fact_ledger_offsets(raw, doc)
+    assert stats.unaligned_quote_count == 1
+    assert check_ledger(ledger, doc)
+
+
+@pytest.mark.req("FR10.4")
+@pytest.mark.parametrize(
+    ("source", "quote", "expected"),
+    [
+        ("Buộc ông A cấp dưỡng 30000000 đồng cho cháu C.", "Buộc ông A cấp dưỡng 30000000 đồng.",
+         "Buộc ông A cấp dưỡng 30000000 đồng"),
+        ("Kể từ ngày 12/10/2024. Bị đơn phải trả.", "Kể từ ngày 12/10/2024.", "Kể từ ngày 12/10/2024."),
+        ("Áp dụng Điều 5, khoản 2 Điều 7.", "Áp dụng Điều 5", "Áp dụng Điều 5"),
+        ("Buộc ông A trả 30.000.000 đồng.", "trả 30.000.000 đồng", "trả 30.000.000 đồng"),
+    ],
+)
+def test_quotes_ending_on_token_boundaries_still_align(source, quote, expected):
+    doc = _doc([("P001_001", source)])
+    raw = RawFactLedger(facts=[RawJudgmentFact(
+        fact_id="F_OK", text=quote, assertion_type="COURT_DECISION", importance="CRITICAL",
+        source_refs=[RawSourceRef(document_id=doc.document_id, paragraph_id="P001_001", quote=quote)])])
+    ledger, stats = align_fact_ledger_offsets(raw, doc)
+    assert stats.unaligned_quote_count == 0
+    assert ledger.facts[0].source_refs[0].quote == expected
+    assert check_ledger(ledger, doc) == []
+
+
+@pytest.mark.req("FR10.6")
+def test_rejected_extract_reports_alignment_counters_without_text_in_error_event():
+    class TruncatingExtractorGateway(FakeJsonGateway):
+        def generate_json(self, prompt, schema, *, before_attempt):
+            result = super().generate_json(prompt, schema, before_attempt=before_attempt)
+            if self.tasks[-1] == "extract":
+                for fact in result["data"]["facts"]:
+                    for ref in fact["source_refs"]:
+                        ref.pop("start", None)
+                        ref.pop("end", None)
+                        # Cut the amount 3000000 down to 300000.
+                        ref["quote"] = ref["quote"].replace("3000000 đồng mỗi tháng.", "300000")
+            return result
+
+    events: list[dict] = []
+    with pytest.raises(SummaryError, match="SUMMARY_GENERATION_FAILED") as exc_info:
+        SummarizationService(TruncatingExtractorGateway(), SummaryConfig()).run(
+            FIXTURE.read_bytes(), "text/plain", sink=events.append)
+    error = events[-1]
+    assert error["status"] == "error" and error["error_code"] == "SUMMARY_GENERATION_FAILED"
+    assert error["failed_task"] == "extract" and error["failed_batch_id"].startswith("B")
+    assert error["unaligned_quote_count"] >= 1
+    assert error["ledger_issue_types"] == ["SOURCE_INVALID"]
+    assert exc_info.value.diagnostics == {k: error[k] for k in exc_info.value.diagnostics}
+    assert "cấp dưỡng" not in json.dumps(error, ensure_ascii=False)
+
+
+@pytest.mark.req("FR10.6")
+def test_summary_diagnostic_keys_pass_the_log_metadata_allow_list():
+    from api.routes.summarize import SUMMARY_DIAGNOSTIC_KEYS
+    from orchestration.events import mask_metadata
+
+    payload = {key: 1 for key in SUMMARY_DIAGNOSTIC_KEYS}
+    assert mask_metadata(payload) == payload
