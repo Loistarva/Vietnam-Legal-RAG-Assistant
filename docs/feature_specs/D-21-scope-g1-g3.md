@@ -69,9 +69,9 @@ Luật quyết định (router):
 
 ### 4.3. Thông báo – Dev 5 (`orchestration/response_builder.py`, `orchestration/rag_pipeline.py`)
 
-1. `OUT_OF_SCOPE_MESSAGE`, `MIXED_SCOPE_MESSAGE` dựng từ `refusal_scope_text`; `ABSTAIN_MESSAGE` bỏ cụm "pháp luật Hôn nhân và gia đình". Phần dựng thông báo chỉ chọn theo `error_code`, không tự phân loại.
-2. Test `FR1.4-AC2` cho cả hai thông báo từ chối.
-3. Báo cáo `FR1.4-AC3`: chạy 20 câu `legal_out_of_scope` của Dev v2 qua pipeline, đếm theo nguồn từ chối (`ROUTE_POLICY` / `confidence_filter`), ghi tên câu lọt.
+1. (Xong 04/12) `OUT_OF_SCOPE_MESSAGE`, `MIXED_SCOPE_MESSAGE` dựng từ `refusal_scope_text`; `ABSTAIN_MESSAGE` bỏ cụm "pháp luật Hôn nhân và gia đình"; thông báo từ chối của Confidence Filter (`RETRIEVAL_EMPTY`, `LOW_CONFIDENCE`) kèm câu nêu phạm vi. Phần dựng thông báo chỉ chọn theo `error_code`, không tự phân loại.
+2. (Xong 04/12) Test `FR1.4-AC2` cho cả hai thông báo từ chối (`test/orchestration/test_legal_scope_messages.py`).
+3. (Còn lại, sau Router v6) Báo cáo `FR1.4-AC3`: chạy 20 câu `legal_out_of_scope` của Dev v2 qua pipeline, đếm theo nguồn từ chối (`ROUTE_POLICY` / `confidence_filter`), ghi tên câu lọt.
 
 ### 4.4. UI – Dev 2
 
