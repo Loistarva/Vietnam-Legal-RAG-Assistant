@@ -611,7 +611,8 @@ def transition(args, record, active, config):
         require(record, "regressed")
         if not args.reviewer.strip() or not args.scope.strip():
             raise ValueError("Cần tên người duyệt và phạm vi")
-        if record["regression"]["status"] not in ("pass", "fail_test_anchor"):
+        # Rejecting a failed release needs no override; only approving one does.
+        if not args.reject and record["regression"]["status"] not in ("pass", "fail_test_anchor"):
             if not args.allow_failed_regression or not args.notes.strip():
                 raise ValueError("Hồi quy thất bại, cần --allow-failed-regression và --notes")
         status = "rejected" if args.reject else "approved"

@@ -10,9 +10,9 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
-import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
@@ -22,6 +22,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from evaluation.metrics import load_gold, parent_match_recall_at_k, strict_match_recall_at_k  # noqa: E402
+from evaluation.test_run_freeze import require_queries_not_consumed  # noqa: E402
 from reranking.confidence import (  # noqa: E402
     DEFAULT_CONFIDENCE_CONFIG,
     ConfidenceConfig,
@@ -42,24 +43,32 @@ DEFAULT_OUTPUT_MD = ROOT / "reports" / "sprint14" / "mmr_dev_selection.md"
 DEFAULT_LAMBDAS: tuple[float, ...] = (1.0, 0.9, 0.8, 0.7, 0.6, 0.5)
 
 
+# Repo folders holding benchmark data and run artifacts. A Test word in one of their sub-folders
+# (retrieval/results/test/, evaluation/results/precompute/test30_s12_001/) marks a Test location.
+DATA_ROOTS = ("data", "evaluation", "retrieval", "reports")
+_TEST_WORD = re.compile(r"test(?:set|split|\d*)")
+
+
+def _has_test_word(name: str) -> bool:
+    return any(_TEST_WORD.fullmatch(word) for word in re.split(r"[^0-9a-z]+", name.casefold()))
+
+
 def reject_test_path(path: Path, label: str = "path") -> None:
-    """Strictly refuse any path containing 'test' (case-insensitive) to guard Test split."""
-    parts_to_check: list[str] = [path.name]
+    """Refuse a path that names Test data.
+
+    Checks whole words, so ``queries_test.json`` and ``test30_s12_001/`` are refused while
+    ``dev_latest.json`` passes. Folders are read only under the repo's data/result roots: where the
+    checkout or a pytest temp dir lives says nothing about the split. The row checks in
+    ``load_dev_eval_cases`` (split label, consumed Test IDs) are the main guard.
+    """
+    names = [path.name]
     try:
         rel = path.resolve().relative_to(ROOT.resolve())
-        parts_to_check.extend(rel.parts)
     except ValueError:
-        temp_root = Path(tempfile.gettempdir()).resolve()
-        resolved = path.resolve()
-        try:
-            rel_tmp = resolved.relative_to(temp_root)
-            for part in rel_tmp.parts:
-                if part.startswith("pytest-") or part.startswith("test_"):
-                    continue
-                parts_to_check.append(part)
-        except ValueError:
-            parts_to_check.extend(resolved.parts)
-    if any("test" in part.casefold() for part in parts_to_check):
+        rel = None
+    if rel is not None and rel.parts and rel.parts[0] in DATA_ROOTS:
+        names.extend(rel.parts[:-1])
+    if any(_has_test_word(name) for name in names):
         raise ValueError(f"{label} must not reference Test data or artifacts: {path}")
 
 
@@ -135,6 +144,7 @@ def load_dev_eval_cases(
     for row in queries:
         if isinstance(row, dict) and str(row.get("split", "")).casefold() == "test":
             raise ValueError(f"Refusing Test split query {row.get('id')!r} in {queries_path}")
+    require_queries_not_consumed(queries)  # D-12: a consumed Test ID relabelled as Dev
 
     official_ids = {
         line.strip()
@@ -160,6 +170,9 @@ def load_dev_eval_cases(
     )
     if not selected_ids:
         raise ValueError("No eligible source-checked Dev queries found outside official IDs.")
+    test_labels = [qid for qid in selected_ids if str(gt_rows[qid].get("split", "")).casefold() == "test"]
+    if test_labels:
+        raise ValueError(f"Ground truth labels these queries as Test: {test_labels[:10]}")
 
     missing = [qid for qid in selected_ids if qid not in env_by_id]
     if missing:

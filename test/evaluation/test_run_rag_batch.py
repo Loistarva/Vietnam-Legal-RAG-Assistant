@@ -394,7 +394,7 @@ def test_prepare_batch_refuses_consumed_id_with_different_hash(tmp_path, monkeyp
     assert "HN_001" in str(exc.value)
 
 
-@pytest.mark.req("FR3.2-AC11")
+@pytest.mark.req("FR3.2-AC13")
 @pytest.mark.parametrize("split", ["dev", ""])
 def test_prepare_batch_refuses_consumed_id_relabelled_as_dev(tmp_path, split):
     benchmark = tmp_path / "queries_dev.json"
@@ -481,3 +481,28 @@ def test_manifest_names_release_of_configured_corpus(tmp_path, registered):
                                   registry_path=registry, retrieval_config=retrieval_config)
     assert manifest["corpus_sha256"] == sha
     assert manifest["corpus_release_id"] == ("corpus_test_release" if registered else None)
+
+
+@pytest.mark.req("FR8.9-AC8")
+@pytest.mark.parametrize("damage", ["no_corpus_path", "bad_yaml", "bad_registry", "registry_without_sha"])
+def test_manifest_stops_instead_of_naming_a_default_corpus(tmp_path, damage):
+    import yaml
+
+    from scripts.run_rag_batch import ROOT, build_run_manifest
+
+    config = yaml.safe_load((ROOT / "retrieval/config.yaml").read_text(encoding="utf-8"))
+    if damage == "no_corpus_path":
+        del config["retrieval"]["corpus_path"]
+    retrieval_config = tmp_path / "retrieval_config.yaml"
+    text = yaml.safe_dump(config, allow_unicode=True)
+    retrieval_config.write_text(text + ("\n: [" if damage == "bad_yaml" else ""), encoding="utf-8")
+    registry = tmp_path / "corpus_releases.json"
+    registry.write_text({"bad_registry": "[{", "registry_without_sha": '[{"release_id": "x"}]'}.get(damage, "[]"),
+                        encoding="utf-8")
+    ids_file = tmp_path / "ids.txt"
+    ids_file.write_text("HN_001\n", encoding="utf-8")
+    bench_file = tmp_path / "queries_dev.json"
+    bench_file.write_text('[{"id":"HN_001","question":"Q?","as_of_date":"2026-01-01"}]', encoding="utf-8")
+    with pytest.raises(BatchInputError):
+        build_run_manifest(ids_file, bench_file, "dummy:runner", tmp_path / "results.jsonl",
+                           registry_path=registry, retrieval_config=retrieval_config)

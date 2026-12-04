@@ -19,12 +19,16 @@ def test_snapshot_matches_app():
 def test_paths_methods_and_security():
     spec = build_spec()
     session_paths = {f"/api/v1/sessions/{action}" for action in ("lookup", "turns", "delete")}
-    assert set(spec["paths"]) == {"/api/v1/ask", "/api/v1/ask/stream", "/api/v1/health", *session_paths}
+    assert set(spec["paths"]) == {"/api/v1/ask", "/api/v1/ask/stream", "/api/v1/health", "/api/v1/summarize",
+                                  *session_paths}
     for path in session_paths:
         assert set(spec["paths"][path]) == {"post"}
         operation = spec["paths"][path]["post"]
         assert operation["security"] == [{"APIKeyHeader": []}]
         assert all(p["in"] not in ("query", "path") for p in operation.get("parameters", []))
+    summary = spec["paths"]["/api/v1/summarize"]["post"]
+    assert summary["security"] == [{"APIKeyHeader": []}]
+    assert "multipart/form-data" in summary["requestBody"]["content"]
     assert spec["components"]["securitySchemes"]["APIKeyHeader"] == {
         "type": "apiKey", "in": "header", "name": "X-API-Key",
         "description": "API key cấp cho client (biến môi trường LEGAL_RAG_API_KEYS ở server)."}

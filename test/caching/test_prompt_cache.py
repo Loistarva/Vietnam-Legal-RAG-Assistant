@@ -92,3 +92,29 @@ def test_fallback_response_is_not_cached_under_primary_key(monkeypatch):
     assert third.fallback_status == "none"
     assert source.calls == 2
     assert generator.last_call_metadata["cache_hit"] is True
+
+
+@pytest.mark.req("FR6.5")
+@pytest.mark.req("NFR8.1")
+def test_prompt_hit_reports_no_model_cost_or_model_timings(monkeypatch):
+    source = ScriptedGenerator()
+    scripted = source.generate
+
+    def paid(*args, **kwargs):
+        source.last_call_metadata = {"provider": "litellm", "cost_usd": 0.004, "fallback_status": "none",
+                                     "pii_masked": False}
+        return scripted(*args, **kwargs).model_copy(update={"latency_ms": 8000.0, "ttft_model_ms": 900.0,
+                                                            "eval_duration_ms": 7000.0})
+
+    monkeypatch.setattr(source, "generate", paid)
+    generator = CachingGenerator(source, CacheLayer(MemoryCacheBackend()), corpus_version="test")
+    args = dict(prompt="Luật", run_mode="C_production_rag", query_id="q", prompt_version="test")
+    miss = generator.generate(**args)
+    assert generator.last_call_metadata["cost_usd"] == 0.004 and miss.latency_ms == 8000.0
+    hit = generator.generate(**args)
+    assert source.calls == 1
+    assert generator.last_call_metadata["cache_hit"] is True
+    assert generator.last_call_metadata["cost_usd"] == 0.0
+    assert hit.latency_ms < 8000.0
+    assert hit.ttft_model_ms is None and hit.eval_duration_ms is None
+    assert hit.answer == miss.answer and hit.token_usage == miss.token_usage

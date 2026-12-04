@@ -36,6 +36,8 @@ SAFE_METADATA_KEYS = frozenset({
     "retry_after_seconds", "retryable", "route", "run_mode", "session_hash", "session_id", "status",
     "threshold_config_version", "token_input", "token_output", "top1_score", "total_chars", "total_ms",
     "transport", "truncated", "ttft_model_ms", "turn_index", "violation_codes",
+    # Summarization ledger/inventory rejection (counts, batch id, issue codes; no text).
+    "aligned_offset_count", "failed_batch_id", "failed_task", "ledger_issue_types", "unaligned_quote_count",
 })
 
 

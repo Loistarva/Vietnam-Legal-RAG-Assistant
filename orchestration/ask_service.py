@@ -47,7 +47,7 @@ from orchestration.response_builder import (
     rag_fields,
 )
 from sessions.manager import PendingClarification, SessionContext, VERSION_FIELDS
-from retrieval.temporal import extract_question_as_of_date, resolve_interactive_as_of_date
+from retrieval.temporal import extract_question_as_of_date, normalize_as_of_date, resolve_interactive_as_of_date
 from schemas.models import (
     AskRequest,
     AskResponse,
@@ -106,6 +106,18 @@ class AskOutcome:
     clarification_root: int | None = None
 
 
+def _extract_or_skip(extractor: Any, query: str, events: StageEmitter) -> Any:
+    """FR2.2 filters are optional: an extractor failure is logged and the question runs unfiltered."""
+    from agent.router.metadata_extraction import MetadataExtractionResult
+
+    try:
+        return extractor.extract(query)
+    except Exception as exc:  # noqa: BLE001 - logged below; retrieval continues without filters
+        events.emit("router", "metadata_filters_extracted", "error", error_type=type(exc).__name__,
+                    fallback="extraction_failed")
+        return MetadataExtractionResult(None, {"skipped": "extraction_failed", "rules": []})
+
+
 class AskService:
     """CLI and API call ``run``; dependencies are injected (fakes in tests, real modules in
     ``orchestration.wiring``)."""
@@ -131,15 +143,19 @@ class AskService:
         return resolved, DATE_SOURCES[source]
 
     def _clarification_date(self, request: AskRequest, pending: PendingClarification) -> tuple[str, str]:
-        if request.as_of_date:
-            return request.as_of_date, "user_input"
+        # FR7 spec 4.5 step 3, query_text before user_input as in FR2.1: a date in the reply, then the
+        # latest date resolved from the conversation, then the UI date. The base query is not re-read:
+        # its date already reached the pending turn, and re-reading it would undo a later correction.
         today = self._today() if self._today else date.today()
-        for text in (request.query, pending.base_query):
-            extracted = extract_question_as_of_date(text, today=today)
-            if extracted:
-                return extracted, "query_text"
-        if pending.as_of_date_source in {"query_text", "user_input"}:
-            return pending.as_of_date, pending.as_of_date_source
+        extracted = extract_question_as_of_date(request.query, today=today)
+        if extracted:
+            return extracted, "query_text"
+        if pending.as_of_date_source == "query_text":
+            return pending.as_of_date, "query_text"
+        if request.as_of_date is not None and str(request.as_of_date).strip():
+            return normalize_as_of_date(request.as_of_date), "user_input"
+        if pending.as_of_date_source == "user_input":
+            return pending.as_of_date, "user_input"
         return today.isoformat(), "system_today"
 
     def run(self, request: AskRequest, *, query_id: str | None = None, sink: EventSink | None = None,
@@ -196,7 +212,7 @@ class AskService:
                 run_kwargs: dict[str, Any] = {}
                 extractor = self.metadata_extractor
                 if extractor is not None and getattr(getattr(extractor, "config", None), "enabled", True):
-                    extracted = extractor.extract(request.query)
+                    extracted = _extract_or_skip(extractor, request.query, events)
                     metadata_filters = extracted.metadata_filters
                     extraction_trace = extracted.trace
                     fallback_on_empty = getattr(getattr(extractor, "config", None), "fallback_on_empty", True)
@@ -227,6 +243,8 @@ class AskService:
                 if cached is not None:
                     versions = cached["versions"]
                     trace = cached["trace"]
+                    if isinstance(trace.get("llm"), dict) and "cost_usd" in trace["llm"]:
+                        trace["llm"] = {**trace["llm"], "cost_usd": 0.0}  # no model call on a hit (NFR8.1)
                     trace["cache"] = dict(answer="hit", retrieval="disabled", prompt="disabled",
                                           served_from_query_id=cached["served_from_query_id"])
                 else:
@@ -279,8 +297,10 @@ class AskService:
         clarification_round = 0
         clarification_root = None
         if session_context and response.status == "NEEDS_CLARIFICATION":
-            clarification_round = pending.round + 1 if effective_query else 1
-            clarification_root = pending.root if effective_query else session_context.next_index
+            # A reply too long to compose still continues the pending chain (FR3.5-AC4).
+            continues = pending is not None and (effective_query is not None or compose_skipped)
+            clarification_round = pending.round + 1 if continues else 1
+            clarification_root = pending.root if continues else session_context.next_index
             if clarification_round > session_context.max_clarification_rounds:
                 response = AskResponse.model_validate({
                     **response.model_dump(), "status": "ABSTAIN", "clarification": None,

@@ -8,6 +8,8 @@
 ``LEGAL_RAG_MAX_QUERY_CHARS``   longest accepted question (default 2000)
 ``LEGAL_RAG_MAX_CONCURRENCY``   questions processed at the same time (default 1: one local
                                 Qwen, embedded Qdrant)
+``LEGAL_RAG_SUMMARY_MAX_CONCURRENCY`` summaries processed concurrently (default 1;
+                                separate from question-answer slots)
 ==============================  =========================================================
 
 Pipeline settings (mode, Elasticsearch, Qdrant, event log) are in ``orchestration.wiring``.
@@ -33,13 +35,14 @@ class ApiSettings:
     rate_limit_config: Path = DEFAULT_RATE_LIMIT_CONFIG
     rate_limit_enabled: bool | None = None
     sessions_enabled: bool | None = None
+    summary_max_concurrency: int = 1
 
     def __post_init__(self) -> None:
         if self.env not in ("development", "production"):
             raise ValueError(f"LEGAL_RAG_ENV={self.env!r} không hợp lệ")
         if self.env == "production" and "*" in self.cors_origins:
             raise ValueError("Không cho phép LEGAL_RAG_CORS_ORIGINS='*' khi LEGAL_RAG_ENV=production")
-        if self.max_query_chars < 1 or self.max_concurrency < 1:
+        if self.max_query_chars < 1 or self.max_concurrency < 1 or self.summary_max_concurrency < 1:
             raise ValueError("LEGAL_RAG_MAX_QUERY_CHARS và LEGAL_RAG_MAX_CONCURRENCY phải >= 1")
 
     @classmethod
@@ -63,6 +66,7 @@ class ApiSettings:
             max_concurrency=int(env.get("LEGAL_RAG_MAX_CONCURRENCY", "").strip() or 1),
             rate_limit_config=Path(env.get("LEGAL_RAG_RATE_LIMIT_CONFIG") or DEFAULT_RATE_LIMIT_CONFIG),
             rate_limit_enabled=switches[override],
+            summary_max_concurrency=int(env.get("LEGAL_RAG_SUMMARY_MAX_CONCURRENCY", "").strip() or 1),
         )
 
 

@@ -455,10 +455,12 @@ def _configured_corpus_path(retrieval_config: Path) -> Path:
     import yaml
 
     try:
-        configured = (yaml.safe_load(retrieval_config.read_text(encoding="utf-8")) or {}).get("retrieval", {})
-        value = configured.get("corpus_path") or "data/chunking_output/chunks.jsonl"
-    except (OSError, AttributeError, yaml.YAMLError):
-        value = "data/chunking_output/chunks.jsonl"
+        value = yaml.safe_load(retrieval_config.read_text(encoding="utf-8"))["retrieval"]["corpus_path"]
+    except (OSError, TypeError, KeyError, yaml.YAMLError) as exc:
+        # No default: the manifest must name the corpus the run opens, or stop (no silent fallback).
+        raise BatchInputError(f"Không đọc được retrieval.corpus_path trong {retrieval_config}: {exc!r}") from None
+    if not isinstance(value, str) or not value.strip():
+        raise BatchInputError(f"retrieval.corpus_path trong {retrieval_config} rỗng")
     path = Path(value)
     return path if path.is_absolute() else ROOT / path
 
@@ -506,9 +508,12 @@ def build_run_manifest(input_path: Path, benchmark_path: Path, runner: str,
     registry = registry_path or ROOT / "data/reference/corpus_releases.json"
     release_id = None
     if corpus_sha and registry.is_file():
-        records = json.loads(registry.read_text(encoding="utf-8"))
-        release_id = next((r["release_id"] for r in records
-                           if r["corpus_sha256"] == corpus_sha), None)
+        try:
+            records = json.loads(registry.read_text(encoding="utf-8"))
+            release_id = next((r["release_id"] for r in records
+                               if r["corpus_sha256"] == corpus_sha), None)
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            raise BatchInputError(f"Sổ release {registry} hỏng: {exc!r}") from None
     required_files = (input_path, benchmark_path, retrieval_config, rerank_config, confidence_config)
     missing = [str(path) for path in required_files if not path.is_file()]
     if missing:
@@ -602,6 +607,10 @@ def main(argv: Sequence[str] | None = None, *, official: bool = False) -> int:
             "(--allow-test-split hoặc --require-clean-checkout).",
             file=sys.stderr,
         )
+        return 2
+    if args.metadata_extraction and args.runner != DEFAULT_RUNNER:
+        # Only the built-in runner reads RAG_METADATA_EXTRACTION; the manifest must not claim otherwise.
+        print("--metadata-extraction chỉ dùng với bộ chạy mặc định.", file=sys.stderr)
         return 2
     # The built-in batch adapter constructs native, fallback-locked Qwen independently of API wiring.
     if (official or args.allow_test_split) and args.runner != DEFAULT_RUNNER:

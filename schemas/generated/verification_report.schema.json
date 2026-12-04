@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schema_version": "week12_v1.0",
+  "$defs": {
+    "VerificationIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "issue_type": {
+          "enum": [
+            "SOURCE_INVALID",
+            "NUMBER_MISMATCH",
+            "FACT_INVALID",
+            "ID_DUPLICATE",
+            "DECISION_MISSING",
+            "CLAIM_UNSUPPORTED",
+            "CRITICAL_OMISSION",
+            "SEMANTIC_ERROR",
+            "VERIFICATION_INCOMPLETE",
+            "STYLE_WARNING"
+          ],
+          "title": "Issue Type",
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "CRITICAL",
+            "MAJOR",
+            "MINOR",
+            "INFO"
+          ],
+          "title": "Severity",
+          "type": "string"
+        },
+        "target_id": {
+          "pattern": "^[A-Za-z0-9_:-]{1,80}$",
+          "title": "Target Id",
+          "type": "string"
+        },
+        "repairable": {
+          "default": false,
+          "title": "Repairable",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "issue_type",
+        "severity",
+        "target_id"
+      ],
+      "title": "VerificationIssue",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "verification_complete": {
+      "title": "Verification Complete",
+      "type": "boolean"
+    },
+    "issues": {
+      "items": {
+        "$ref": "#/$defs/VerificationIssue"
+      },
+      "title": "Issues",
+      "type": "array"
+    },
+    "verified_batch_ids": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Verified Batch Ids",
+      "type": "array"
+    }
+  },
+  "required": [
+    "verification_complete",
+    "issues",
+    "verified_batch_ids"
+  ],
+  "title": "VerificationReport",
+  "type": "object"
+}
