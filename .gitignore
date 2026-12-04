@@ -40,3 +40,23 @@ __pycache__/
 # Runtime logs are private; only the explicitly staged synthetic sample is versioned.
 /logs/
 /data/runtime/
+
+# Corpus v3 build outputs (SRS D-23): rebuilt by scripts/build_corpus_v3_chunks.py, SHA checked in the release registry
+/data/chunking_output_v3/chunks_v3.jsonl
+/data/chunking_output_v3/parents.json
+
+# Corpus v3 raw staging (TL review of PR #88): fetched from the GitHub Release asset by
+# scripts/fetch_corpus_v3_staging.py; only the descriptor, manifest, text versions and README are tracked.
+/data/staging/corpus_v3_20261130/*
+!/data/staging/corpus_v3_20261130/README.md
+!/data/staging/corpus_v3_20261130/corpus_final_manifest.csv
+!/data/staging/corpus_v3_20261130/staging_asset.json
+!/data/staging/corpus_v3_20261130/text_versions.json
+# Benchmark v2: only the Dev split is tracked; Test v2 drafts, review sheets and the cluster plan stay local
+# (copy from branch data/corpus-v3-staging, PR #77) until the Test v2 freeze.
+/data/staging/benchmark_v2_20261201/drafts/test_*.jsonl
+/data/staging/benchmark_v2_20261201/drafts/review_sheet.csv
+/data/staging/benchmark_v2_20261201/templates/test_*.jsonl
+/data/staging/benchmark_v2_20261201/review_sheets/
+/data/staging/benchmark_v2_20261201/cluster_backlog.csv
+/data/staging/benchmark_v2_20261201/gold_fixes_*.json
