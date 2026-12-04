@@ -10,7 +10,7 @@ Tài liệu theo dõi Q&A `week10_v1.0`/`week10_v1.1`, taxonomy/fixture Sprint 1
 | --- | --- | --- | --- | --- |
 | `week10_v1.0` | Sprint 10 Baseline | Đã hợp nhất | 10 Pydantic models gốc (`AskRequest`, `AskResponse`, `RouteDecision`, `CandidateChunk`, `RetrievalBundle`, `EvidenceItem`, `ContextPayload`, `LLMResponse`, `GroundingResult`, `LogEvent`) | Nền |
 | `week10_v1.1` | PR #56 + PR #63 (D-11 A, SRS 5.6) | Đã hợp nhất (`origin/testing`) | 1) `ErrorCode` thêm `LLM_UNAVAILABLE` (HTTP 503).<br>2) `EventStage` thêm `confidence`.<br>3) `EvidenceItem.point_ref` (optional) + `source_map` giữ tương thích ngược nếu thiếu `point_ref`.<br>4) `RetrievalBundle.metadata_filters` (`MetadataFilters \| None`) và `RetrievalBundle.latency_breakdown` (`RetrievalLatencyBreakdown \| None`).<br>5) `RAGOutputRecord.route: RouteType \| None = None`.<br>6) `StructuredRAGOutput.missing_facts` và `LLMResponse.missing_facts: list[str] = []`.<br>7) `RouteDecision.action: RouteAction \| None = None`. | Có (`SchemaVersionType` chấp nhận cả `week10_v1.0` và `week10_v1.1`; các trường mới đều optional) |
-| `week12_v1.0` | Legal Judgment Summarization (PR #72) | Đang kiểm nhận merge vào `testing` | Bổ sung 5 schema tóm tắt bản án, invariant `SummaryField`, `ErrorCode.UPLOAD_TIMEOUT` (408), `SummaryApiError.retryable`, mở rộng `EventStage` (`summarization_*`), provenance `generate_json()` và manifest `task_type=legal_judgment_summarization` | Có (`SCHEMA_VERSION` của Q&A giữ nguyên `week10_v1.1`; endpoint `/api/v1/ask` không đổi) |
+| `week12_v1.0` | Legal Judgment Summarization (PR #72) | Tech Lead đã duyệt (04/12/2026); sẵn sàng merge vào `testing` | Bổ sung 5 schema tóm tắt bản án, invariant `SummaryField`, `ErrorCode.UPLOAD_TIMEOUT` (408), `SummaryApiError.retryable`, mở rộng `EventStage` (`summarization_*`), provenance `generate_json()` và manifest `task_type=legal_judgment_summarization` | Có (`SCHEMA_VERSION` của Q&A giữ nguyên `week10_v1.1`; endpoint `/api/v1/ask` không đổi) |
 
 Ghi chú về `RouteDecision.router_route` (SRS mục 5.6 & 9): hiện giữ `str | None = None` trên `testing` (chưa thu hẹp thành `Literal` để giữ tương thích); toàn bộ thay đổi trên đã đồng bộ vào `schemas/generated/*.schema.json` và `api/openapi.json`.
 
@@ -68,6 +68,7 @@ Bản tại `f013bc55` đặt `anyOf` cạnh `properties`, các nhánh thiếu k
 
 ### 4.3. Error Contract `POST /api/v1/summarize` (SRS mục 5.3.4b) & `EventStage`
 
+- **Trạng thái phê duyệt:** Error Contract (`UPLOAD_TIMEOUT` HTTP 408, `INVALID_REQUEST`, `SummaryApiError.retryable`) và schema `week12_v1.0` — **Tech Lead đã duyệt (04/12/2026)**.
 - **Business Outcomes (`HTTP 200 OK`, `SummarizationResponse`):**
   - `PASS`, `PASS_WITH_WARNINGS`: trả `StructuredSummary`, `VerificationReport`, `error_code = null`.
   - `QA_FAILED`: trả `summary = null`, `error_code = "SUMMARY_QA_FAILED"`.
@@ -93,4 +94,4 @@ Bản tại `f013bc55` đặt `anyOf` cạnh `properties`, các nhánh thiếu k
 
 ## 5. Đồng bộ testing sau PR #71
 
-Đã tích hợp testing tại 0e1bb3d6, giữ taxonomy YAML, CLARIFICATION_HEADER, LLMResponse.dropped_missing_facts_count và trace AskService của Sprint 12 cùng toàn bộ schema/gateway summarization. JSON Schema được tái sinh từ models; hash prompt Q&A phải giữ nguyên đủ 5 giá trị. Không tự phê duyệt scope SRS hoặc chất lượng live.
+Đã tích hợp testing tại 0e1bb3d6, giữ taxonomy YAML, CLARIFICATION_HEADER, LLMResponse.dropped_missing_facts_count và trace AskService của Sprint 12 cùng toàn bộ schema/gateway summarization. JSON Schema được tái sinh từ models; hash prompt Q&A phải giữ nguyên đủ 5 giá trị. Error Contract và schema week12_v1.0 đã được Tech Lead duyệt (04/12/2026); không tự thay thế nghiệm thu chất lượng live.
