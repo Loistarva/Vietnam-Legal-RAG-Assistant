@@ -130,6 +130,7 @@ Cửa sổ trượt xấp xỉ bằng hai cửa sổ cố định (sliding windo
 - `test/api/test_openapi_contract.py::test_paths_methods_and_security`: cập nhật tập mã HTTP của `/ask` thêm `429` cùng snapshot `api/openapi.json` mới.
 - Streamlit (`frontend/api_client.py`): xử lý 429 bằng thông báo thân thiện đọc `Retry-After` (IR1.3-AC2).
 - `/summarize` (FR10.8, sửa 05/12/2026): request chờ slot tóm tắt ngay trong event loop, không giữ worker thread. Trước đây mỗi request chờ giữ một thread của threadpool chung (40 thread), nên 45 upload xếp hàng làm `/health` treo quá 60 s và `/ask` mất khoảng 57 s. Hết `deadline_seconds` khi đang chờ slot vẫn trả 504 `LLM_TIMEOUT` (`retryable=true`) như cũ.
+- `/ask`, `/ask/stream` (hàng đợi `LEGAL_RAG_MAX_CONCURRENCY`, sửa 05/12/2026): lỗi cùng loại. `/ask` là route đồng bộ, chờ slot trong thread của threadpool chung; `/ask/stream` chờ trong thread executor. Rate limit không chặn hết, vì một IP được 20 câu/phút còn mỗi câu chạy 30–100 s. Với 45 câu `/ask` xếp hàng, `/health` treo quá 60 s và cả request thiếu API key cũng mất 57 s mới nhận 401. Nay cả ba endpoint chờ bằng `api/slots.py::FairSlots`: chờ trong event loop, theo thứ tự đến như semaphore cũ, chỉ lấy thread khi đã giữ slot. Đo lại cùng tải: `/health` 27 ms, 401 trong 24 ms.
 
 ## 9. Rủi ro
 
