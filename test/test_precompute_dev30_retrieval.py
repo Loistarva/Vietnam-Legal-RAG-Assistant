@@ -1,11 +1,16 @@
 """Unit tests for scripts/precompute_dev30_retrieval.py (copy beside repo tests)."""
 from __future__ import annotations
 
+import copy
+import json
+import subprocess
 import sys
 import tempfile
 import unittest
-import copy
 from pathlib import Path
+from unittest import mock
+
+import pytest
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -14,7 +19,8 @@ for directory in (REPO_ROOT, REPO_ROOT / "scripts", SCRIPT_DIR):
         sys.path.insert(0, str(directory))
 
 import precompute_dev30_retrieval as pipeline
-from reranking.reranker import candidate_text
+from orchestration.rag_pipeline import PrecomputedRerankedSource
+from reranking.reranker import RerankerConfig, candidate_text
 
 
 class NewlineHashTests(unittest.TestCase):
@@ -77,6 +83,7 @@ class BenchmarkTests(unittest.TestCase):
 class BuildPrecomputeTests(unittest.TestCase):
     def setUp(self):
         self.ids = [f"Q{i:02d}" for i in range(30)]
+        self.corpus_sha = "7105c484061399010b0f087c6c0d457cd688030b8184b0071f1291a036b6b023"
         self.benchmark = {
             query_id: {
                 "query_id": query_id,
@@ -89,7 +96,8 @@ class BuildPrecomputeTests(unittest.TestCase):
             "retrieval_top_k": 50,
             "result_top_k": 10,
             "rrf_k": 60,
-            "rerank_top_k": 5,
+            "rerank_output_k": 10,
+            "max_evidence": 5,
             "max_candidates": 50,
             "candidate_text": pipeline.EXPECTED_CANDIDATE_TEXT,
             "reranker_backend": "cross_encoder",
@@ -104,7 +112,7 @@ class BuildPrecomputeTests(unittest.TestCase):
                     "retriever": {
                         "retrieval_top_k": 50,
                         "rrf_k": 60,
-                        "corpus_sha256": "7105c484061399010b0f087c6c0d457cd688030b8184b0071f1291a036b6b023",
+                        "corpus_sha256": self.corpus_sha,
                     },
                     "as_of_date": "2010-01-01",
                     "reranker": {
@@ -113,7 +121,7 @@ class BuildPrecomputeTests(unittest.TestCase):
                         "rerank_top_k": 5,
                         "max_candidates": 50,
                         "candidate_text": pipeline.EXPECTED_CANDIDATE_TEXT,
-                    }
+                    },
                 },
                 "results": [{
                     "chunk_id": f"{query_id}_CHUNK_{rank}",
@@ -126,24 +134,81 @@ class BuildPrecomputeTests(unittest.TestCase):
                         "title": "Luật Hôn nhân và gia đình 2014",
                         "breadcrumb": "Chương II > Điều 8 > Khoản 1",
                     },
-                } for rank in range(1, 6)],
+                } for rank in range(1, 11)],
             }
             for query_id in self.ids
         ]
 
-    def test_builds_30_records_with_benchmark_date_and_candidate_text(self):
+    @pytest.mark.req("FR2.8")
+    def test_builds_30_records_with_ten_rows_and_split_reranker_config(self):
         output = pipeline.build_precompute_records(
             self.source, self.benchmark, self.ids, candidate_text, self.config
         )
         self.assertEqual(len(output), 30)
         self.assertTrue(all(row["precomputed"] is True for row in output))
         self.assertTrue(all(row["as_of_date"] == "2010-01-01" for row in output))
-        self.assertTrue(all(row["reranked_result_count"] == 5 for row in output))
-        self.assertTrue(all(row["source_result_count"] == 5 for row in output))
+        self.assertTrue(all(row["reranked_result_count"] == 10 for row in output))
+        self.assertTrue(all(row["source_result_count"] == 10 for row in output))
+        self.assertTrue(all(len(row["results"]) == 10 for row in output))
+        for row in output:
+            self.assertEqual(row["reranker_config"]["rerank_output_k"], 10)
+            self.assertEqual(row["reranker_config"]["max_evidence"], 5)
+            self.assertNotIn("rerank_top_k", row["reranker_config"])
         self.assertEqual(
             output[0]["results"][0]["candidate_text"],
             "Luật Hôn nhân và gia đình 2014\nChương II > Điều 8 > Khoản 1\nNội dung khoản pháp luật.",
         )
+
+    @pytest.mark.req("FR2.8")
+    def test_producer_envelopes_accepted_by_precomputed_reranked_source(self):
+        envelopes = pipeline.build_precompute_records(
+            self.source,
+            self.benchmark,
+            self.ids,
+            candidate_text,
+            self.config,
+            expected_corpus_sha256=self.corpus_sha,
+        )
+        consumer = PrecomputedRerankedSource(
+            envelopes,
+            expected_corpus_sha256=self.corpus_sha,
+            expected_candidate_text=pipeline.EXPECTED_CANDIDATE_TEXT,
+            rerank_output_k=10,
+        )
+        fetched = consumer.fetch(
+            query_id="Q00",
+            query="Question Q00?",
+            as_of_date="2010-01-01",
+        )
+        self.assertEqual(len(fetched["results"]), 10)
+
+        strict_consumer = PrecomputedRerankedSource(
+            envelopes,
+            expected_corpus_sha256=self.corpus_sha,
+            expected_candidate_text=pipeline.EXPECTED_CANDIDATE_TEXT,
+            rerank_output_k=10,
+            expected_settings={
+                "retriever": {"retrieval_top_k": 50, "rrf_k": 60},
+                "reranker": {"model": "BAAI/bge-reranker-v2-m3", "max_candidates": 50},
+            },
+        )
+        self.assertEqual(len(strict_consumer.envelopes), 30)
+
+    @pytest.mark.req("FR2.8")
+    def test_rejects_source_with_only_five_rows(self):
+        five_row_source = copy.deepcopy(self.source)
+        five_row_source[0]["results"] = five_row_source[0]["results"][:5]
+        with self.assertRaisesRegex(pipeline.PrecomputeError, "rerank_output_k=10"):
+            pipeline.build_precompute_records(
+                five_row_source, self.benchmark, self.ids, candidate_text, self.config
+            )
+
+        explicit_short_cfg = copy.deepcopy(self.source)
+        explicit_short_cfg[0]["config"]["reranker"]["rerank_output_k"] = 5
+        with self.assertRaisesRegex(pipeline.PrecomputeError, "rerank_output_k=5"):
+            pipeline.build_precompute_records(
+                explicit_short_cfg, self.benchmark, self.ids, candidate_text, self.config
+            )
 
     def test_retrieval_rank_falls_back_to_source_ranks_retrieval(self):
         source = copy.deepcopy(self.source)
@@ -157,7 +222,7 @@ class BuildPrecomputeTests(unittest.TestCase):
         )
         self.assertEqual(
             [hit["retrieval_rank"] for hit in output[0]["results"]],
-            [1, 1, 1, 1, 1],
+            [1] * 10,
         )
 
     def test_source_run_config_redacts_absolute_machine_paths(self):
@@ -175,29 +240,141 @@ class BuildPrecomputeTests(unittest.TestCase):
         self.assertIn("cand_dev_top50.json", serialized)
         self.assertEqual(sanitized["retriever"]["retrieval_top_k"], 50)
 
-    def test_selects_top_five_from_ten_result_g3(self):
-        ten_result_source = []
-        for row in self.source:
-            clone = dict(row)
-            clone["results"] = [
-                {
-                    "chunk_id": f"{row['query_id']}_TOP_{rank}",
-                    "chunk_text": "Nội dung pháp luật.",
-                    "rank": rank,
-                    "score": 1.0 - rank / 100,
-                    "source_ranks": {"bm25": rank, "dense": rank, "retrieval": rank},
-                    "metadata": {"title": "Luật Hôn nhân và gia đình", "breadcrumb": "Điều 1"},
-                }
-                for rank in range(1, 11)
-            ]
-            ten_result_source.append(clone)
+    @pytest.mark.req("FR2.8")
+    def test_cuts_to_rerank_output_k_and_never_by_max_evidence(self):
+        def source_with(count):
+            rows = []
+            for row in self.source:
+                clone = copy.deepcopy(row)
+                # The real G3 artifact records the old evidence cut; it must not cut the pool.
+                clone["config"]["reranker"].pop("rerank_output_k", None)
+                clone["config"]["reranker"]["rerank_top_k"] = 5
+                clone["results"] = [
+                    {
+                        "chunk_id": f"{row['query_id']}_TOP_{rank}",
+                        "chunk_text": "Nội dung pháp luật.",
+                        "rank": rank,
+                        "score": 1.0 - rank / 100,
+                        "source_ranks": {"bm25": rank, "dense": rank, "retrieval": rank},
+                        "metadata": {"title": "Luật Hôn nhân và gia đình", "breadcrumb": "Điều 1"},
+                    }
+                    for rank in range(count, 0, -1)
+                ]
+                rows.append(clone)
+            return rows
+
         output = pipeline.build_precompute_records(
-            ten_result_source, self.benchmark, self.ids, candidate_text, self.config,
-            expected_corpus_sha256="7105c484061399010b0f087c6c0d457cd688030b8184b0071f1291a036b6b023",
+            source_with(10), self.benchmark, self.ids, candidate_text, self.config,
+            expected_corpus_sha256=self.corpus_sha,
         )
-        self.assertTrue(all(row["source_result_count"] == 10 for row in output))
-        self.assertTrue(all([hit["rank"] for hit in row["results"]] == [1, 2, 3, 4, 5]
+        self.assertTrue(all([hit["rank"] for hit in row["results"]] == list(range(1, 11))
                             for row in output))
+        with self.assertRaisesRegex(pipeline.PrecomputeError, "result_top_k=10"):
+            pipeline.build_precompute_records(
+                source_with(11), self.benchmark, self.ids, candidate_text, self.config,
+                expected_corpus_sha256=self.corpus_sha,
+            )
+
+    @pytest.mark.req("FR2.8")
+    def test_legacy_top5_flag_with_legacy_config(self):
+        with tempfile.TemporaryDirectory() as directory:
+            temp_root = Path(directory)
+            ids_path = temp_root / "ids.txt"
+            ids_path.write_text("\n".join(self.ids) + "\n", encoding="utf-8")
+            benchmark_path = temp_root / "queries_dev.json"
+            benchmark_path.write_text(
+                json.dumps(
+                    [
+                        {
+                            "id": qid,
+                            "question": f"Question {qid}?",
+                            "as_of_date": "2010-01-01",
+                        }
+                        for qid in self.ids
+                    ],
+                    ensure_ascii=False,
+                ),
+                encoding="utf-8",
+            )
+            retrieval_yaml = temp_root / "retrieval.yaml"
+            retrieval_yaml.write_text(
+                "retrieval:\n  retrieval_top_k: 50\nhybrid:\n  top_k: 10\n  rrf_k: 60\n",
+                encoding="utf-8",
+            )
+            legacy_rerank_yaml = temp_root / "rerank_legacy.yaml"
+            legacy_rerank_yaml.write_text(
+                "reranker:\n"
+                "  backend: cross_encoder\n"
+                "  model: BAAI/bge-reranker-v2-m3\n"
+                "  rerank_top_k: 5\n"
+                "  max_candidates: 50\n"
+                f"  candidate_text: {pipeline.EXPECTED_CANDIDATE_TEXT}\n",
+                encoding="utf-8",
+            )
+            corpus_path = temp_root / "chunks.jsonl"
+            corpus_path.write_text('{"chunk_id":"c1"}\n', encoding="utf-8")
+            corpus_sha = pipeline.normalized_corpus_sha256(corpus_path)
+
+            source_records = copy.deepcopy(self.source)
+            for row in source_records:
+                row["config"]["retriever"]["corpus_sha256"] = corpus_sha
+            source_path = temp_root / "dev_hybrid_reranker.json"
+            source_path.write_text(json.dumps(source_records, ensure_ascii=False), encoding="utf-8")
+
+            out_dir = temp_root / "out"
+            manifest_path = temp_root / "manifest.json"
+            base_argv = [
+                "--source-artifact", str(source_path),
+                "--ids", str(ids_path),
+                "--benchmark", str(benchmark_path),
+                "--retrieval-config", str(retrieval_yaml),
+                "--rerank-config", str(legacy_rerank_yaml),
+                "--corpus", str(corpus_path),
+                "--run-date", "20261204",
+                "--output-dir", str(out_dir),
+                "--manifest-output", str(manifest_path),
+            ]
+
+            def fake_git(args, *, check=True):
+                if args[:2] == ["rev-parse", "HEAD"]:
+                    return subprocess.CompletedProcess(args, 0, b"a" * 40 + b"\n", b"")
+                if args[:2] == ["branch", "--show-current"]:
+                    return subprocess.CompletedProcess(args, 0, b"feature/test\n", b"")
+                return subprocess.CompletedProcess(args, 0, b"", b"")
+
+            fake_remote = {
+                "source_ref": "refs/heads/testing",
+                "source_commit": "b" * 40,
+                "remote_ref_head": "b" * 40,
+                "source_artifact_path": "dev_hybrid_reranker.json",
+                "source_artifact_sha256": pipeline.sha256_file(source_path),
+            }
+
+            with (
+                mock.patch.object(pipeline, "ROOT", temp_root),
+                mock.patch.object(pipeline, "verify_remote_source", return_value=fake_remote),
+                mock.patch.object(pipeline, "_git", side_effect=fake_git),
+            ):
+                self.assertEqual(pipeline.main(base_argv), 2)
+                self.assertFalse(manifest_path.exists())
+
+                self.assertEqual(pipeline.main([*base_argv, "--legacy-top5"]), 0)
+
+            written = [
+                json.loads(line)
+                for line in (out_dir / "20261204_dev30_retrieval.jsonl").read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            self.assertEqual(len(written), 30)
+            for row in written:
+                self.assertEqual([hit["rank"] for hit in row["results"]], [1, 2, 3, 4, 5])
+                self.assertEqual(row["reranker_config"]["rerank_output_k"], 5)
+                self.assertEqual(row["reranker_config"]["max_evidence"], 5)
+                self.assertEqual(row["reranker_config"]["rerank_top_k"], 5)
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            self.assertEqual(manifest["config_values"]["rerank_output_k"], 5)
+            self.assertEqual(manifest["config_values"]["max_evidence"], 5)
+            self.assertNotIn("rerank_top_k", manifest["config_values"])
 
     def test_rejects_g3_from_different_corpus(self):
         broken = copy.deepcopy(self.source)
@@ -242,14 +419,16 @@ class BuildPrecomputeTests(unittest.TestCase):
 
 
 class ConfigTests(unittest.TestCase):
-    def test_reads_result_top_k_from_hybrid_top_k(self):
+    @pytest.mark.req("FR2.8")
+    def test_reads_result_top_k_and_split_reranker_fields(self):
         retrieval_cfg = {
             "retrieval": {"retrieval_top_k": 50},
             "hybrid": {"top_k": 10, "rrf_k": 60},
         }
         rerank_cfg = {
             "reranker": {
-                "rerank_top_k": 5,
+                "rerank_output_k": 10,
+                "max_evidence": 5,
                 "max_candidates": 50,
                 "candidate_text": pipeline.EXPECTED_CANDIDATE_TEXT,
                 "backend": "cross_encoder",
@@ -260,6 +439,43 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(values["result_top_k"], 10)
         self.assertEqual(values["retrieval_top_k"], 50)
         self.assertEqual(values["rrf_k"], 60)
+        self.assertEqual(values["rerank_output_k"], 10)
+        self.assertEqual(values["max_evidence"], 5)
+        self.assertNotIn("rerank_top_k", values)
+
+        dataclass_cfg = RerankerConfig(
+            backend="cross_encoder",
+            model="BAAI/bge-reranker-v2-m3",
+            rerank_output_k=10,
+            max_evidence=5,
+            max_candidates=50,
+            candidate_text=pipeline.EXPECTED_CANDIDATE_TEXT,
+        )
+        dc_values = pipeline._config_values(retrieval_cfg, dataclass_cfg)
+        self.assertEqual(dc_values, values)
+
+    @pytest.mark.req("FR2.8")
+    def test_legacy_dict_requires_legacy_top5_flag(self):
+        retrieval_cfg = {
+            "retrieval": {"retrieval_top_k": 50},
+            "hybrid": {"top_k": 10, "rrf_k": 60},
+        }
+        legacy_cfg = {
+            "reranker": {
+                "rerank_top_k": 5,
+                "max_candidates": 50,
+                "candidate_text": pipeline.EXPECTED_CANDIDATE_TEXT,
+                "backend": "cross_encoder",
+                "model": "BAAI/bge-reranker-v2-m3",
+            }
+        }
+        with self.assertRaisesRegex(pipeline.PrecomputeError, "rerank_output_k=5"):
+            pipeline._config_values(retrieval_cfg, legacy_cfg)
+
+        values = pipeline._config_values(retrieval_cfg, legacy_cfg, legacy_top5=True)
+        self.assertEqual(values["rerank_output_k"], 5)
+        self.assertEqual(values["max_evidence"], 5)
+        self.assertNotIn("rerank_top_k", values)
 
     def test_rejects_non_cross_encoder_backend(self):
         retrieval_cfg = {
@@ -268,7 +484,8 @@ class ConfigTests(unittest.TestCase):
         }
         rerank_cfg = {
             "reranker": {
-                "rerank_top_k": 5,
+                "rerank_output_k": 10,
+                "max_evidence": 5,
                 "max_candidates": 50,
                 "candidate_text": pipeline.EXPECTED_CANDIDATE_TEXT,
                 "backend": "mock",

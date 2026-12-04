@@ -282,3 +282,26 @@ def test_frontend_reports_wait_without_parsing_stream(monkeypatch, headers, wait
         ask("Xin chào", api_url="http://testserver/api/v1/ask/stream")
     assert exc.value.error_code == "RATE_LIMITED"
     response.close.assert_called_once()
+
+
+@pytest.mark.req("NFR3.2-AC4")
+def test_launcher_leaves_forwarded_for_to_the_limiter(limited):
+    """Through Uvicorn's real app loading: its proxy middleware would let a loopback client pick its IP."""
+    import uvicorn
+
+    from api.__main__ import build_config
+
+    client, _, _ = limited
+
+    def statuses(config: uvicorn.Config, prefix: str) -> list[int]:
+        config.load()
+        loopback = TestClient(config.loaded_app, headers=client.headers, client=("127.0.0.1", 5000))
+        return [loopback.post(ASK, json=BODY, headers={"X-Forwarded-For": f"{prefix}.{i}"}).status_code
+                for i in range(4)]
+
+    launcher = build_config(client.app, log_config=None, proxy_headers=True)
+    assert launcher.proxy_headers is False
+    assert statuses(launcher, "198.51.100") == [200, 200, 200, 429]
+    # Control: Uvicorn's default middleware rewrites the client from the header, so the quota never trips.
+    default = uvicorn.Config(client.app, log_config=None, forwarded_allow_ips="127.0.0.1")
+    assert statuses(default, "203.0.113") == [200, 200, 200, 200]

@@ -895,6 +895,24 @@ def build_pipeline(*, precomputed: str | Path | None = None, generator: Generato
     return pipeline
 
 
+def build_metadata_extractor(config: Any, *, retrieval_config: str | Path = DEFAULT_RETRIEVAL_CONFIG,
+                             expected_corpus_version: str | None = None) -> Any:
+    """FR2.2 extractor over the corpus the pipeline retrieves from (``retrieval.corpus_path``).
+
+    ``expected_corpus_version`` is the pipeline's ``sha256:<hex>``; a mismatch fails at startup
+    instead of extracting article/clause filters from another corpus."""
+    from agent.router.metadata_extraction import MetadataFilterExtractor
+    from reranking.pipeline import load_retrieval_settings
+
+    corpus_path = Path(load_retrieval_settings(retrieval_config)["corpus_path"])
+    extractor = MetadataFilterExtractor(config, corpus_path=corpus_path)
+    actual = f"sha256:{extractor.corpus_sha256}"
+    if expected_corpus_version is not None and actual != expected_corpus_version:
+        raise ValueError(f"Metadata extractor đọc corpus {actual} ({corpus_path}), "
+                         f"pipeline dùng {expected_corpus_version}")
+    return extractor
+
+
 _DEFAULT_PIPELINE: RAGPipeline | None = None
 _DEFAULT_METADATA_EXTRACTOR: Any | None = None
 
@@ -915,10 +933,12 @@ def run_rag(query: Mapping[str, Any]) -> dict[str, Any]:
     run_kwargs: dict[str, Any] = {}
     if os.getenv("RAG_METADATA_EXTRACTION") == "1":
         if _DEFAULT_METADATA_EXTRACTOR is None:
-            from agent.router.metadata_extraction import MetadataFilterExtractor, load_metadata_extraction_config
+            from agent.router.metadata_extraction import load_metadata_extraction_config
 
             config = load_metadata_extraction_config()
-            _DEFAULT_METADATA_EXTRACTOR = MetadataFilterExtractor(config.model_copy(update={"enabled": True}))
+            _DEFAULT_METADATA_EXTRACTOR = build_metadata_extractor(
+                config.model_copy(update={"enabled": True}),
+                expected_corpus_version=_DEFAULT_PIPELINE.versions.corpus_version)
         extracted = _DEFAULT_METADATA_EXTRACTOR.extract(query["query"])
         run_kwargs["metadata_filters"] = extracted.metadata_filters
         run_kwargs["extraction_trace"] = extracted.trace
@@ -931,6 +951,6 @@ def run_rag(query: Mapping[str, Any]) -> dict[str, Any]:
 
 __all__ = [
     "LivePipelineSource", "PrecomputedRerankedSource", "RAGPipeline", "RAGRunResult", "RunVersions",
-    "abstention_fields", "apply_grounding_gate", "build_pipeline", "compute_run_versions", "count_cjk_chars",
+    "abstention_fields", "apply_grounding_gate", "build_metadata_extractor", "build_pipeline", "compute_run_versions", "count_cjk_chars",
     "latency_breakdown", "policy_message", "run_rag", "with_disclaimer",
 ]

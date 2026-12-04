@@ -54,7 +54,7 @@ python scripts/run_rag_cli.py --as-of-date 2026-11-16 "Nam phải đủ bao nhi�
 
 # API: POST /api/v1/ask, POST /api/v1/ask/stream (SSE), GET /api/v1/health; Swagger ở /docs
 $env:LEGAL_RAG_API_KEYS = "<key>"; $env:LEGAL_RAG_PIPELINE_MODE = "mock"   # bỏ mock để chạy live
-uvicorn api.main:app --host 127.0.0.1 --port 8000
+python -m api --host 127.0.0.1 --port 8000
 ```
 
 Chi tiết request/response, mã lỗi, curl mẫu và mock server cho UI: [docs/api.md](docs/api.md). SSE: [docs/api/sse_events.md](docs/api/sse_events.md). Kết quả E2E và known issues: [reports/week10/e2e_report.md](reports/week10/e2e_report.md).
