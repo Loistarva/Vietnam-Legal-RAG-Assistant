@@ -3,7 +3,7 @@
 Run::
 
     set LEGAL_RAG_API_KEYS=<key>                 (PowerShell: $env:LEGAL_RAG_API_KEYS="<key>")
-    uvicorn api.main:app --host 127.0.0.1 --port 8000
+    python -m api --host 127.0.0.1 --port 8000
 
 ``LEGAL_RAG_PIPELINE_MODE=mock`` serves the mock pipeline (no Elasticsearch/Qdrant/Ollama)
 for UI work. Swagger UI is at ``/docs``, the schema at ``/openapi.json``.
