@@ -83,7 +83,8 @@ _APP: FastAPI | None = None
 
 
 def __getattr__(name: str) -> Any:
-    """``api.main.app`` for ``uvicorn api.main:app``, built from the environment on first access."""
+    """``api.main.app`` built from the environment on first access; run it with ``python -m api``
+    (``uvicorn api.main:app`` needs ``--no-proxy-headers``, see docs/operations/runbook.md)."""
     global _APP
     if name == "app":
         if _APP is None:
