@@ -536,3 +536,47 @@ def test_wiring_respects_config_enabled_and_batch_forbids_official_metadata_flag
         ])
         assert rc == 2
         assert "--metadata-extraction" in capsys.readouterr().err
+
+
+def _retrieval_config_with_corpus(tmp_path, corpus_path) -> str:
+    from retrieval.settings import ROOT as REPO_ROOT
+
+    config = yaml.safe_load((REPO_ROOT / "retrieval" / "config.yaml").read_text(encoding="utf-8"))
+    config["retrieval"]["corpus_path"] = str(corpus_path)
+    path = tmp_path / "retrieval_config.yaml"
+    path.write_text(yaml.safe_dump(config, allow_unicode=True), encoding="utf-8")
+    return str(path)
+
+
+@pytest.mark.req("FR2.2")
+def test_extractor_reads_the_configured_corpus_and_checks_pipeline_hash(tmp_path, monkeypatch):
+    from embedding.vector_store import chunk_file_sha256
+    from orchestration import rag_pipeline
+
+    chunk = {"chunk_id": "new_doc_art_99_clause_1_chunk_1", "document_id": "new_doc",
+             "article_id": "new_doc_art_99", "article_number": 99, "clause_id": "new_doc_art_99_clause_1",
+             "clause_ref": "Khoản 1", "text": "Điều bổ sung."}
+    corpus = tmp_path / "release" / "chunks.jsonl"
+    corpus.parent.mkdir()
+    corpus.write_text(json.dumps(chunk, ensure_ascii=False) + "\n", encoding="utf-8")
+    retrieval_config = _retrieval_config_with_corpus(tmp_path, corpus)
+    config = load_metadata_extraction_config().model_copy(update={"enabled": True})
+    expected = f"sha256:{chunk_file_sha256(corpus)}"
+
+    extractor = rag_pipeline.build_metadata_extractor(config, retrieval_config=retrieval_config,
+                                                      expected_corpus_version=expected)
+    assert extractor.corpus_sha256 == chunk_file_sha256(corpus)
+    assert extractor.articles[("new_doc", "99")] == "new_doc_art_99"
+    assert extractor.clauses[("new_doc_art_99", "1")] == "new_doc_art_99_clause_1"
+    with pytest.raises(ValueError, match="pipeline dùng sha256:stale"):
+        rag_pipeline.build_metadata_extractor(config, retrieval_config=retrieval_config,
+                                              expected_corpus_version="sha256:stale")
+
+    # Live wiring passes the pipeline's corpus hash, so a stale extractor corpus fails at startup.
+    class _Pipeline:
+        versions = RunVersions(corpus_version="sha256:stale", retrieval_config_version="r",
+                               threshold_config_version="t")
+
+    monkeypatch.setattr(rag_pipeline, "build_pipeline", lambda **_: _Pipeline())
+    with pytest.raises(ValueError, match="pipeline dùng sha256:stale"):
+        build_ask_service(ServiceSettings(mode="live"))

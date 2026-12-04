@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from agent.router.adapter import RuleRouterAdapter
-from agent.router.metadata_extraction import MetadataFilterExtractor, load_metadata_extraction_config
+from agent.router.metadata_extraction import load_metadata_extraction_config
 from monitoring.pii_masker import PIIMasker
 from monitoring.structured_logger import StructuredLogger
 from orchestration.ask_service import AskService
@@ -111,7 +111,13 @@ def build_ask_service(settings: ServiceSettings | None = None, *, sink: EventSin
         if settings.metadata_extraction_config
         else load_metadata_extraction_config()
     )
-    metadata_extractor = MetadataFilterExtractor(meta_config) if meta_config.enabled else None
+    metadata_extractor = None
+    if meta_config.enabled:
+        from orchestration.rag_pipeline import build_metadata_extractor
+
+        # Same corpus as retrieval; live mode also checks the hash the pipeline loaded (FR2.2, FR8.9).
+        expected = None if settings.mode == "mock" else pipeline.versions.corpus_version
+        metadata_extractor = build_metadata_extractor(meta_config, expected_corpus_version=expected)
     if sink is None:
         sink = build_event_sink(settings, secret_values=secret_values)
     return AskService(router, pipeline, sink=sink, clarification_catalog=catalog,
