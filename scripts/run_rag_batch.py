@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from caching.backend import LAYER_FLAGS, check_official_cache
+
 DEFAULT_BENCHMARK = ROOT / "data" / "benchmark" / "queries_dev.json"
 DEFAULT_RUNNER = "orchestration.rag_pipeline:run_rag"
 
@@ -497,6 +499,7 @@ def build_run_manifest(input_path: Path, benchmark_path: Path, runner: str,
     except ValueError as exc:
         raise BatchInputError(f"Không đọc được cấu hình reranker/confidence/mmr: {exc}") from exc
     stable = {
+        **dict.fromkeys(LAYER_FLAGS, False),
         "runner": runner,
         "git_branch": branch,
         "git_sha": git_sha,
@@ -566,6 +569,12 @@ def main(argv: Sequence[str] | None = None, *, official: bool = False) -> int:
         help="Chỉ nạp, resolve và kiểm tra query; không gọi runner hoặc ghi output batch.",
     )
     args = parser.parse_args(argv)
+    if official or args.allow_test_split or args.require_clean_checkout:
+        try:
+            check_official_cache()
+        except (OSError, ValueError) as exc:
+            print(f"Invalid official cache configuration: {exc}", file=sys.stderr)
+            return 2
     if args.metadata_extraction and (official or args.allow_test_split or args.require_clean_checkout):
         print(
             "Không được bật --metadata-extraction cho lượt chạy official "
@@ -633,6 +642,11 @@ def main(argv: Sequence[str] | None = None, *, official: bool = False) -> int:
         manifest_path = output_dir / "run_manifest.json"
         runtime_snapshot = preflight_ollama() if args.runner == DEFAULT_RUNNER else None
         if runtime_snapshot is not None:
+            if official or args.allow_test_split or args.require_clean_checkout:
+                for flag in ("cache_enabled", *LAYER_FLAGS):
+                    if runtime_snapshot.get(flag, False) is not False:
+                        raise BatchInputError(f"{flag} must be false for official runs")
+            runtime_snapshot.update(dict.fromkeys(LAYER_FLAGS, False))
             runtime_snapshot["metadata_extraction_enabled"] = bool(args.metadata_extraction)
         expected_manifest = build_run_manifest(
             input_path, benchmark_path, args.runner, results_path, runtime_snapshot,

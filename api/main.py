@@ -3,7 +3,7 @@
 Run::
 
     set LEGAL_RAG_API_KEYS=<key>                 (PowerShell: $env:LEGAL_RAG_API_KEYS="<key>")
-    uvicorn api.main:app --host 127.0.0.1 --port 8000
+    python -m api --host 127.0.0.1 --port 8000
 
 ``LEGAL_RAG_PIPELINE_MODE=mock`` serves the mock pipeline (no Elasticsearch/Qdrant/Ollama)
 for UI work. Swagger UI is at ``/docs``, the schema at ``/openapi.json``.
@@ -22,6 +22,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.errors import install_error_handlers
+from api.rate_limit import RateLimiter, load_rate_limit_config
 from api.routes import ask, ask_stream
 from api.security.api_key_guard import API_KEY_HEADER, ApiKeyGuard
 from api.settings import ApiSettings
@@ -38,7 +39,7 @@ API_DESCRIPTION = (
 
 
 def create_app(*, settings: ApiSettings | None = None, service: AskService | None = None,
-               service_settings: ServiceSettings | None = None) -> FastAPI:
+               service_settings: ServiceSettings | None = None, rate_limiter: RateLimiter | None = None) -> FastAPI:
     """``service`` is injected in tests; otherwise it is built at startup from the environment."""
     settings = settings or ApiSettings.from_env()
     guard = ApiKeyGuard.from_value(settings.api_keys)
@@ -62,6 +63,12 @@ def create_app(*, settings: ApiSettings | None = None, service: AskService | Non
     app.state.api_settings = settings
     app.state.api_key_guard = guard
     app.state.ask_service = service
+    if rate_limiter is None:
+        config = load_rate_limit_config(settings.rate_limit_config)
+        if settings.rate_limit_enabled is not None:
+            config = config.model_copy(update={"enabled": settings.rate_limit_enabled})
+        rate_limiter = RateLimiter(config)
+    app.state.rate_limiter = rate_limiter
     app.state.pipeline_slots = threading.BoundedSemaphore(settings.max_concurrency)
     if settings.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=False,
@@ -76,7 +83,8 @@ _APP: FastAPI | None = None
 
 
 def __getattr__(name: str) -> Any:
-    """``api.main.app`` for ``uvicorn api.main:app``, built from the environment on first access."""
+    """``api.main.app`` built from the environment on first access; run it with ``python -m api``
+    (``uvicorn api.main:app`` needs ``--no-proxy-headers``, see docs/operations/runbook.md)."""
     global _APP
     if name == "app":
         if _APP is None:

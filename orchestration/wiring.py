@@ -22,6 +22,8 @@ from typing import Literal
 
 from agent.router.adapter import RuleRouterAdapter
 from agent.router.metadata_extraction import load_metadata_extraction_config
+from caching.backend import DEFAULT_CONFIG, MemoryCacheBackend, load_cache_config
+from caching.layers import AnswerCache, CacheLayer
 from monitoring.pii_masker import PIIMasker
 from monitoring.structured_logger import StructuredLogger
 from orchestration.ask_service import AskService
@@ -46,6 +48,8 @@ class ServiceSettings:
     litellm_url: str | None = None
     litellm_api_key: str | None = field(default=None, repr=False)
     litellm_client_config: str | None = None
+    cache_enabled: bool | None = None
+    cache_config: str | None = None
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "ServiceSettings":
@@ -61,7 +65,11 @@ class ServiceSettings:
         regeneration = (get("LEGAL_RAG_REGENERATION") or "on").lower()
         if regeneration not in ("on", "off"):
             raise ValueError(f"LEGAL_RAG_REGENERATION={regeneration!r} không hợp lệ, cần on hoặc off")
+        cache = get("LEGAL_RAG_CACHE")
+        if cache not in (None, "on", "off"):
+            raise ValueError("LEGAL_RAG_CACHE must be on or off")
         return cls(mode=mode, regeneration_enabled=regeneration == "on",
+                   cache_config=get("LEGAL_RAG_CACHE_CONFIG"), cache_enabled=None if cache is None else cache == "on",
                    precomputed=get("RAG_PRECOMPUTED"), elasticsearch_url=get("ELASTICSEARCH_URL"),
                    qdrant_url=get("QDRANT_URL"), qdrant_path=get("QDRANT_PATH"), event_log=get("LEGAL_RAG_EVENT_LOG"),
                    clarification_catalog=get("LEGAL_RAG_CLARIFICATION_CATALOG"),
@@ -89,10 +97,21 @@ def build_ask_service(settings: ServiceSettings | None = None, *, sink: EventSin
     secret_values = tuple(secret_values)
     regeneration = RegenerationPolicy() if settings.regeneration_enabled else None
     catalog = load_clarification_catalog(settings.clarification_catalog) if settings.clarification_catalog else None
+    answer_cache = retrieval_cache = prompt_cache = None
+    if settings.cache_enabled is not False:
+        config = load_cache_config(settings.cache_config or DEFAULT_CONFIG)
+        if config.answer.enabled:
+            answer_cache = AnswerCache(MemoryCacheBackend(config.max_entries), config.ttl_seconds)
+        if config.retrieval.enabled:
+            retrieval_cache = CacheLayer(MemoryCacheBackend(config.max_entries), config.ttl_seconds)
+        if config.prompt.enabled:
+            prompt_cache = CacheLayer(MemoryCacheBackend(config.max_entries), config.ttl_seconds)
     if settings.mode == "mock":
         from orchestration.fakes import build_mock_pipeline
 
         pipeline = build_mock_pipeline(run_mode=PRODUCTION_RUN_MODE, regeneration=regeneration)
+        if retrieval_cache or prompt_cache:
+            pipeline.configure_caches(retrieval_cache, prompt_cache)
     else:
         from orchestration.rag_pipeline import build_pipeline
 
@@ -104,7 +123,8 @@ def build_ask_service(settings: ServiceSettings | None = None, *, sink: EventSin
                                                 api_key=settings.litellm_api_key, secret_values=secret_values)
         pipeline = build_pipeline(generator=generator, precomputed=settings.precomputed, elasticsearch_url=settings.elasticsearch_url,
                                   qdrant_url=settings.qdrant_url, qdrant_path=settings.qdrant_path,
-                                  run_mode=PRODUCTION_RUN_MODE, regeneration=regeneration)
+                                  run_mode=PRODUCTION_RUN_MODE, regeneration=regeneration,
+                                  retrieval_cache=retrieval_cache, prompt_cache=prompt_cache)
     router = RuleRouterAdapter()
     meta_config = (
         load_metadata_extraction_config(settings.metadata_extraction_config)
@@ -121,7 +141,7 @@ def build_ask_service(settings: ServiceSettings | None = None, *, sink: EventSin
     if sink is None:
         sink = build_event_sink(settings, secret_values=secret_values)
     return AskService(router, pipeline, sink=sink, clarification_catalog=catalog,
-                      metadata_extractor=metadata_extractor)
+                      metadata_extractor=metadata_extractor, answer_cache=answer_cache)
 
 
 __all__ = ["PRODUCTION_RUN_MODE", "ServiceSettings", "build_ask_service", "build_event_sink", "parse_api_keys"]

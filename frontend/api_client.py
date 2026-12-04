@@ -16,8 +16,8 @@ class APIResponseError(ValueError):
 class APIRequestError(requests.HTTPError):
     """The API rejected the request before running the pipeline."""
 
-    def __init__(self, error_code: str, response: requests.Response) -> None:
-        super().__init__(f"HTTP {response.status_code}: {error_code}", response=response)
+    def __init__(self, error_code: str, response: requests.Response, message: str | None = None) -> None:
+        super().__init__(message or f"HTTP {response.status_code}: {error_code}", response=response)
         self.error_code = error_code
 
 
@@ -105,6 +105,11 @@ def ask(
         timeout=timeout_seconds,
         stream=True,
     )
+    if response.status_code == 429:
+        retry = response.headers.get("Retry-After", "").strip()
+        wait = f"{retry} giây" if retry.isascii() and retry.isdecimal() else "ít phút"
+        response.close()
+        raise APIRequestError("RATE_LIMITED", response, f"Bạn gửi quá nhiều yêu cầu. Vui lòng thử lại sau {wait}.")
     content_type = response.headers.get("Content-Type", "").casefold()
     if "text/event-stream" in content_type:
         return _read_sse_response(response, on_status)

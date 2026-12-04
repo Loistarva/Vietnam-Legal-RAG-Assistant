@@ -1,6 +1,7 @@
 """Live E2E check: Web UI -> API -> Router -> RAG -> Gate -> log (Sprint 11 D5.4).
 
-Needs a running API (``uvicorn api.main:app``) with Elasticsearch, Qdrant and Ollama behind it,
+Needs a running API (``python -m api``; start it with ``LEGAL_RAG_CACHE=off`` so every case runs the
+real pipeline instead of a cached answer) with Elasticsearch, Qdrant and Ollama behind it,
 and ``LEGAL_RAG_EVENT_LOG`` set on the server. The UI cases run the real Streamlit script
 (``frontend/streamlit_app.py``, mode "API") through ``streamlit.testing.v1.AppTest``, so the UI's
 own ``api_client`` sends the HTTP request; no browser and no screenshot.

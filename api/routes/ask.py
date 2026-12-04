@@ -19,6 +19,7 @@ from pydantic import BaseModel
 
 from api.dependencies import get_service, get_slots, validated_ask_request
 from api.errors import ERROR_HTTP_STATUS, ApiError
+from api.rate_limit import enforce_ask_rate_limit
 from api.security.api_key_guard import require_api_key
 from orchestration.ask_service import AskService
 from orchestration.events import StageEmitter
@@ -30,6 +31,7 @@ ASK_RESPONSES = {
     200: {"model": AskResponse, "description": "SUCCESS, NEEDS_CLARIFICATION hoặc ABSTAIN (xem `status`)."},
     401: {"model": ApiError, "description": "Thiếu hoặc sai X-API-Key (`AUTH_REQUIRED`)."},
     422: {"model": ApiError, "description": "Body không đúng AskRequest (`INVALID_REQUEST`)."},
+    429: {"model": ApiError, "description": "Vượt giới hạn yêu cầu (`RATE_LIMITED`)."},
     500: {"model": AskResponse | ApiError, "description": "`status=ERROR`, `error_code=INTERNAL_ERROR`."},
     503: {"model": AskResponse, "description": "`status=ERROR`, `error_code=LLM_UNAVAILABLE`."},
     504: {"model": AskResponse, "description": "`status=ERROR`, `error_code=LLM_TIMEOUT`."},
@@ -55,6 +57,7 @@ def health(request: Request) -> HealthResponse:
                          "`answer` chỉ có khi `status=SUCCESS`, sau Gate PASS cho câu hỏi pháp lý "
                          "hoặc qua kịch bản tĩnh cho câu xã giao.")
 def ask(request: Request, body: AskRequest = Depends(validated_ask_request),
+        _: None = Depends(enforce_ask_rate_limit),
         service: AskService = Depends(get_service),
         slots: threading.BoundedSemaphore = Depends(get_slots)) -> JSONResponse:
     started = time.perf_counter()

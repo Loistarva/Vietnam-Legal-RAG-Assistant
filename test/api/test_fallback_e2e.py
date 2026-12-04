@@ -255,12 +255,14 @@ def test_wiring_selects_openai_compatible_when_litellm_url_set_and_masks_key(mon
     assert "sk-wiring-secret-12345678" not in repr(settings)
 
     svc_litellm = build_ask_service(settings)
-    assert isinstance(svc_litellm.pipeline.generator, OpenAICompatibleGateway)
+    litellm_gen = getattr(svc_litellm.pipeline.generator, "generator", svc_litellm.pipeline.generator)
+    assert isinstance(litellm_gen, OpenAICompatibleGateway)
 
     # Without LEGAL_RAG_LITELLM_URL -> native QwenGateway
     svc_native = build_ask_service(ServiceSettings.from_env({"LEGAL_RAG_PIPELINE_MODE": "live"}))
-    assert isinstance(svc_native.pipeline.generator, QwenGateway)
-    assert svc_native.pipeline.generator.config.fallback_locked is True
+    native_gen = getattr(svc_native.pipeline.generator, "generator", svc_native.pipeline.generator)
+    assert isinstance(native_gen, QwenGateway)
+    assert native_gen.config.fallback_locked is True
 
     # Event sink masks litellm_api_key when writing logs
     log_file = tmp_path / "events.jsonl"

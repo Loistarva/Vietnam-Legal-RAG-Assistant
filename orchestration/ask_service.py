@@ -27,6 +27,8 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from agent.router.adapter import RuleRouterAdapter
+from caching.keys import answer_cache_key
+from caching.layers import AnswerCache
 from orchestration.clarification import ClarificationCatalog, build_clarification
 from orchestration.events import EventSink, FanOutSink, ListEventSink, NullEventSink, StageEmitter
 from orchestration.interfaces import Router
@@ -88,6 +90,11 @@ def new_query_id(now: datetime | None = None) -> str:
     return f"q_{now:%Y%m%dT%H%M%S}_{uuid.uuid4().hex}"
 
 
+# Provenance read back from a completed RAG run (AskOutcome.versions).
+RESULT_VERSION_FIELDS = ("prompt_version", "corpus_version", "retrieval_config_version",
+                         "threshold_config_version", "model")
+
+
 @dataclass
 class AskOutcome:
     response: AskResponse
@@ -95,6 +102,8 @@ class AskOutcome:
     rag: RAGRunResult | None = None
     total_ms: float = 0.0
     events: list[LogEvent] = field(default_factory=list)
+    versions: dict[str, Any] | None = None
+    retrieval_trace: dict[str, Any] = field(default_factory=dict)
 
 
 def _extract_or_skip(extractor: Any, query: str, events: StageEmitter) -> Any:
@@ -115,7 +124,10 @@ class AskService:
 
     def __init__(self, router: Router, pipeline: RAGPipeline, *, sink: EventSink | None = None,
                  today: Any = None, clarification_catalog: ClarificationCatalog | None = None,
-                 metadata_extractor: Any | None = None):
+                 metadata_extractor: Any | None = None, answer_cache: AnswerCache | None = None):
+        self.answer_cache = answer_cache
+        if answer_cache is not None and not hasattr(pipeline, "rerank_config_sha256"):
+            pipeline.configure_caches()
         self.router = router
         self.pipeline = pipeline
         self.clarification_catalog = clarification_catalog
@@ -130,7 +142,8 @@ class AskService:
         resolved, source = resolve_interactive_as_of_date(request.query, request.as_of_date, today=today)
         return resolved, DATE_SOURCES[source]
 
-    def run(self, request: AskRequest, *, query_id: str | None = None, sink: EventSink | None = None) -> AskOutcome:
+    def run(self, request: AskRequest, *, query_id: str | None = None, sink: EventSink | None = None,
+            skip_answer_cache: bool = False) -> AskOutcome:
         """``query_id`` from the caller (API) wins, then ``request.query_id``, then a new one."""
         started = time.perf_counter()
         query_id = query_id or request.query_id or new_query_id()
@@ -156,6 +169,9 @@ class AskService:
                     as_of_date_source=as_of_date_source)
 
         rag: RAGRunResult | None = None
+        versions = cached = lookup_ms = None
+        trace = {}
+        answer_key = None
         if action == "general_chat":
             fields = general_chat_fields()
         elif action == "policy_abstention":
@@ -186,35 +202,74 @@ class AskService:
                     run_kwargs["metadata_filters"] = metadata_filters
                     run_kwargs["extraction_trace"] = extraction_trace
                     run_kwargs["fallback_on_empty"] = fallback_on_empty
-                rag = self.pipeline.run(query_id=query_id, query=request.query, as_of_date=as_of_date,
-                                        as_of_date_source=as_of_date_source, events=events, **run_kwargs)
-                clarification = None
-                if rag.record.grounding_status == "NEEDS_CLARIFICATION":
-                    missing_facts = rag.llm_response.missing_facts if rag.llm_response is not None else []
-                    gateway_dropped_count = (
-                        rag.llm_response.dropped_missing_facts_count if rag.llm_response is not None else 0
-                    )
-                    clarification = build_clarification(missing_facts, self.clarification_catalog)
-                    events.emit("response", "clarification_built", "NEEDS_CLARIFICATION",
-                                missing_facts=list(clarification.kept), kept_count=len(clarification.kept),
-                                dropped_count=clarification.dropped_count + gateway_dropped_count,
-                                catalog_version=clarification.catalog_version,
-                                generic_clarification=clarification.generic)
-                fields = rag_fields(rag, as_of_date, clarification=clarification)
+                if self.answer_cache is not None and not skip_answer_cache and route.route in ("LEGAL_IN_SCOPE", "MIXED_REVIEW"):
+                    filters = run_kwargs.get("metadata_filters")
+                    key_fields = dict(normalized_query=request.query, as_of_date=as_of_date,
+                                      metadata_filters=filters.model_dump(exclude_none=True) if filters else None)
+                    versions = self.pipeline.answer_versions()
+                    answer_key = answer_cache_key(**key_fields, **versions)
+                    cached, lookup_ms = self.answer_cache.lookup(answer_key, events)
+                if cached is not None:
+                    versions = cached["versions"]
+                    trace = cached["trace"]
+                    if isinstance(trace.get("llm"), dict) and "cost_usd" in trace["llm"]:
+                        trace["llm"] = {**trace["llm"], "cost_usd": 0.0}  # no model call on a hit (NFR8.1)
+                    trace["cache"] = dict(answer="hit", retrieval="disabled", prompt="disabled",
+                                          served_from_query_id=cached["served_from_query_id"])
+                else:
+                    rag = self.pipeline.run(query_id=query_id, query=request.query, as_of_date=as_of_date,
+                                            as_of_date_source=as_of_date_source, events=events, **run_kwargs)
+                    clarification = None
+                    if rag.record.grounding_status == "NEEDS_CLARIFICATION":
+                        missing_facts = rag.llm_response.missing_facts if rag.llm_response is not None else []
+                        gateway_dropped_count = (
+                            rag.llm_response.dropped_missing_facts_count if rag.llm_response is not None else 0
+                        )
+                        clarification = build_clarification(missing_facts, self.clarification_catalog)
+                        events.emit("response", "clarification_built", "NEEDS_CLARIFICATION",
+                                    missing_facts=list(clarification.kept), kept_count=len(clarification.kept),
+                                    dropped_count=clarification.dropped_count + gateway_dropped_count,
+                                    catalog_version=clarification.catalog_version,
+                                    generic_clarification=clarification.generic)
+                    fields = rag_fields(rag, as_of_date, clarification=clarification)
             except Exception as exc:  # noqa: BLE001 - mapped to a typed error, details only in the log
                 fields, code = pipeline_error_fields(exc)
                 events.emit("response", "pipeline_failed", "error", error_code=code, error_type=type(exc).__name__,
                             retryable=code in RETRYABLE_ERROR_CODES)
 
         total_ms = round((time.perf_counter() - started) * 1000.0, 2)
-        response = build_ask_response(query_id=query_id, request=request, as_of_date=as_of_date,
-                                      as_of_date_source=as_of_date_source, route=route, fields=fields,
-                                      rag=rag, total_ms=total_ms)
+        if cached is not None:
+            response = AskResponse.model_validate(dict(
+                cached["display"], query_id=query_id, request_id=request.request_id, session_id=request.session_id,
+                as_of_date=as_of_date, as_of_date_source=as_of_date_source, route=route.route,
+                timings=dict(total_ms=total_ms, cache_lookup_ms=lookup_ms),
+            ))
+        else:
+            response = build_ask_response(query_id=query_id, request=request, as_of_date=as_of_date,
+                                          as_of_date_source=as_of_date_source, route=route, fields=fields,
+                                          rag=rag, total_ms=total_ms)
+            if rag is not None:
+                trace = rag.trace
+            if answer_key is not None:
+                response.timings.cache_lookup_ms = lookup_ms
+                if rag is not None:
+                    trace["cache"]["answer"] = "miss"
+                    rag.record.retrieval_trace["cache"] = trace["cache"]
+                    self.answer_cache.store(answer_key, response, versions=versions,
+                                            fallback_status=rag.record.fallback_status, query=request.query, trace=trace)
+        if rag is not None:
+            # The completed run is authoritative (cache off/skipped, fallback model), not the cache-lookup identity.
+            completed = rag.record.model_dump(include=set(RESULT_VERSION_FIELDS))
+            versions = {**(versions or {}), **{k: v for k, v in completed.items() if v is not None}}
+        if lookup_ms is not None:
+            total_ms = round((time.perf_counter() - started) * 1000.0, 2)
+            response.timings.total_ms = total_ms
         events.emit("response", "response_built", response.status, duration_ms=total_ms,
                     error_code=response.error_code, total_ms=total_ms, route=response.route,
                     grounding_status=response.grounding_status, citation_count=len(response.citations),
                     evidence_count=len(response.evidence), llm_calls=sum(e.event_type == "generation_started" for e in collector.events))
-        return AskOutcome(response=response, route=route, rag=rag, total_ms=total_ms, events=collector.events)
+        return AskOutcome(response=response, route=route, rag=rag, total_ms=total_ms, events=collector.events,
+                          versions=versions, retrieval_trace=trace)
 
 
 __all__ = [

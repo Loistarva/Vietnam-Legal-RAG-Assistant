@@ -17,7 +17,10 @@ from __future__ import annotations
 import os
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Literal
+
+DEFAULT_RATE_LIMIT_CONFIG = Path(__file__).resolve().parents[1] / "configs" / "api_limits.yaml"
 
 
 @dataclass(frozen=True)
@@ -27,6 +30,8 @@ class ApiSettings:
     cors_origins: tuple[str, ...] = ()
     max_query_chars: int = 2000
     max_concurrency: int = 1
+    rate_limit_config: Path = DEFAULT_RATE_LIMIT_CONFIG
+    rate_limit_enabled: bool | None = None
 
     def __post_init__(self) -> None:
         if self.env not in ("development", "production"):
@@ -40,12 +45,18 @@ class ApiSettings:
     def from_env(cls, env: Mapping[str, str] | None = None) -> "ApiSettings":
         env = os.environ if env is None else env
         origins = tuple(o.strip() for o in env.get("LEGAL_RAG_CORS_ORIGINS", "").split(",") if o.strip())
+        override = env.get("LEGAL_RAG_RATE_LIMIT", "").strip().lower()
+        switches = {"": None, "true": True, "1": True, "false": False, "0": False}
+        if override not in switches:
+            raise ValueError("LEGAL_RAG_RATE_LIMIT must be true, false, 1 or 0")
         return cls(
             api_keys=env.get("LEGAL_RAG_API_KEYS", ""),
             env=(env.get("LEGAL_RAG_ENV", "").strip().lower() or "development"),  # type: ignore[arg-type]
             cors_origins=origins,
             max_query_chars=int(env.get("LEGAL_RAG_MAX_QUERY_CHARS", "").strip() or 2000),
             max_concurrency=int(env.get("LEGAL_RAG_MAX_CONCURRENCY", "").strip() or 1),
+            rate_limit_config=Path(env.get("LEGAL_RAG_RATE_LIMIT_CONFIG") or DEFAULT_RATE_LIMIT_CONFIG),
+            rate_limit_enabled=switches[override],
         )
 
 

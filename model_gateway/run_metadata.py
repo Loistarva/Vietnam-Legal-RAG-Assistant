@@ -19,6 +19,8 @@ from urllib.parse import urlsplit
 
 import yaml
 
+from caching.backend import LAYER_FLAGS, check_official_cache
+
 from model_gateway.llm_gateway import DEFAULT_CONFIG_PATH, REQUIRED_CONFIG_KEYS, QwenGateway, QwenGatewayConfig
 
 _HEX_64_RE = re.compile(r"^[0-9a-fA-F]{64}$")
@@ -649,6 +651,11 @@ def validate_run_manifest(
             for key in ("gateway", "model_gateway")
             if isinstance(data.get(key), Mapping)
         ]
+        if official:
+            for prefix, scope in [("runtime.", runtime), *manifest_extra_scopes]:
+                for flag in LAYER_FLAGS:
+                    if scope.get(flag, False) is not False:
+                        errors.append(f"{prefix}{flag} must be false for official runs")
         cache_off, cache_err = _read_cache_disabled(runtime, prefix="runtime.", extra_scopes=manifest_extra_scopes)
         if cache_err:
             errors.append(cache_err)
@@ -883,6 +890,8 @@ def build_model_run_manifest(
     official: bool = False,
 ) -> dict[str, Any]:
     """Build a complete NFR4.2/NFR2.3-compliant model run manifest without fabricating missing fields."""
+    if official:
+        check_official_cache()
     file_cfg = QwenGateway.load_config(model_config_path)
     cfg = gateway_config or file_cfg
     file_cfg_dump = file_cfg.model_dump(mode="json")
@@ -914,6 +923,7 @@ def build_model_run_manifest(
         rt_key: eff_cfg_dump[cfg_key]
         for cfg_key, rt_key in CONFIG_TO_RUNTIME_FIELD_MAP.items()
     }
+    runtime_payload.update(dict.fromkeys(LAYER_FLAGS, False))
     runtime_payload.update(
         {
             "model_digest": model_digest,

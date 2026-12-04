@@ -18,13 +18,13 @@ $env:LEGAL_RAG_API_KEYS = "<key dài ít nhất 16 ký tự>"   # nhiều key: p
 
 # a) Mock pipeline: không cần Elasticsearch, Qdrant hay Ollama (dùng để làm UI)
 $env:LEGAL_RAG_PIPELINE_MODE = "mock"
-uvicorn api.main:app --host 127.0.0.1 --port 8000
+python -m api --host 127.0.0.1 --port 8000
 
 # b) Pipeline thật
 $env:LEGAL_RAG_PIPELINE_MODE = "live"
 $env:ELASTICSEARCH_URL = "http://localhost:9200"
 $env:QDRANT_URL = "http://localhost:6333"   # hoặc $env:QDRANT_PATH = "<thư mục qdrant_storage>" (chỉ một tiến trình)
-uvicorn api.main:app --host 127.0.0.1 --port 8000
+python -m api --host 127.0.0.1 --port 8000
 ```
 
 Server không khởi động nếu thiếu `LEGAL_RAG_API_KEYS` hoặc có key ngắn hơn 16 ký tự. Toàn bộ biến môi trường có trong [.env.example](../.env.example). `.env` đã được gitignore; không commit key thật.

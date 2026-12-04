@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
+from caching.layers import CacheLayer, CachedCandidateSource, CachingGenerator, model_identity
 from generation.prompt_builder import (
     PROMPT_B_VERSION,
     STANDARD_DISCLAIMER,
@@ -77,6 +78,7 @@ from schemas.models import (
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_RETRIEVAL_CONFIG = ROOT / "retrieval" / "config.yaml"
 DEFAULT_RERANK_CONFIG = ROOT / "reranking" / "config.yaml"
+GATE_VERSION = "gate_v1"
 RUN_MODE = "B_controlled_rag"
 RAG_RUN_MODES = frozenset({"B_controlled_rag", "C_production_rag"})
 NOT_GENERATED = "not_generated"
@@ -519,6 +521,23 @@ class RAGPipeline:
     def rerank_top_k(self) -> int:
         return self.max_evidence
 
+    def configure_caches(self, retrieval_cache=None, prompt_cache=None, rerank_config=DEFAULT_RERANK_CONFIG):
+        from model_gateway.run_metadata import sha256_file
+
+        self.rerank_config_sha256 = sha256_file(rerank_config)
+        if retrieval_cache is not None and not isinstance(self.source, PrecomputedRerankedSource):
+            self.source = CachedCandidateSource(
+                self.source, retrieval_cache, corpus_version=self.versions.corpus_version,
+                retrieval_config_version=self.versions.retrieval_config_version,
+                rerank_config_sha256=self.rerank_config_sha256, rerank_output_k=self.rerank_output_k,
+            )
+        if prompt_cache is not None:
+            self.generator = CachingGenerator(self.generator, prompt_cache, corpus_version=self.versions.corpus_version)
+
+    def answer_versions(self):
+        return {**vars(self.versions), **model_identity(self.generator), "prompt_version": PROMPT_B_VERSION,
+                "rerank_config_sha256": self.rerank_config_sha256, "gate_version": GATE_VERSION}
+
     def _model_meta(self) -> dict[str, Any]:
         config = self.generator.config
         return {"model": config.model, "num_ctx": config.num_ctx, "num_predict": config.num_predict}
@@ -533,7 +552,10 @@ class RAGPipeline:
         return rows[:self.rerank_output_k]
 
     def _fetch(self, *, query_id: str, query: str, as_of_date: str,
-               metadata_filters: MetadataFilters | None) -> Mapping[str, Any]:
+               metadata_filters: MetadataFilters | None, events, cache_trace) -> Mapping[str, Any]:
+        if isinstance(self.source, CachedCandidateSource):
+            return self.source.fetch(query_id=query_id, query=query, as_of_date=as_of_date,
+                                     metadata_filters=metadata_filters, events=events, cache_trace=cache_trace)
         if _accepts_keyword(self.source.fetch, "metadata_filters"):
             return self.source.fetch(query_id=query_id, query=query, as_of_date=as_of_date,
                                      metadata_filters=metadata_filters)
@@ -556,6 +578,7 @@ class RAGPipeline:
         as_of_date = normalize_as_of_date(as_of_date)
         applied_filters = _to_metadata_filters(metadata_filters)
         track_metadata_trace = applied_filters is not None or extraction_trace is not None
+        cache_trace = dict(answer="disabled", retrieval="disabled", prompt="disabled")
         events = events or StageEmitter(query_id)
         if events.query_id != query_id:
             raise ValueError(f"StageEmitter của {events.query_id!r} không dùng được cho {query_id!r}")
@@ -564,7 +587,7 @@ class RAGPipeline:
         events.emit("retrieval", "retrieval_started", "started", candidate_source=self.source.name,
                     as_of_date=as_of_date, as_of_date_source=as_of_date_source)
         envelope = self._fetch(query_id=query_id, query=query, as_of_date=as_of_date,
-                               metadata_filters=applied_filters)
+                               metadata_filters=applied_filters, events=events, cache_trace=cache_trace)
         rows = self._rows(envelope, query_id)
         metadata_filter_fallback: str | None = None
         effective_filters = applied_filters
@@ -573,7 +596,7 @@ class RAGPipeline:
             effective_filters = None
             events.emit("retrieval", "metadata_filter_dropped", "fallback", reason="no_match")
             envelope = self._fetch(query_id=query_id, query=query, as_of_date=as_of_date,
-                                   metadata_filters=None)
+                                   metadata_filters=None, events=events, cache_trace=cache_trace)
             rows = self._rows(envelope, query_id)
         retrieval_ms = (round((time.perf_counter() - started) * 1000.0, 2)
                         if getattr(self.source, "measures_retrieval", False) else None)
@@ -590,6 +613,7 @@ class RAGPipeline:
                     min_evidence_score=self.confidence.min_evidence_score,
                     threshold_config_version=self.versions.threshold_config_version)
         trace: dict[str, Any] = {
+            "cache": cache_trace,
             "candidate_source": self.source.name,
             "retriever": envelope.get("retriever"),
             "corpus_version": self.versions.corpus_version,
@@ -686,7 +710,7 @@ class RAGPipeline:
         # Run B keeps every integer the model returned in evidence_indices: Dev 2's Citation
         # Validity metric counts out-of-context attempts from that list (evaluation/metrics.py).
         bounds = {"max_evidence_index": len(payload.evidence_items)} if self.run_mode == "C_production_rag" else {}
-        llm = self._generate(prompt, query_id, events, bounds, trace, attempt=1)
+        llm = self._generate(prompt, query_id, events, bounds, trace, query=query, attempt=1)
         grounding = self.gate(payload, llm)
         previous = None
         reason = grounding.reason
@@ -701,7 +725,7 @@ class RAGPipeline:
                 # never serialize this field into AskResponse or production logs.
                 "first_answer_before_gate": previous.answer,
             }
-            llm = self._generate(prompt, query_id, events, bounds, trace, attempt=2, regeneration_reason=reason,
+            llm = self._generate(prompt, query_id, events, bounds, trace, query=query, attempt=2, regeneration_reason=reason,
                                  repair_notes_version=policy.version)
             # FR5.6-AC1: the second Gate decides (PASS -> SUCCESS, anything else is not answered).
             grounding = self.gate(payload, llm)
@@ -711,12 +735,15 @@ class RAGPipeline:
                             llm_calls=2 if previous is not None else 1)
 
     def _generate(self, prompt: str, query_id: str, events: StageEmitter, bounds: dict[str, int],
-                  trace: dict[str, Any], *, attempt: int = 1, **metadata: Any) -> LLMResponse:
+                  trace: dict[str, Any], *, query: str, attempt: int = 1, **metadata: Any) -> LLMResponse:
+        options = dict(bounds)
+        if isinstance(self.generator, CachingGenerator):
+            options.update(events=events, cache_trace=trace["cache"], query=query)
         events.emit("llm", "generation_started", "started", run_mode=self.run_mode,
                     prompt_version=PROMPT_B_VERSION, attempt=attempt, **metadata)
         try:
             llm = self.generator.generate(prompt, query_id, self.run_mode, PROMPT_B_VERSION, structured_output=True,
-                                          **bounds)
+                                          **options)
         except Exception as exc:
             code = getattr(exc, "error_code", None)
             code = code if code in RETRYABLE_ERROR_CODES else "INTERNAL_ERROR"
@@ -724,7 +751,7 @@ class RAGPipeline:
             raise
         call = getattr(self.generator, "last_call_metadata", None)
         earlier = trace.get("llm") if attempt > 1 else None
-        trace["llm"] = {key: call[key] for key in ("provider", "cost_usd", "pii_masked", "fallback_status")
+        trace["llm"] = {key: call[key] for key in ("provider", "cost_usd", "pii_masked", "fallback_status", "cache_hit")
                         if key in call} if isinstance(call, Mapping) else {}
         event_metadata = {key: value for key, value in trace["llm"].items() if key in SAFE_METADATA_KEYS}
         if isinstance(earlier, Mapping) and earlier:
@@ -827,7 +854,8 @@ def build_pipeline(*, precomputed: str | Path | None = None, generator: Generato
                    confidence_config: str | Path = DEFAULT_CONFIDENCE_CONFIG,
                    elasticsearch_url: str | None = None, qdrant_path: str | None = None,
                    qdrant_url: str | None = None, run_mode: str = RUN_MODE,
-                   regeneration: RegenerationPolicy | None = None) -> RAGPipeline:
+                   regeneration: RegenerationPolicy | None = None,
+                   retrieval_cache: CacheLayer | None = None, prompt_cache: CacheLayer | None = None) -> RAGPipeline:
     """Precomputed artifact when given (official Run B), else live Hybrid + Cross-Encoder.
 
     ``qdrant_url`` (Qdrant server) lets the API and a batch run share the index; an embedded
@@ -867,11 +895,14 @@ def build_pipeline(*, precomputed: str | Path | None = None, generator: Generato
         from model_gateway.llm_gateway import QwenGateway
 
         generator = QwenGateway()
-    return RAGPipeline(source, generator, versions=versions, confidence=confidence,
+    pipeline = RAGPipeline(source, generator, versions=versions, confidence=confidence,
                        rerank_output_k=reranker_config.rerank_output_k, max_evidence=reranker_config.max_evidence,
                        mmr=load_mmr_config(confidence_config),
                        max_context_chars=parent_config.max_context_chars, parent_resolver=resolver,
                        run_mode=run_mode, regeneration=regeneration)
+    if retrieval_cache or prompt_cache:
+        pipeline.configure_caches(retrieval_cache, prompt_cache, rerank_config)
+    return pipeline
 
 
 def build_metadata_extractor(config: Any, *, retrieval_config: str | Path = DEFAULT_RETRIEVAL_CONFIG,
