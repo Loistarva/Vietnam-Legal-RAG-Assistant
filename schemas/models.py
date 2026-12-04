@@ -1103,6 +1103,15 @@ class SessionTurnsRequest(StrictBaseModel):
         return _validate_session_id(value, "session_id")
 
 
+class SessionTurnVersions(StrictBaseModel):
+    """Configuration versions stored with a turn (FR7.2 versions_json); null when the branch ran no RAG."""
+    prompt_version: str | None = None
+    corpus_version: str | None = None
+    retrieval_config_version: str | None = None
+    threshold_config_version: str | None = None
+    model: str | None = None
+
+
 class SessionTurn(StrictBaseModel):
     """One stored conversation turn returned by /api/v1/sessions/turns (FR7.2, FR7.5)."""
     turn_index: int = Field(..., ge=1)
@@ -1111,6 +1120,7 @@ class SessionTurn(StrictBaseModel):
     question: str = Field(..., min_length=1)
     display: dict[str, Any]
     clarification_round: int = Field(default=0, ge=0)
+    versions: SessionTurnVersions
 
     @field_validator("query_id", "question")
     @classmethod

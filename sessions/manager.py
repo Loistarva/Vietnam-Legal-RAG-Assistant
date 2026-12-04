@@ -1,13 +1,20 @@
 """Persist only the gated display and masked user inputs."""
+import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-import json
 from typing import TYPE_CHECKING
 
 from monitoring.pii_masker import PIIMasker
 from orchestration.events import StageEmitter
-from schemas.models import AskRequest, SessionLookupResponse, SessionSummary, SessionTurn, SessionTurnsResponse
+from schemas.models import (
+    AskRequest,
+    SessionLookupResponse,
+    SessionSummary,
+    SessionTurn,
+    SessionTurnsResponse,
+    SessionTurnVersions,
+)
 from sessions.config import SessionConfig
 from sessions.hashing import generate_session_id, session_hash
 from sessions.store import SessionRecord, SessionStore, TurnRecord
@@ -133,7 +140,8 @@ class SessionManager:
         return SessionTurnsResponse(session_id=session_id, title=record.title, turns=[
             SessionTurn(turn_index=row.turn_index, query_id=row.query_id, asked_at=row.asked_at,
                         question=row.question_masked, display=json.loads(row.response_json),
-                        clarification_round=row.clarification_round) for row in rows])
+                        clarification_round=row.clarification_round,
+                        versions=SessionTurnVersions(**json.loads(row.versions_json))) for row in rows])
 
     def delete(self, session_id: str) -> bool:
         return self.store.delete(session_id)

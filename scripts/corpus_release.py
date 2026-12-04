@@ -252,13 +252,26 @@ def build_from_directory(record, path):
     if not exists:
         run("scripts/build_index.py", "--input", path, "--collection", collection,
             "--index-dir", storage.parent, "--model", index["dense_model"], "--expected-corpus-sha256", sha)
-    metadata = read_index_metadata(storage, collection) or {}
-    expected = dict(corpus_sha256=sha, collection_name=collection, model_name=index["dense_model"],
-                    dimension=index["dimension"], mock_mode=False)
-    if any(metadata.get(k) != v for k, v in expected.items()):
+    if collection_mismatches(record):
         raise ValueError(f"Metadata collection không khớp: {collection}")
     with closing(QdrantClient(path=str(storage))) as client:
         return es_count, client.count(collection, exact=True).count
+
+
+def collection_mismatches(record):
+    index = record["index"]
+    collection = index["qdrant_collection"]
+    try:
+        metadata = read_index_metadata(ROOT / index["index_dir"] / "qdrant_storage", collection)
+    except (OSError, ValueError) as exc:
+        return [f"Không đọc được metadata Qdrant của {collection}: {exc}"]
+    if not isinstance(metadata, dict):
+        return [f"Thiếu metadata Qdrant hợp lệ cho {collection}"]
+    expected = dict(corpus_sha256=record["corpus_sha256"], collection_name=collection,
+                    model_name=index["dense_model"], dimension=index["dimension"], mock_mode=False)
+    return [f"Metadata Qdrant của {collection}: {key} không khớp bản duyệt"
+            for key, value in expected.items()
+            if type(metadata.get(key)) is not type(value) or metadata[key] != value]
 
 
 def anchor_owners(path, aliases):
@@ -318,7 +331,7 @@ def retrieval_metrics(record, path, gold):
         queries, config = directory / "queries.json", directory / "retrieval.yaml"
         write(queries, dump(dev_queries(gold)))
         write(config, yaml.safe_dump(settings))
-        reranking = yaml.safe_load((ROOT / "reranking/config.yaml").read_text(encoding="utf-8"))
+        reranking = load_reranking()
         reranking["parent_context"]["parents_file"] = str(ROOT / record["parents_path"])
         rerank_config = directory / "reranking.yaml"
         write(rerank_config, yaml.safe_dump(reranking))
@@ -381,19 +394,73 @@ def patch_for(record):
     index = record["index"]
     return ("Cập nhật retrieval/config.yaml qua PR:\n\n```yaml\n"
             + yaml.safe_dump({"bm25": {"index": index["es_index"]},
-                              "dense": {"collection": index["qdrant_collection"]},
+                              "dense": {"collection": index["qdrant_collection"], "model": index["dense_model"],
+                                        "index_dir": index["index_dir"]},
                               "retrieval": {"corpus_path": record["chunks_path"]}}, sort_keys=False)
+            + "```\n\nCập nhật reranking/config.yaml trong cùng PR:\n\n```yaml\n"
+            + yaml.safe_dump({"parent_context": {"parents_file": record["parents_path"]}})
             + "```\n\nLưu bản freeze cũ vào docs/freezes/ và cập nhật docs/test_run_config_freeze.json.")
 
 
-def matches(settings, record):
-    return (settings["bm25"]["index"] == record["index"]["es_index"]
-            and settings["dense"]["collection"] == record["index"]["qdrant_collection"]
-            and (ROOT / settings["retrieval"]["corpus_path"]).resolve() == (ROOT / record["chunks_path"]).resolve())
+def load_reranking():
+    return yaml.safe_load((ROOT / "reranking/config.yaml").read_text(encoding="utf-8"))
 
 
-def flush(sha):
-    run("scripts/cache_admin.py", "flush", "--corpus-version", sha)
+def settings_mismatches(settings, reranking, record):
+    def field(config, *keys):
+        for key in keys:
+            if not isinstance(config, dict) or not isinstance(key, str):
+                return None
+            config = config.get(key)
+        return config
+
+    index = record["index"]
+    model = field(settings, "dense", "model")
+    dimension = field(settings, "dense", "supported_models", model, "dimension")
+    errors = []
+    for key, actual, expected in (
+        ("bm25.index", field(settings, "bm25", "index"), index["es_index"]),
+        ("dense.collection", field(settings, "dense", "collection"), index["qdrant_collection"]),
+        ("dense.model", model, index["dense_model"]),
+        ("dense.supported_models[dense.model].dimension", dimension, index["dimension"]),
+    ):
+        if type(actual) is not type(expected) or actual != expected:
+            errors.append(f"{key} không khớp bản duyệt")
+    for key, actual, expected in (
+        ("retrieval.corpus_path", field(settings, "retrieval", "corpus_path"), record["chunks_path"]),
+        ("dense.index_dir", field(settings, "dense", "index_dir"), index["index_dir"]),
+        ("parent_context.parents_file", field(reranking, "parent_context", "parents_file"), record["parents_path"]),
+    ):
+        try:
+            if isinstance(actual, str) and actual and (ROOT / actual).resolve() == (ROOT / expected).resolve():
+                continue
+        except (ValueError, OSError, RuntimeError):
+            pass
+        errors.append(f"{key} không trỏ tới đường dẫn đã duyệt")
+    return errors
+
+
+def activation_mismatches(record):
+    errors = []
+    for source in ("HEAD", "đĩa"):
+        configs = []
+        for path, load in (("retrieval/config.yaml", lambda: load_settings(DEFAULT_CONFIG_PATH)),
+                           ("reranking/config.yaml", load_reranking)):
+            try:
+                config = yaml.safe_load(git("show", f"HEAD:{path}")) if source == "HEAD" else load()
+            except (ValueError, TypeError, OSError, yaml.YAMLError, subprocess.CalledProcessError) as exc:
+                errors.append(f"{source}: không đọc được {path}: {exc}")
+                config = {}
+            configs.append(config)
+        errors.extend(f"{source}: {msg}" for msg in settings_mismatches(*configs, record))
+    for path_key, hash_key in (("chunks_path", "corpus_sha256"), ("parents_path", "parents_sha256")):
+        try:
+            if chunk_file_sha256(ROOT / record[path_key]) != record[hash_key]:
+                errors.append(f"{path_key}: {hash_key} không khớp bản duyệt")
+        except OSError as exc:
+            errors.append(f"Không đọc được {path_key} để kiểm tra {hash_key}: {exc}")
+    errors.extend(collection_mismatches(record))
+    return errors
 
 
 def prune(record):
@@ -449,13 +516,12 @@ def transition(args, record, active, config):
         record["activation_patch"] = patch_for(record)
         print(record["activation_patch"])
         if args.confirm:
-            head = yaml.safe_load(git("show", "HEAD:retrieval/config.yaml"))
-            if not all(matches(s, record) for s in (head, load_settings(DEFAULT_CONFIG_PATH))):
-                raise ValueError("Cấu hình trên HEAD hoặc trên đĩa chưa khớp bản vá")
-            if chunk_file_sha256(ROOT / record["chunks_path"]) != record["corpus_sha256"]:
-                raise ValueError("Kho trên đĩa không khớp bản duyệt")
-            flush(active["corpus_sha256"])
+            mismatches = activation_mismatches(record)
+            if mismatches:
+                raise ValueError("\n".join(mismatches))
             active["status"], record["status"] = "superseded", "active"
+            record["cache_invalidation"] = "api_restart_required"
+            print("Hãy khởi động lại API để xóa bộ nhớ đệm trong tiến trình API.")
     elif step == "prune":
         require(record, "superseded", "rejected")
         if not args.yes:
@@ -538,13 +604,14 @@ def execute(args, argv):
                 entry.update(result="error", error=str(exc))
                 raise
             finally:
-                record["history"].append(entry)
-                if args.command == "activate" and active and active["status"] == "superseded":
-                    active["history"].append({**entry, "result": "superseded"})
-                write(registry, dump(records))
-                report(record, releases.get(record["previous_release_id"]))
-                if active and active["status"] == "superseded":
-                    report(active, releases.get(active["previous_release_id"]))
+                if not (args.command == "activate" and args.confirm and entry["result"] == "error"):
+                    record["history"].append(entry)
+                    if args.command == "activate" and active and active["status"] == "superseded":
+                        active["history"].append({**entry, "result": "superseded"})
+                    write(registry, dump(records))
+                    report(record, releases.get(record["previous_release_id"]))
+                    if active and active["status"] == "superseded":
+                        report(active, releases.get(active["previous_release_id"]))
         if args.command == "stage":
             record["history"].append(entry)
             report(record, active)

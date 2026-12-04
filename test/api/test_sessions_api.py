@@ -8,6 +8,7 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 
+from api.export_openapi import SNAPSHOT
 from api.main import create_app
 from api.rate_limit import RateLimitRule
 from monitoring.structured_logger import StructuredLogger
@@ -65,6 +66,15 @@ def test_replay_completed_turns_in_order_including_cache_hit(api, manager, monke
             assert value == response[key]
         assert {"evidence", "citations", "disclaimer", "as_of_date", "as_of_date_source"} <= turn["display"].keys()
     assert json.loads(manager.store.list_turns(sid, now=manager.clock())[0].versions_json) == versions
+    stored_rows = manager.store.list_turns(sid, now=manager.clock())
+    for turn, row in zip(result["turns"], stored_rows, strict=True):
+        assert turn["versions"] == json.loads(row.versions_json)
+        assert set(turn["versions"]) == {"prompt_version", "corpus_version", "retrieval_config_version",
+                                         "threshold_config_version", "model"}
+    assert result["turns"][0]["versions"] == versions
+    spec = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
+    assert "versions" in spec["components"]["schemas"]["SessionTurn"]["required"]
+    assert "SessionTurnVersions" in spec["components"]["schemas"]
 
 
 @pytest.mark.req("FR7.1-AC3")

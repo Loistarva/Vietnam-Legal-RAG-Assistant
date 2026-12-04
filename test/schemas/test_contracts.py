@@ -44,6 +44,7 @@ from schemas.models import (
     SessionTurn,
     SessionTurnsRequest,
     SessionTurnsResponse,
+    SessionTurnVersions,
     StructuredRAGOutput,
     TokenUsage,
     export_json_schemas,
@@ -916,7 +917,13 @@ def test_week14_v1_0_contract_additions():
         asked_at="2026-12-01T00:00:00Z",
         question="Tuổi kết hôn?",
         display={"status": "SUCCESS"},
+        versions=SessionTurnVersions(prompt_version="v1.2", corpus_version="sha256:abc"),
     )
+    assert turn.versions.model is None
+    with pytest.raises(ValidationError):
+        SessionTurn(turn_index=1, query_id="q_1", asked_at="2026-12-01T00:00:00Z", question="Q?", display={})
+    with pytest.raises(ValidationError):
+        SessionTurnVersions(prompt_version="v1", extra_field="x")
     assert SessionTurnsResponse(session_id=sid, title="Tuổi kết hôn?", turns=[turn]).turns[0].turn_index == 1
     assert SessionDeleteRequest(session_id=sid).session_id == sid
 
