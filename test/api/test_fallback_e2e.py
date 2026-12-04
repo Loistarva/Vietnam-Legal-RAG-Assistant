@@ -122,11 +122,13 @@ def test_api_returns_fixed_vietnamese_error_without_leaking_proxy_details(
     assert body.error.retryable is expected_retryable
     assert body.answer is None
 
-    # Fixed Vietnamese message must never leak internal proxy URL, API key, or tier names
+    # Fixed Vietnamese message must never leak internal proxy URL, API key, or tier names.
+    # The port is checked in the message only: random IDs elsewhere in the JSON may contain "4000".
+    assert "4000" not in body.error.message
     raw_text = response.text
     for forbidden in (
         "secret-litellm.internal",
-        "4000",
+        "http://secret-litellm",
         "sk-proxy-secret-987654321",
         "legal-rag-primary",
         "legal-rag-fallback",
