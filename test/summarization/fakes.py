@@ -9,7 +9,7 @@ class FakeJsonGateway:
     ollama_version = "synthetic"
 
     def __init__(self, *, defect=None):
-        self.config = SimpleNamespace(num_ctx=32768, num_predict=2048, model="synthetic")
+        self.config = SimpleNamespace(num_ctx=32768, num_predict=4096, model="synthetic")
         self.tasks = []
         self.defect = defect
 

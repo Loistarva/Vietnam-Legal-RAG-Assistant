@@ -10,8 +10,8 @@ from summarization.context_planner import token_upper_bound
 from summarization.errors import SummaryError
 from summarization.parser import sha256
 
-PROMPT_VERSION = "judgment_summary_v2"
-PROMPT_PATH = ROOT / "generation/prompts/summarization/judgment_summary_v2.md"
+PROMPT_VERSION = "judgment_summary_v3"
+PROMPT_PATH = ROOT / "generation/prompts/summarization/judgment_summary_v3.md"
 PROFILE_PATH = ROOT / "configs/profiles/family_judgment_v1.yaml"
 KNOWN_TASKS = ("extract", "inventory", "generate", "combined", "verify", "sections", "repair")
 

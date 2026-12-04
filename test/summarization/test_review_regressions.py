@@ -471,7 +471,7 @@ def test_generate_payload_includes_sections_and_field_assignments_and_routes_mis
     assert len(response.summary.court_reasoning.items) == 1
     assert len(response.summary.decision.items) == 2
     assert response.provenance["reassigned_item_count"] == 4
-    assert response.provenance["prompt_version"] == "judgment_summary_v2"
+    assert response.provenance["prompt_version"] == "judgment_summary_v3"
 
 
 @pytest.mark.req("FR10.6")
@@ -586,11 +586,12 @@ def test_contradictory_verifier_verdict_is_fail_closed_and_traced():
     assert len(unsupported_targets) == len(set(unsupported_targets))
 
 
-def test_summarization_prompt_bumped_to_v2_while_v1_archived():
-    assert PROMPT_VERSION == "judgment_summary_v2"
-    assert PROMPT_PATH.name == "judgment_summary_v2.md"
+def test_summarization_prompt_bumped_to_v3_while_v1_and_v2_archived():
+    assert PROMPT_VERSION == "judgment_summary_v3"
+    assert PROMPT_PATH.name == "judgment_summary_v3.md"
     assert PROMPT_PATH.is_file()
     assert (PROMPT_PATH.parent / "judgment_summary_v1.md").is_file()
+    assert (PROMPT_PATH.parent / "judgment_summary_v2.md").is_file()
 
 
 @pytest.mark.req("FR10.6")
