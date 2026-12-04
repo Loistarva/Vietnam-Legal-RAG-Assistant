@@ -24,14 +24,18 @@ from schemas.models import ErrorCode, EventStage, LogEvent
 
 SAFE_METADATA_KEYS = frozenset({
     "attempt", "regeneration_reason", "repair_notes_version",
-    "action", "as_of_date", "as_of_date_source", "candidate_count", "candidate_source", "citation_count",
-    "corpus_hash", "corpus_version", "done_reason", "error_type", "evidence_count", "fast_path", "grounding_status",
-    "http_status", "invalid_indices", "kept_count", "llm_calls", "matched_rule_id", "min_evidence_score",
-    "min_top1_score", "model", "model_digest", "missing_facts", "catalog_version", "generic_clarification", "dropped_count",
-    "parse_status", "policy_version", "prompt_version", "reason", "reason_code", "request_id", "rerank_top_k",
-    "retrieval_config_version", "retryable", "route", "run_mode", "session_id", "status", "threshold_config_version",
-    "token_input", "token_output", "top1_score", "total_chars", "total_ms", "transport", "truncated",
-    "ttft_model_ms", "violation_codes",
+    "action", "as_of_date", "as_of_date_source", "cache_backend", "cache_key_prefix", "cache_layer",
+    "candidate_count", "candidate_source", "catalog_version", "citation_count", "clarification_round",
+    "client_hash", "corpus_hash", "corpus_version", "cost_usd", "document_count", "done_reason",
+    "dropped_count", "error_type", "evidence_count", "fallback", "fallback_status", "fast_path",
+    "filter_fields", "generic_clarification", "grounding_status", "http_status", "invalid_indices",
+    "kept_count", "llm_calls", "matched_rule_id", "max_evidence", "min_evidence_score", "min_top1_score",
+    "mmr_applied", "mmr_lambda", "mmr_replaced_count", "mmr_selected_count", "model", "model_digest",
+    "missing_facts", "parse_status", "pii_masked", "policy_version", "prompt_version", "rate_limit_scope",
+    "reason", "reason_code", "request_id", "rerank_output_k", "rerank_top_k", "retrieval_config_version",
+    "retry_after_seconds", "retryable", "route", "run_mode", "session_hash", "session_id", "status",
+    "threshold_config_version", "token_input", "token_output", "top1_score", "total_chars", "total_ms",
+    "transport", "truncated", "ttft_model_ms", "turn_index", "violation_codes",
 })
 
 

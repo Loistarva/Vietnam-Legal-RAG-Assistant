@@ -94,3 +94,12 @@ def test_debug_is_explicit_and_still_redacted(tmp_path):
         assert logger.flush()
     data = json.loads(path.read_text("utf8"))
     assert data["masked_metadata"] == {"query": "Contact [EMAIL]"}
+
+
+@pytest.mark.req("FR9.9")
+def test_safe_metadata_keys_synced_with_orchestration_events():
+    from monitoring.structured_logger import SAFE_METADATA_KEYS as LOGGER_SAFE_KEYS
+    from orchestration.events import SAFE_METADATA_KEYS as EVENTS_SAFE_KEYS
+
+    missing = EVENTS_SAFE_KEYS - LOGGER_SAFE_KEYS
+    assert not missing, f"StructuredLogger missing orchestration metadata keys: {sorted(missing)}"

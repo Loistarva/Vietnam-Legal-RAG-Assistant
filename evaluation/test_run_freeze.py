@@ -5,12 +5,13 @@ import hashlib
 import json
 import subprocess
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any, Iterable, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 QUESTIONS_MANIFEST = ROOT / "docs" / "test_questions_freeze.json"
 GOLD_MANIFEST = ROOT / "docs" / "test_gold_freeze.json"
 RUN_CONFIG_MANIFEST = ROOT / "docs" / "test_run_config_freeze.json"
+CONSUMED_TEST_SETS = ROOT / "docs" / "freezes" / "consumed_test_sets.json"
 RESULTS_DIRS = ("evaluation/results", "retrieval/results")
 
 
@@ -28,6 +29,52 @@ def _canonical_sha256(value: Any) -> str:
         + "\n"
     )
     return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+
+
+def load_consumed_test_sets(path: Path | None = None) -> list[dict]:
+    registry = _read_json(CONSUMED_TEST_SETS if path is None else path)
+    if (
+        not isinstance(registry, dict)
+        or registry.get("schema") != "consumed_test_sets_v1"
+        or not isinstance(registry.get("sets"), list)
+    ):
+        raise ValueError("Danh sách tập Test đã dùng không đúng định dạng.")
+    for entry in registry["sets"]:
+        if (
+            not isinstance(entry, dict)
+            or not isinstance(entry.get("test_set"), str)
+            or not entry["test_set"]
+            or not isinstance(entry.get("questions_sha256"), str)
+            or not entry["questions_sha256"]
+            or not isinstance(entry.get("test_ids"), list)
+            or not all(isinstance(qid, str) and qid for qid in entry["test_ids"])
+        ):
+            raise ValueError("Bản ghi tập Test đã dùng không đúng định dạng.")
+    return registry["sets"]
+
+
+def require_test_set_not_consumed(question_sha256: str, query_ids: Iterable[str] = ()) -> None:
+    requested_ids = set(query_ids)
+    for entry in load_consumed_test_sets():
+        matches = [qid for qid in entry["test_ids"] if qid in requested_ids]
+        if question_sha256 == entry["questions_sha256"] or matches:
+            detail = f" (ID trùng: {', '.join(matches[:5])})" if matches else ""
+            raise ValueError(f"D-12: Tập {entry['test_set']} đã dùng cho lượt official{detail}.")
+
+
+def require_queries_not_consumed(rows: Sequence[Any]) -> None:
+    """D-12 guard for every entry point that runs retrieval or a model on benchmark rows.
+
+    Checks the canonical hash of the whole file and each row ID (``id`` or ``query_id``),
+    whatever the file name or ``split`` label says.
+    """
+    ids = []
+    for row in rows:
+        if isinstance(row, dict):
+            qid = row.get("id") or row.get("query_id")
+            if isinstance(qid, str) and qid.strip():
+                ids.append(qid.strip())
+    require_test_set_not_consumed(_canonical_sha256(list(rows)), ids)
 
 
 def _file_sha256(path: Path) -> str:
@@ -132,7 +179,7 @@ def _require_committed(paths: Sequence[Path]) -> str:
     return head.stdout.strip()
 
 
-def verify_test_run(
+def check_test_freeze_hashes(
     queries_path: Path,
     ground_truth_path: Path,
     chunks_path: Path,
@@ -141,8 +188,7 @@ def verify_test_run(
     top_k: int,
     methods: Sequence[str],
 ) -> str:
-    """Verify frozen Test data/config and return the commit that locks them."""
-    manifest_paths = (QUESTIONS_MANIFEST, GOLD_MANIFEST, RUN_CONFIG_MANIFEST)
+    """Validate the freeze manifests and return the canonical question hash."""
     queries = _read_json(queries_path)
     ground_truth = _read_json(ground_truth_path)
     if not isinstance(queries, list) or not queries:
@@ -207,8 +253,35 @@ def verify_test_run(
     if run_manifest.get("top_k") != top_k or run_manifest.get("methods") != list(methods):
         raise ValueError("top_k hoặc danh sách phương pháp khác cấu hình Test đã khóa.")
 
+    return question_hash
+
+
+def verify_test_run(
+    queries_path: Path,
+    ground_truth_path: Path,
+    chunks_path: Path,
+    retrieval_config_path: Path,
+    reranking_config_path: Path,
+    top_k: int,
+    methods: Sequence[str],
+    *,
+    require_unconsumed: bool = True,
+) -> str:
+    """Verify a frozen Test set and return the commit that locks it.
+
+    ``require_unconsumed=False`` is only for read-only scoring of saved results: it keeps
+    the hash and commit checks but does not apply the D-12 rerun block.
+    """
+    question_hash = check_test_freeze_hashes(
+        queries_path, ground_truth_path, chunks_path, retrieval_config_path,
+        reranking_config_path, top_k, methods,
+    )
+    if require_unconsumed:
+        require_test_set_not_consumed(question_hash, _read_json(QUESTIONS_MANIFEST)["test_ids"])
     return _require_committed((
-        *manifest_paths,
+        QUESTIONS_MANIFEST,
+        GOLD_MANIFEST,
+        RUN_CONFIG_MANIFEST,
         queries_path,
         ground_truth_path,
         chunks_path,

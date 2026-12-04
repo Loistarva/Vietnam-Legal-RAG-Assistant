@@ -57,6 +57,7 @@ def main() -> None:
         ROOT_DIR / "reranking" / "config.yaml",
         args.top_k,
         METHODS,
+        require_unconsumed=False,  # scores saved results only; no retrieval or model run
     )
     parent_by_chunk = load_parent_ids(args.chunks)
     report_metadata = build_report_metadata(

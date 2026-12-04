@@ -26,7 +26,11 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from evaluation.test_run_freeze import _canonical_sha256, _file_sha256  # noqa: E402
+from evaluation.test_run_freeze import (  # noqa: E402
+    _canonical_sha256,
+    _file_sha256,
+    require_queries_not_consumed,
+)
 from orchestration.rag_pipeline import PrecomputedRerankedSource  # noqa: E402
 from reranking.reranker import build_reranker, load_reranker_config  # noqa: E402
 from retrieval.settings import load_settings  # noqa: E402
@@ -379,6 +383,10 @@ def verify_phase(output: Path, paths: Inputs, reranked: bool) -> dict:
 
 def run_phase(paths: Inputs, output: Path, approval_path: Path, args: argparse.Namespace, *, reranked: bool) -> None:
     queries, snapshot = check_inputs(paths)
+    try:
+        require_queries_not_consumed(queries)  # D-12: no new retrieval run on a consumed Test set
+    except ValueError as exc:
+        raise PrecomputeError(str(exc)) from exc
     state = git_state(output)
     approval = read_json(approval_path)
     validate_approval(approval, snapshot, state)
