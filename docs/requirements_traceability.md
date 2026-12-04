@@ -6,7 +6,9 @@ Trạng thái: **Có** = đã hiện thực và có bằng chứng · **Một ph
 
 **Cập nhật có phạm vi Dev 4 ngày 29/11/2026:** đã tích hợp kết quả A/B Test 30 qua PR #73 trên nhánh Dev 4 (`e7c4ac79`); [receipt kiểm metadata](../reports/week12/test30/dev4_acceptance.json), [handoff](../reports/week12/dev4_handoff.md). Các dòng liên quan bên dưới phân biệt code/test hiện hành với trace lịch sử và điểm người chấm. Bảng đếm tổng quan phía dưới vẫn là snapshot nền, chưa phải tổng kết nghiệm thu toàn Sprint 12.
 
-Trạng thái được đánh giá theo câu yêu cầu và tiêu chí chấp nhận của SRS 2.1.2 / 2.1.3 (kế thừa cho khối Q&A) và SRS 2.2.0 (`Proposed` cho khối Tóm tắt bản án), đối chiếu với code và test hiện có. Test chưa gắn marker theo mã tiêu chí (`-ACk`), nên một vài tiêu chí của yêu cầu ghi *Có* có thể chưa có test riêng; việc gắn marker (NFR6.2) sẽ làm lộ các chỗ này.
+Trạng thái được đánh giá theo câu yêu cầu và tiêu chí chấp nhận của SRS 2.1.2 / 2.1.3 (kế thừa cho khối Q&A) và SRS 2.2.0 (`Proposed` cho khối Tóm tắt bản án), đối chiếu với code và test hiện có. Snapshot Q&A chưa có đầy đủ marker tiêu chí (`-ACk`); một vài tiêu chí của yêu cầu ghi *Có* có thể chưa có test riêng. Khối summary có marker req và một số marker AC, vẫn phải kiểm giới hạn của từng bằng chứng thay vì suy cả AC đã nghiệm thu.
+
+**Cập nhật Summarization ngày 04/12/2026:** riêng FR10/NFR10 đối chiếu nhánh `feature/Legal-Judgment-Summarization` trên nền `2fb7175c` và bản vá LONG_PATH đi kèm tài liệu này, **không khẳng định đã merge vào testing**. “Một phần” nghĩa có code/test offline, còn thiếu tích hợp, bằng chứng live hoặc nghiệm thu ghi ở từng dòng. Snapshot GĐ1–GĐ3/Q&A vẫn là lịch sử. Summary dùng contract `week12_v1.0` tường minh, default Q&A vẫn `week10_v1.1`. Xem [handoff Dev 2](legal_summarization_dev2_handoff.md) để lấy SHA bàn giao/kết quả kiểm tra/cổng nghiệm thu. SRS/BRD Proposed không được tự chuyển thành Approved bởi ma trận này.
 
 ## Tóm tắt theo giai đoạn
 
@@ -15,7 +17,7 @@ Trạng thái được đánh giá theo câu yêu cầu và tiêu chí chấp nh
 | GĐ1 | 38 | 22 | 1 | Lõi RAG, Gate cấu trúc, kho văn bản, đánh giá lô đã có. Còn chấm mù A/B (NFR1.1, FR9.3–FR9.6), máy tham chiếu latency, Top-10 sau reranker, vài tiêu chí truy vết (FR2.4-AC4, FR2.11, FR4.1-AC2), nhãn hiệu lực tại `as_of_date` (FR4.3-AC2, hạ từ Có ở bản 2.1.2). |
 | GĐ2 | 1 | 8 | 25 | Contract API có (`week10_v1.0`); router chưa nối (FR1.9); chưa có API, UI trên `testing`, log, che PII, hỏi lại. |
 | GĐ3 | 0 | 0 | 18 | Chưa bắt đầu; mỗi khối cần feature spec trước (SRS mục 11). |
-| Sprint 12 (Tóm tắt bản án) | 0 | 0 | 12 | Đã đặc tả `FR10.1`–`FR10.8` và `NFR10.1`–`NFR10.4` trong SRS 2.2.0 (`Proposed`); chờ triển khai contract `week12_v1.0` và pipeline `summarization/`. |
+| Sprint 13 (Tóm tắt bản án; SRS còn ghi Sprint 12) | 0 | 12 | 0 | Có code/test trên nhánh legal cho 12 yêu cầu; còn review/CI/merge, live dài, dữ liệu/gold, official và nghiệm thu. Không tính là 12 yêu cầu Done. |
 
 Tổng 125 yêu cầu (113 yêu cầu Q&A đếm theo cột GĐ của SRS + 12 yêu cầu `FR10.1`–`FR10.8`, `NFR10.1`–`NFR10.4` cho Sprint 12). Năm yêu cầu có hai giai đoạn (FR3.1, FR6.1, FR8.9, IR1.7, IR2.4) được đếm ở giai đoạn đầu; "Một phần" ở đó có thể là phần của giai đoạn sau chưa có.
 
@@ -37,14 +39,14 @@ Tổng 125 yêu cầu (113 yêu cầu Q&A đếm theo cột GĐ của SRS + 12 y
 | BO-05 Thời gian tới câu trả lời, p50 / p95 (Run B v1.2) | Dev30 | 31,8 s / 50,3 s | `results_metrics.json` | Chưa có máy tham chiếu; Run A chạy máy khác (manifest `platform` khác) |
 | BO-06 Câu khuyến cáo | Dev30 A / B | 30/30 / 30/30 | file kết quả | Đạt |
 | BO-07 Chi phí / câu | Dev30 | 0 USD (local) | `results_metrics.json` | Đạt |
-| BO-JS-01 Tóm tắt bản án API & Streamlit UI không hồi quy Q&A | Sprint 12 | Chưa có | Chưa triển khai (`FR10.8`) | Mục tiêu vận hành ổn định; 100% test hồi quy Q&A PASS |
+| BO-JS-01 API & Streamlit UI không hồi quy Q&A | Sprint 13, nhánh legal | Có code/test offline; chưa nghiệm thu live | `test/api/test_summarize.py`, `test/frontend/test_summary_panel.py`; [handoff](legal_summarization_dev2_handoff.md) | Còn CI/merge và vận hành API/UI trên model thật |
 | BO-JS-02 Thời gian trích xuất 5 nhóm thông tin cốt lõi | Usability Test | Chưa có | Chưa đo (`FR10.5`, `FR10.8`) | Mục tiêu giảm ≥ 40% so với đọc toàn văn |
-| BO-JS-03 Factual Accuracy & Acceptance Rate | Test (20 bản án freeze) | Chưa có | Chưa triển khai (`NFR10.1`) | Mục tiêu $FA \ge 90\%$ (micro-average + macro-average) kèm $AR$; $AR = 0\% \Rightarrow \text{FAIL}$ |
-| BO-JS-04 Critical-fact Omission Rate | Test (20 bản án freeze) | Chưa có | Chưa triển khai (`FR10.4`, `NFR10.1`) | Mục tiêu $CFO < 10\%$ trên toàn bộ $N_{\text{total}}$ bản án (tách thêm trên Accepted) |
+| BO-JS-03 Factual Accuracy & Acceptance Rate | Test (20 bản án freeze) | Chưa đo official | `summarization/evaluation.py`, `test/summarization/test_manifest.py`; còn phiếu độc lập | FA >=90% micro/macro; báo AR, AR=0 không đạt |
+| BO-JS-04 Critical-fact Omission Rate | Test (20 bản án freeze) | Chưa đo official | Evaluator có mẫu số toàn Test/accepted và tính failed docs là omitted; chưa có phiếu thật | CFO <10% toàn Test; báo riêng accepted |
 | BO-JS-05 Expert Quality Score | Test (20 bản án freeze) | Chưa có | Chưa chấm (`FR10.6`, `NFR10.1`) | Mục tiêu $\ge 4,0 / 5,0$ theo rubric 5 tiêu chí + Hard Gate ($\le 2,0$ nếu sai/thiếu quyết định) |
-| BO-JS-06 Decision Accuracy & Decision Coverage | Dev (10) + Test (20) | Chưa có | Chưa triển khai (`FR10.2`, `FR10.7`, `NFR10.1`) | Mục tiêu $DA = 100\%$ (theo doc phát hành) / $DC = 100\%$ (theo mục quyết định) |
-| BO-JS-07 Tỷ lệ mục `PRESENT` có `source_refs` đúng tới `Pxxx_yyy` | Dev (10) + Test (20) | Chưa có | Chưa triển khai (`FR10.1`, `FR10.5`) | Mục tiêu 100% |
-| BO-JS-08 Rò rỉ PII bản án trong log & hồi quy Q&A | Bộ test PII & CI Q&A | Chưa có | Chưa triển khai (`NFR10.3`, `FR10.8`) | Mục tiêu 0 rò rỉ; 100% test Q&A PASS |
+| BO-JS-06 Decision Accuracy & Coverage | Dev (10) + Test (20) | Chưa đo official | Protected decision, inventory, Gate và evaluator có code/test; còn gold/phiếu thật | DA/DC=100% theo mẫu số đã khóa |
+| BO-JS-07 Source validity của mục PRESENT | Dev (10) + Test (20) | Chưa đo trên bộ thật | Kiểm paragraph/offset/quote có test; còn kiểm nhận nguồn thực | Mục tiêu 100% |
+| BO-JS-08 PII trong log & hồi quy Q&A | Test synthetic + CI | Có kiểm thử offline; chưa nghiệm thu môi trường thật | `test/summarization/test_pipeline.py`, API/orchestration tests; xem kết quả tại handoff | 0 rò rỉ, hồi quy Q&A PASS tại SHA bàn giao |
 
 ## Contract so với SRS mục 5
 
@@ -62,9 +64,9 @@ Quyết định contract được cập nhật theo [review của Owner Contract
 | `AskResponse.session_id`, stage `session` | khi FR7.2 | Dự kiến | |
 | Endpoint liệt kê, lấy, xóa phiên | khi FR7.5 | Proposed | SRS 2.1.3, chờ D-14. |
 | `ErrorCode` thêm `RATE_LIMITED` (HTTP 429) | khi NFR3.2 | Dự kiến | |
-| Nhóm 1 Summarization: `ParsedDocument`, `SectionedDocument`, `ContextPlan` (`schemas/models.py`) | `week12_v1.0` | Dự kiến | Owner: Dev 3 (`FR10.1`–`FR10.3`); Consumer: `summarization/parser.py`, `section_identifier.py`, `context_planner.py`. |
-| Nhóm 2 Summarization: `FactLedger`, `StructuredSummary`, `VerificationReport` (`schemas/models.py`) | `week12_v1.0` | Dự kiến | Owner: Dev 3 (`FR10.4`–`FR10.7`); Consumer: `summarization/structured_summarizer.py`, `checklist_qa.py`, `release_gate.py`. |
-| Nhóm 3 Summarization: `SummarizationResponse`, mở rộng `ErrorCode` (`UNSUPPORTED_FILE_TYPE`, `FILE_TOO_LARGE`, `EMPTY_DOCUMENT`, `DOCUMENT_PARSE_FAILED`, `OCR_REQUIRED`, `UNSUPPORTED_DOCUMENT_TYPE`, `DECISION_NOT_FOUND`, `DOCUMENT_LIMIT_EXCEEDED`, `SUMMARY_GENERATION_FAILED`, `SUMMARY_QA_FAILED`) & `EventStage` (`summarization_*`) trong `schemas/models.py` | `week12_v1.0` | Dự kiến | Owner: Dev 3 (`FR10.8`, `NFR10.2`); Consumer: `api/`, `orchestration/summarization_service.py`, `monitoring/`. |
+| Nhóm 1 Summarization: `ParsedDocument`, `SectionedDocument`, `ContextPlan` (`schemas/models.py`) | `week12_v1.0` | Có trên nhánh legal | `schemas/models.py`, `schemas/generated/`, `test/summarization/test_schema_contract_audit.py`; chưa khẳng định merge testing. Consumers ở `summarization/`, `orchestration/summarization_service.py`, API/UI. |
+| Nhóm 2 Summarization: `FactLedger`, `StructuredSummary`, `VerificationReport` (`schemas/models.py`) | `week12_v1.0` | Có trên nhánh legal | `schemas/models.py`, `schemas/generated/`, `test/summarization/test_schema_contract_audit.py`; chưa khẳng định merge testing. Consumers ở `summarization/`, `orchestration/summarization_service.py`, API/UI. |
+| Nhóm 3 Summarization: `SummarizationResponse`, mở rộng `ErrorCode` (`UNSUPPORTED_FILE_TYPE`, `FILE_TOO_LARGE`, `EMPTY_DOCUMENT`, `DOCUMENT_PARSE_FAILED`, `OCR_REQUIRED`, `UNSUPPORTED_DOCUMENT_TYPE`, `DECISION_NOT_FOUND`, `DOCUMENT_LIMIT_EXCEEDED`, `SUMMARY_GENERATION_FAILED`, `SUMMARY_QA_FAILED`) & `EventStage` (`summarization_*`) trong `schemas/models.py` | `week12_v1.0` | Có trên nhánh legal | `schemas/models.py`, `schemas/generated/`, `test/summarization/test_schema_contract_audit.py`; chưa khẳng định merge testing. Consumers ở `summarization/`, `orchestration/summarization_service.py`, API/UI. |
 
 Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key trả 401 (đang 403); từ chối của Confidence Filter trả `grounding_status = NOT_RUN` (đang `ABSTAIN`). Lớp API cần kiểm tra giới hạn 2.000 ký tự trước pipeline (FR1.7) và trả body `ApiError` cho 401/422, gồm cả lỗi validation của FastAPI (IR2.1-AC2, IR2.2-AC1); các AC này chưa được xác nhận trên ảnh chụp `testing`. Bảng mã chi tiết → `error_code` (SRS 5.3.5) xếp `LLM_OUTPUT_TRUNCATED` và `LLM_OUTPUT_RAW_TEXT` vào `JSON_INVALID`; PR #55 đang xếp hai mã này vào `GROUNDING_FAIL`.
 
@@ -205,14 +207,14 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 
 | Mã | Trạng thái | Bằng chứng | Ghi chú |
 | --- | --- | --- | --- |
-| FR10.1 | Chưa | — | Chờ `week12_v1.0` (`ParsedDocument`) và `summarization/parser.py` (tách riêng kiểm tra `%PDF-` cho PDF và UTF-8 BOM/non-BOM cho TXT). |
-| FR10.2 | Chưa | — | Chờ `SectionedDocument` (`protected=true` cho `DECISION`) và `summarization/section_identifier.py`. |
-| FR10.3 | Chưa | — | Chờ `ContextPlan` và `summarization/context_planner.py`. |
-| FR10.4 | Chưa | — | Chờ `FactLedger`, profile `family_judgment_v1` và `summarization/fact_extractor.py`. |
-| FR10.5 | Chưa | — | Chờ `StructuredSummary`, prompt `judgment_summary_v1` và `summarization/structured_summarizer.py`. |
-| FR10.6 | Chưa | — | Chờ `VerificationReport` và `summarization/checklist_qa.py`. |
-| FR10.7 | Chưa | — | Chờ `summarization/release_gate.py`, `summarization/repair.py` và kết quả `SUMMARY_QA_FAILED` (HTTP 200). |
-| FR10.8 | Chưa | — | Chờ `SummarizationResponse`, endpoint `POST /api/v1/summarize`, đồng bộ `api/openapi.json` và tab Streamlit UI. |
+| FR10.1 | Một phần | `summarization/parser.py`; `test/summarization/test_pipeline.py`, `test_review_regressions.py` | PDF text/TXT UTF-8/BOM, hashes/NFC/offsets, scan/logo và limits có test. Còn PDF Dev thực tế/read order/coverage, review dữ liệu và merge. |
+| FR10.2 | Một phần | `summarization/section_identifier.py`; fallback/heading/protected-decision regressions | Rule-first và bounded fallback có code/test; không xóa DECISION đã bảo vệ. Còn độ chính xác phân đoạn trên Dev thật. |
+| FR10.3 | Một phần | `summarization/context_planner.py`, `runtime.py`; regression markers FR10.3-AC1/AC2/AC3 | Tính cả JSON metadata/escaping, chung source envelope extract/inventory; test coverage/context/calls cap. Còn tokenizer/server context và LONG_PATH live ở SHA cuối. |
+| FR10.4 | Một phần | `orchestration/summarization_service.py`, `schemas/models.py`, profile family_judgment_v1; pipeline/routing regressions | Batch extraction + ledger có assertion_type/importance/source refs, ID riêng. Còn đo giữ phủ định/điều kiện/mâu thuẫn và gold thật; không có module fact_extractor riêng. |
+| FR10.5 | Một phần | `summarization/field_routing.py`, `generation/prompts/summarization/judgment_summary_v2.md`; schema audit/routing tests | Năm trường, định tuyến ledger/section, anyOf tự đủ; giữ v1 cho provenance. Có ghi nhận smoke ngắn PASS lịch sử; cần live lại SHA bàn giao và chấm chất lượng. |
+| FR10.6 | Một phần | `summarization/checklist_qa.py`, `orchestration/summarization_service.py`; semantic/coverage/contradiction regressions | Deterministic QA, inventory độc lập và fail-closed có test synthetic. Còn mutation verifier thật, false positives/misses, source validity, DA/DC trên gold. |
+| FR10.7 | Một phần | `summarization/release_gate.py`; test_gate/test_pipeline, repair/reverify regressions, API tests | Gate chặn draft, repair <=1 đúng scope, kiểm lại QA; lỗi hạ tầng giữ nguyên. Còn live repair/reverify và fault ở SHA cuối. |
+| FR10.8 | Một phần | `api/routes/summarize.py`, `api/openapi.json`, `frontend/components/summary_panel.py`; API và frontend tests | Auth/multipart/error/5 trường/source panel/slot riêng có test. Còn API/UI live, đo tài nguyên chung, CI/review/merge. Fake Q&A không chứng minh GPU concurrency. |
 
 ## IR. Giao diện
 
@@ -252,7 +254,7 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | NFR7.2 | Một phần | `test/monitoring/test_structured_logger.py` (`NFR7.2-AC1`), `docs/privacy/logging_policy.md` | AC1 kiểm tra log JSONL không lưu nội dung thô/PII và ghi rõ giới hạn pattern masking. |
 | NFR7.3 | Chưa | — | |
 | NFR8.1 | Chưa | — | |
-| NFR10.1 | Chưa | — | Đo `Factual Accuracy` ($FA \ge 90\%$ micro-average + macro-average, hợp nhất không trùng `Factual Consistency`) kèm `Acceptance Rate` ($AR = 0\% \Rightarrow \text{FAIL}$), `Critical-fact Omission Rate` ($CFO < 10\%$ trên toàn bộ $N_{\text{total}}$), `Decision Accuracy`/`Coverage` (100%) và `Expert Quality` theo rubric 5 tiêu chí + Hard Gate. |
-| NFR10.2 | Chưa | — | Chờ giới hạn token budget, `max_llm_calls`, timeout và stage `summarization_*` trong `LogEvent`. |
-| NFR10.3 | Chưa | — | Chờ `data/judgment_benchmark/` ẩn danh PII toàn bộ 30 bản án (`BR-JS-09`) và kiểm thử không log PII. |
-| NFR10.4 | Chưa | — | Chờ mở rộng `validate_run_manifest()` theo nhánh `task_type = "legal_judgment_summarization"` trong `model_gateway/run_metadata.py` (kiểm tra `official=True`: `temperature == 0.0`, `max_retries <= 1`, `max_repair_attempts <= 1`, `allow_model_fallback: false`, `profile_sha256`, `dataset_sha256` cùng provenance chuẩn `git_*`/`runtime`/`hardware`/`config_hashes`). |
+| NFR10.1 | Một phần | `summarization/evaluation.py`; `test/summarization/test_manifest.py`, `test_cli.py` | Có metric/count/hard gate, failed docs vẫn trong mẫu số; chưa có 20 Test/gold/official/reviewer/usability. quality_target_met của evaluator không thay toàn bộ nghiệm thu. |
+| NFR10.2 | Một phần | `summarization/runtime.py`, `config.py`; test_call_context_and_deadline_caps_fail_closed và gateway provenance tests | Có context/token/call/deadline caps và log an toàn; còn đo latency/tokens/RAM/VRAM/cold-warm/context reload trên máy Dev 2. |
+| NFR10.3 | Một phần | Parser/API không lưu upload mặc định; test_release_live_interface_without_network_and_no_raw_logs và UI/API tests | Có kiểm không lộ raw sources trong log/draft synthetic. Còn ẩn danh/review đủ 30 bản, kiểm log/artifact và quyền sử dụng trên môi trường thật. |
+| NFR10.4 | Một phần | `summarization/manifest.py`, task dispatch `model_gateway/run_metadata.py`, `scripts/run_judgment_summarization.py`; manifest/checker/CLI tests | Có preflight/official policy/hash/freeze/immutable run/checker/evaluator provenance. Còn clean pushed SHA/CI, approval thật, freeze và official A/B/C; không tự ký thay reviewer. |

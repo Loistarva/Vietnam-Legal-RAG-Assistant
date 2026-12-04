@@ -8,7 +8,7 @@ from schemas.models import (
 )
 from summarization.checklist_qa import check_ledger, deterministic_qa, issue, report, valid_ref
 from summarization.config import SummaryConfig
-from summarization.context_planner import plan_context
+from summarization.context_planner import plan_context, source_payload
 from summarization.errors import SummaryError
 from summarization.field_routing import group_facts_by_field, route_summary_items_by_ledger
 from summarization.parser import parse_document, sha256
@@ -110,8 +110,7 @@ class SummarizationService:
             ledger = FactLedger(facts=[])
         else:
             for batch in plan.batches:
-                payload = {"sources": [r.model_dump() for r in batch.sources],
-                           "sections": {r.paragraph_id: section_map[r.paragraph_id] for r in batch.sources}}
+                payload = source_payload(batch.sources, section_map)
                 ledger_part = caller.call("extract", payload, FactLedger)
                 if check_ledger(ledger_part, doc, batch.sources):
                     raise SummaryError("SUMMARY_GENERATION_FAILED")
@@ -141,8 +140,7 @@ class SummarizationService:
         started = begin("summarization_verify")
         # Inventory never sees the generated ledger or summary.
         for batch in plan.batches:
-            inv = caller.call("inventory", {"sources": [s.model_dump() for s in batch.sources],
-                              "sections": {r.paragraph_id: section_map[r.paragraph_id] for r in batch.sources}}, InventoryResult)
+            inv = caller.call("inventory", source_payload(batch.sources, section_map), InventoryResult)
             if check_ledger(FactLedger(facts=inv.facts), doc, batch.sources):
                 raise SummaryError("SUMMARY_GENERATION_FAILED")
             for i, fact in enumerate(inv.facts):

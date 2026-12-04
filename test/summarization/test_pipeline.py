@@ -52,6 +52,7 @@ def test_parser_rejections(raw, media, code):
         parse_document(raw, media, SummaryConfig())
 
 
+@pytest.mark.req("NFR10.3")
 def test_release_live_interface_without_network_and_no_raw_logs():
     response, gateway = run()
     assert response.status == "PASS"
@@ -70,6 +71,7 @@ def test_blocking_issues_never_expose_summary(defect):
     assert response.summary is None and response.sources == []
 
 
+@pytest.mark.req("FR10.7-AC2")
 def test_number_mutation_gets_exactly_one_scoped_repair_and_full_reverification():
     response, gateway = run("number")
     assert response.status == "PASS"
@@ -88,7 +90,8 @@ def test_repair_disabled_blocks_instead_of_returning_draft():
 def test_long_plan_preserves_every_character_and_ids():
     cfg = SummaryConfig(batch_bytes=128)
     doc = identify_sections(parse_document(FIXTURE.read_bytes(), "text/plain", cfg))
-    plan = plan_context(doc, cfg, fixed_prompt_bytes=cfg.context_tokens - cfg.output_tokens - cfg.safety_tokens - 128)
+    # The context allowance includes source IDs/offsets and sections, not just 128 text bytes.
+    plan = plan_context(doc, cfg, fixed_prompt_bytes=cfg.context_tokens - cfg.output_tokens - cfg.safety_tokens - 512)
     assert plan.path == "LONG_PATH"
     for p in doc.paragraphs:
         refs = [r for b in plan.batches for r in b.sources if r.paragraph_id == p.paragraph_id]
@@ -99,6 +102,8 @@ def test_long_plan_preserves_every_character_and_ids():
     assert response.provenance["path"] == "FAST_PATH"
 
 
+@pytest.mark.req("NFR10.2")
+@pytest.mark.req("FR10.3-AC3")
 def test_call_context_and_deadline_caps_fail_closed():
     with pytest.raises(SummaryError, match="DOCUMENT_LIMIT_EXCEEDED"):
         run(max_llm_calls=1)

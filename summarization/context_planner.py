@@ -16,15 +16,27 @@ def token_upper_bound(text: str) -> int:
     return len(text.encode("utf-8"))
 
 
+def source_payload(sources: list[SourceRef], sections: dict[str, str]) -> dict:
+    """The exact source envelope used by extraction and independent inventory."""
+    return {"sources": [r.model_dump() for r in sources],
+            "sections": {r.paragraph_id: sections[r.paragraph_id] for r in sources}}
+
+
 def plan_context(doc: ParsedDocument, cfg: SummaryConfig, *, fixed_prompt_bytes: int = 0) -> ContextPlan:
     if fixed_prompt_bytes + cfg.output_tokens + cfg.safety_tokens >= cfg.context_tokens:
         raise SummaryError("DOCUMENT_LIMIT_EXCEEDED")
     available = cfg.context_tokens - cfg.output_tokens - cfg.safety_tokens - fixed_prompt_bytes
     full_sources = [SourceRef(document_id=doc.document_id, paragraph_id=p.paragraph_id,
                               start=0, end=len(p.text), quote=p.text) for p in doc.paragraphs]
-    # FAST is determined by available context, never the LONG chunk size.
-    fast = token_upper_bound(json.dumps([r.model_dump() for r in full_sources], ensure_ascii=False)) <= available
-    limit = min(cfg.batch_bytes, available)
+    sections = {p.paragraph_id: p.section for p in doc.paragraphs}
+
+    def payload_cost(refs):
+        return token_upper_bound(json.dumps(source_payload(refs, sections), ensure_ascii=False))
+
+    # Count IDs, offsets, JSON escaping and section labels as well as source text.
+    # batch_bytes remains the source-text cap; available caps the serialized envelope.
+    fast = payload_cost(full_sources) <= available
+    limit = cfg.batch_bytes
     batches: list[ContextBatch] = []
     sources: list[SourceRef] = []
     size = 0
@@ -47,17 +59,26 @@ def plan_context(doc: ParsedDocument, cfg: SummaryConfig, *, fixed_prompt_bytes:
                     end = end // 2
                 if not end:
                     raise SummaryError("DOCUMENT_LIMIT_EXCEEDED")
-                part = rest[:end]
-                cost = token_upper_bound(part)
-                if sources and size + cost > limit:
-                    batches.append(ContextBatch(batch_id=f"B{len(batches):04}", sources=sources))
-                    sources, size = [], 0
-                if sources and sources[-1].paragraph_id == p.paragraph_id and sources[-1].end == start:
-                    sources[-1].end += len(part)
-                    sources[-1].quote += part
-                else:
-                    sources.append(SourceRef(document_id=doc.document_id, paragraph_id=p.paragraph_id,
-                                             start=start, end=start + len(part), quote=part))
+                while True:
+                    part = rest[:end]
+                    cost = token_upper_bound(part)
+                    proposed = list(sources)
+                    if proposed and proposed[-1].paragraph_id == p.paragraph_id and proposed[-1].end == start:
+                        proposed[-1] = proposed[-1].model_copy(update={
+                            "end": start + len(part), "quote": proposed[-1].quote + part})
+                    else:
+                        proposed.append(SourceRef(document_id=doc.document_id, paragraph_id=p.paragraph_id,
+                                                  start=start, end=start + len(part), quote=part))
+                    if size + cost <= limit and payload_cost(proposed) <= available:
+                        break
+                    if sources:
+                        batches.append(ContextBatch(batch_id=f"B{len(batches):04}", sources=sources))
+                        sources, size = [], 0
+                    elif end > 1:
+                        end //= 2
+                    else:
+                        raise SummaryError("DOCUMENT_LIMIT_EXCEEDED")
+                sources = proposed
                 start += len(part)
                 size += cost
                 rest = rest[end:]

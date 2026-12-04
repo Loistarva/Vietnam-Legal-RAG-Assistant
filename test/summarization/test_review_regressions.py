@@ -8,7 +8,7 @@ from orchestration.summarization_service import SummarizationService
 from schemas.models import FactLedger, JudgmentFact, SourceRef, StructuredSummary, SummaryField, SummaryItem
 from summarization.checklist_qa import deterministic_qa, legal_citations, numeric_values, party_roles, valid_ref
 from summarization.config import SummaryConfig, load_profile
-from summarization.context_planner import plan_context, token_upper_bound
+from summarization.context_planner import plan_context, source_payload, token_upper_bound
 from summarization.errors import SummaryError
 from summarization.parser import parse_document
 from summarization.runtime import Budget, ModelCaller, PROMPT_PATH, PROMPT_VERSION, extract_task_instructions
@@ -17,6 +17,60 @@ from test.summarization.fakes import FakeJsonGateway
 from test.summarization.test_pipeline import FIXTURE
 
 pytestmark = pytest.mark.req("FR10.7")
+
+
+@pytest.mark.req("FR10.3")
+@pytest.mark.req("FR10.3-AC1")
+@pytest.mark.req("FR10.3-AC2")
+@pytest.mark.parametrize("line", [
+    "Nội dung trình bày về hôn nhân và gia đình.",
+    'Lời khai: "hôn nhân", đường dẫn \\ và ký tự tab\tđược giữ nguyên.',
+])
+def test_long_path_many_short_paragraphs_fit_real_model_envelopes(line):
+    lines = FIXTURE.read_text(encoding="utf-8").splitlines()
+    position = next(i for i, text in enumerate(lines) if "NỘI DUNG" in text) + 1
+    data = "\n".join(lines[:position] + [line] * 160 + lines[position:]).encode()
+    cfg = SummaryConfig()
+    gateway = FakeJsonGateway()
+    caller = ModelCaller(gateway, cfg, Budget(cfg))
+    doc = identify_sections(parse_document(data, "text/plain", cfg))
+    overhead = caller.planning_overhead()
+    plan = plan_context(doc, cfg, fixed_prompt_bytes=overhead)
+    assert plan.path == "LONG_PATH"
+    sections = {p.paragraph_id: p.section for p in doc.paragraphs}
+    for batch in plan.batches:
+        payload = source_payload(batch.sources, sections)
+        cost = token_upper_bound(json.dumps(payload, ensure_ascii=False))
+        assert cost + overhead + cfg.output_tokens + cfg.safety_tokens <= cfg.context_tokens
+        caller.call("extract", payload, FactLedger)
+    for paragraph in doc.paragraphs:
+        refs = [r for b in plan.batches for r in b.sources if r.paragraph_id == paragraph.paragraph_id]
+        assert "".join(r.quote for r in refs) == paragraph.text
+        assert refs[0].start == 0 and refs[-1].end == len(paragraph.text)
+        assert all(a.end == b.start for a, b in zip(refs, refs[1:]))
+    response = SummarizationService(FakeJsonGateway(), cfg).run(data, "text/plain")
+    assert response.status == "PASS"
+    assert response.provenance["path"] == "LONG_PATH"
+    assert response.provenance["source_coverage_status"] == "COMPLETE"
+
+
+@pytest.mark.req("FR10.3")
+@pytest.mark.req("FR10.3-AC3")
+def test_long_path_splits_for_json_escaping_and_rejects_unfittable_source():
+    cfg = SummaryConfig()
+    doc = parse_document(('"\\\tế' * 300).encode(), "text/plain", cfg)
+    available = 512
+    overhead = cfg.context_tokens - cfg.output_tokens - cfg.safety_tokens - available
+    plan = plan_context(doc, cfg, fixed_prompt_bytes=overhead)
+    assert plan.path == "LONG_PATH" and len(plan.batches) > 1
+    sections = {p.paragraph_id: p.section for p in doc.paragraphs}
+    refs = [r for b in plan.batches for r in b.sources]
+    assert "".join(r.quote for r in refs) == doc.paragraphs[0].text
+    assert all(a.end == b.start for a, b in zip(refs, refs[1:]))
+    for batch in plan.batches:
+        assert token_upper_bound(json.dumps(source_payload(batch.sources, sections), ensure_ascii=False)) <= available
+    with pytest.raises(SummaryError, match="DOCUMENT_LIMIT_EXCEEDED"):
+        plan_context(doc, cfg, fixed_prompt_bytes=overhead + available - 1)
 
 
 def test_source_interval_union_accepts_contiguous_but_rejects_gap_and_other_document():
@@ -80,12 +134,14 @@ def test_nonjudgment_rejected_before_fallback_model():
     assert gateway.tasks == []
 
 
+@pytest.mark.req("FR10.3-AC1")
 def test_fast_boundary_uses_context_not_long_batch_cap():
     cfg = SummaryConfig(batch_bytes=128)
     doc = parse_document(FIXTURE.read_bytes(), "text/plain", cfg)
     refs = [SourceRef(document_id=doc.document_id, paragraph_id=p.paragraph_id,
                       start=0, end=len(p.text), quote=p.text) for p in doc.paragraphs]
-    cost = token_upper_bound(json.dumps([r.model_dump() for r in refs], ensure_ascii=False))
+    sections = {p.paragraph_id: p.section for p in doc.paragraphs}
+    cost = token_upper_bound(json.dumps(source_payload(refs, sections), ensure_ascii=False))
     overhead = cfg.context_tokens - cfg.output_tokens - cfg.safety_tokens - cost
     assert plan_context(doc, cfg, fixed_prompt_bytes=overhead).path == "FAST_PATH"
     assert plan_context(doc, cfg, fixed_prompt_bytes=overhead + 1).path == "LONG_PATH"
