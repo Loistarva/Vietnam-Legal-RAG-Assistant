@@ -357,17 +357,29 @@ class RouteDecision(StrictBaseModel):
         return _check_iso_date(v, "as_of_date", required=False)
 
 
+_FILTER_SINGLE_LIST_PAIRS = (("document_id", "document_ids"), ("article_id", "article_ids"), ("clause_id", "clause_ids"))
+# Array keywords next to anyOf apply only when the value is an array, so null stays valid.
+_FILTER_ID_LIST_SCHEMA = {"minItems": 1, "maxItems": MAX_METADATA_FILTER_IDS, "uniqueItems": True}
+
+
 class MetadataFilters(StrictBaseModel):
     """Serializable exact-match and list-membership filters shared by BM25 and Dense retrieval."""
+    # Mirror the validators below in JSON Schema: a single field and its list may not both be non-null.
+    model_config = ConfigDict(**StrictBaseModel.model_config, json_schema_extra={"allOf": [
+        {"not": {"required": [single, plural],
+                 "properties": {single: {"type": "string"}, plural: {"type": "array"}}}}
+        for single, plural in _FILTER_SINGLE_LIST_PAIRS
+    ]})
+
     document_type: str | None = None
     document_number: str | None = None
     document_id: str | None = None
     article_id: str | None = None
     clause_id: str | None = None
     validity_status: str | None = None
-    document_ids: list[str] | None = None
-    article_ids: list[str] | None = None
-    clause_ids: list[str] | None = None
+    document_ids: list[str] | None = Field(default=None, json_schema_extra=_FILTER_ID_LIST_SCHEMA)
+    article_ids: list[str] | None = Field(default=None, json_schema_extra=_FILTER_ID_LIST_SCHEMA)
+    clause_ids: list[str] | None = Field(default=None, json_schema_extra=_FILTER_ID_LIST_SCHEMA)
 
     @field_validator(
         "document_type", "document_number", "document_id", "article_id", "clause_id", "validity_status",
@@ -396,11 +408,7 @@ class MetadataFilters(StrictBaseModel):
 
     @model_validator(mode="after")
     def validate_exclusive_single_and_list_fields(self) -> "MetadataFilters":
-        for single_field, list_field in (
-            ("document_id", "document_ids"),
-            ("article_id", "article_ids"),
-            ("clause_id", "clause_ids"),
-        ):
+        for single_field, list_field in _FILTER_SINGLE_LIST_PAIRS:
             if getattr(self, single_field) is not None and getattr(self, list_field) is not None:
                 raise ValueError(
                     f"Không được truyền đồng thời '{single_field}' và '{list_field}' trong MetadataFilters"
@@ -1103,6 +1111,15 @@ class SessionTurnsRequest(StrictBaseModel):
         return _validate_session_id(value, "session_id")
 
 
+class SessionTurnVersions(StrictBaseModel):
+    """Configuration versions stored with a turn (FR7.2 versions_json); null when the branch ran no RAG."""
+    prompt_version: str | None = None
+    corpus_version: str | None = None
+    retrieval_config_version: str | None = None
+    threshold_config_version: str | None = None
+    model: str | None = None
+
+
 class SessionTurn(StrictBaseModel):
     """One stored conversation turn returned by /api/v1/sessions/turns (FR7.2, FR7.5)."""
     turn_index: int = Field(..., ge=1)
@@ -1111,6 +1128,7 @@ class SessionTurn(StrictBaseModel):
     question: str = Field(..., min_length=1)
     display: dict[str, Any]
     clarification_round: int = Field(default=0, ge=0)
+    versions: SessionTurnVersions
 
     @field_validator("query_id", "question")
     @classmethod
