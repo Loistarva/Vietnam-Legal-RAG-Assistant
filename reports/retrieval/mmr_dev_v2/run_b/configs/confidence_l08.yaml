@@ -1,0 +1,14 @@
+# Run B Dev v2, lambda 0.8 (MMR on). Copied from reranking/proposed/confidence_conf_v3_20261204.yaml.
+confidence:
+  enabled: true
+  score_field: reranker_score
+  min_top1_score: 0.3
+  min_evidence_score: 0.1
+  threshold_config_version: conf_v3_20261204
+
+mmr:
+  enabled: true
+  lambda: 0.8
+  same_parent_weight: 1.0
+  same_article_weight: 0.6
+  similarity: struct_jaccard_v1
