@@ -580,3 +580,109 @@ def test_tier3b_allows_single_char_right_margin_drop_in_cap_word_and_rejects_par
     bad_aligned, bad_stats = align_fact_ledger_offsets(bad, doc)
     assert bad_stats.unaligned_quote_count == 1
     assert any(i.issue_type == "SOURCE_INVALID" for i in check_ledger(bad_aligned, doc))
+
+
+def test_leading_list_item_prefix_normalization_aligns_and_preserves_internal_numbers():
+    doc = _doc(
+        [
+            ("P001_064", "Buộc bị đơn phải trả 50.000.000 đồng theo Điều 56 Luật HNGĐ."),
+            ("P001_065", "6. Về án phí: Nguyên đơn phải chịu 300.000 đồng án phí dân sự sơ thẩm."),
+            ("P001_066", "Đình chỉ xét xử đối với yêu cầu chia tài sản"),
+            ("P001_067", "chung của vợ chồng theo quy định pháp luật."),
+        ]
+    )
+
+    # Situation 1: LLM invents a leading "6. " when source paragraph has no prefix
+    # Situation 2: LLM renumbers "6. " -> "2. " on an already numbered source paragraph
+    # Situation 2b: Source has "6. " prefix and LLM omits it, or LLM adds "a) " across wrapped paragraphs
+    ok_ledger = RawFactLedger(
+        facts=[
+            RawJudgmentFact(
+                fact_id="F_ADDED_PREFIX",
+                text="Bị đơn phải trả 50 triệu đồng.",
+                assertion_type="COURT_DECISION",
+                importance="CRITICAL",
+                source_refs=[
+                    RawSourceRef(
+                        document_id=doc.document_id,
+                        paragraph_id="P001_064",
+                        quote="6. Buộc bị đơn phải trả 50.000.000 đồng theo Điều 56 Luật HNGĐ.",
+                    )
+                ],
+            ),
+            RawJudgmentFact(
+                fact_id="F_RENUMBERED_PREFIX",
+                text="Nguyên đơn chịu 300.000 đồng án phí.",
+                assertion_type="COURT_DECISION",
+                importance="CRITICAL",
+                source_refs=[
+                    RawSourceRef(
+                        document_id=doc.document_id,
+                        paragraph_id="P001_065",
+                        quote="2. Về án phí: Nguyên đơn phải chịu 300.000 đồng án phí dân sự sơ thẩm.",
+                    )
+                ],
+            ),
+            RawJudgmentFact(
+                fact_id="F_SOURCE_PREFIX_OMITTED",
+                text="Nguyên đơn chịu 300.000 đồng án phí sơ thẩm.",
+                assertion_type="COURT_DECISION",
+                importance="CRITICAL",
+                source_refs=[
+                    RawSourceRef(
+                        document_id=doc.document_id,
+                        paragraph_id="P001_065",
+                        quote="Về án phí: Nguyên đơn phải chịu 300.000 đồng án phí dân sự sơ thẩm.",
+                    )
+                ],
+            ),
+            RawJudgmentFact(
+                fact_id="F_BULLET_CROSS_PARA",
+                text="Đình chỉ xét xử yêu cầu chia tài sản chung.",
+                assertion_type="COURT_DECISION",
+                importance="CRITICAL",
+                source_refs=[
+                    RawSourceRef(
+                        document_id=doc.document_id,
+                        paragraph_id="P001_066",
+                        quote="a) Đình chỉ xét xử đối với yêu cầu chia tài sản chung của vợ chồng theo quy định pháp luật.",
+                    )
+                ],
+            ),
+        ]
+    )
+    aligned, stats = align_fact_ledger_offsets(ok_ledger, doc)
+    assert stats.unaligned_quote_count == 0
+    assert stats.aligned_offset_count == 5
+    assert aligned.facts[0].source_refs[0].quote == "Buộc bị đơn phải trả 50.000.000 đồng theo Điều 56 Luật HNGĐ."
+    assert aligned.facts[1].source_refs[0].quote == "Về án phí: Nguyên đơn phải chịu 300.000 đồng án phí dân sự sơ thẩm."
+    assert aligned.facts[2].source_refs[0].quote == "Về án phí: Nguyên đơn phải chịu 300.000 đồng án phí dân sự sơ thẩm."
+    assert [r.paragraph_id for r in aligned.facts[3].source_refs] == ["P001_066", "P001_067"]
+    assert check_ledger(aligned, doc) == []
+
+    # Situation 3: Mutating money or law article inside the sentence must STILL FAIL CLOSED
+    for mut_quote in (
+        "6. Buộc bị đơn phải trả 60.000.000 đồng theo Điều 56 Luật HNGĐ.",
+        "6. Buộc bị đơn phải trả 50.000.000 đồng theo Điều 58 Luật HNGĐ.",
+        "2. Về án phí: Nguyên đơn phải chịu 500.000 đồng án phí dân sự sơ thẩm.",
+    ):
+        bad = RawFactLedger(
+            facts=[
+                RawJudgmentFact(
+                    fact_id="F_MUT_INNER_NUM",
+                    text="Thay đổi số tiền hoặc điều luật.",
+                    assertion_type="COURT_DECISION",
+                    importance="CRITICAL",
+                    source_refs=[
+                        RawSourceRef(
+                            document_id=doc.document_id,
+                            paragraph_id="P001_064" if "50.000.000" in mut_quote or "60.000.000" in mut_quote else "P001_065",
+                            quote=mut_quote,
+                        )
+                    ],
+                )
+            ]
+        )
+        bad_aligned, bad_stats = align_fact_ledger_offsets(bad, doc)
+        assert bad_stats.unaligned_quote_count == 1
+        assert any(i.issue_type == "SOURCE_INVALID" for i in check_ledger(bad_aligned, doc))
