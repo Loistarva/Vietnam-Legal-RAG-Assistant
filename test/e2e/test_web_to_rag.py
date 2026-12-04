@@ -97,7 +97,9 @@ def test_out_of_scope_legal_question_gets_policy_abstention(e2e):
     status, body = e2e.ask("Thủ tục thành lập doanh nghiệp tư nhân thế nào?")
     assert status == 200
     assert (body["status"], body["route"], body["error_code"]) == ("ABSTAIN", "LEGAL_OUT_OF_SCOPE", "ROUTE_POLICY")
-    assert body["answer"] is None and "Hôn nhân và gia đình" in body["abstention_message"]
+    assert body["answer"] is None
+    message = body["abstention_message"].lower()
+    assert all(phrase in message for phrase in ("hôn nhân và gia đình", "hộ tịch", "dân sự"))
     assert (e2e.source.calls, e2e.stub.calls) == (0, 0)
 
 

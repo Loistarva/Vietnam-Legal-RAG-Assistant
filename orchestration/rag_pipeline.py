@@ -83,7 +83,7 @@ RUN_MODE = "B_controlled_rag"
 RAG_RUN_MODES = frozenset({"B_controlled_rag", "C_production_rag"})
 NOT_GENERATED = "not_generated"
 
-ABSTAIN_MESSAGE = ("Không tìm thấy đủ căn cứ trong cơ sở dữ liệu pháp luật Hôn nhân và gia đình hiện có "
+ABSTAIN_MESSAGE = ("Không tìm thấy đủ căn cứ trong cơ sở dữ liệu pháp luật hiện có của hệ thống "
                    "để trả lời câu hỏi này tại thời điểm {as_of_date}.")
 FAIL_MESSAGE = ("Hệ thống không xác minh được căn cứ trích dẫn cho câu trả lời, nên không đưa ra "
                 "kết luận pháp lý cho câu hỏi này.")

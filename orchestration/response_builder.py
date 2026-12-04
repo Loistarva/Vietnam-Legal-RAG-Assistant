@@ -4,7 +4,10 @@ The tables define the public error groups; add a row there when adding a detail 
 """
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
+
+import yaml
 
 from agent.config import GENERAL_CHAT_MESSAGE
 from generation.prompt_builder import STANDARD_DISCLAIMER
@@ -24,18 +27,33 @@ def clarification_limit_message(max_rounds: int = 2) -> str:
     return (
         f"Sau {count} lần hỏi lại, hệ thống vẫn chưa đủ dữ kiện để trả lời câu hỏi này. "
         "Vui lòng đặt lại câu hỏi đầy đủ, nêu rõ các tình tiết như thời điểm, "
-        "có đăng ký kết hôn hay không và tài sản liên quan."
+        "quan hệ giữa các bên và tài sản hoặc giấy tờ liên quan."
     )
 
 
 CLARIFICATION_LIMIT_MESSAGE = clarification_limit_message(2)
+LEGAL_SCOPE_CONFIG = Path(__file__).resolve().parents[1] / "configs" / "legal_scope.yaml"
+
+
+def load_refusal_scope_text(path: Path = LEGAL_SCOPE_CONFIG) -> str:
+    """Scope sentence of refusal messages, read from the single scope source (SRS 1.2, D-21).
+
+    Only the text is read here; deciding the scope belongs to the router (FR1.3, FR1.4)."""
+    data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    text = data.get("refusal_scope_text") if isinstance(data, dict) else None
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError(f"{path}: thiếu refusal_scope_text")
+    return " ".join(text.split())
+
+
+REFUSAL_SCOPE_TEXT = load_refusal_scope_text()
 OUT_OF_SCOPE_MESSAGE = (
-    "Hệ thống hiện chỉ hỗ trợ câu hỏi về pháp luật Hôn nhân và gia đình. Câu hỏi này thuộc lĩnh vực pháp "
-    "luật khác nên hệ thống không đưa ra kết luận; vui lòng tham khảo văn bản hoặc chuyên gia của lĩnh vực đó."
+    "Câu hỏi này thuộc lĩnh vực pháp luật nằm ngoài phạm vi hỗ trợ nên hệ thống không đưa ra kết luận; "
+    "vui lòng tham khảo văn bản hoặc chuyên gia của lĩnh vực đó. " + REFUSAL_SCOPE_TEXT
 )
 MIXED_SCOPE_MESSAGE = (
-    "Câu hỏi có phần nằm ngoài phạm vi Hôn nhân và gia đình. Hệ thống không trả lời phần đó; vui lòng tách "
-    "riêng phần câu hỏi về hôn nhân và gia đình để được tra cứu."
+    "Câu hỏi có phần nằm ngoài phạm vi hỗ trợ. Hệ thống không trả lời phần đó; vui lòng tách riêng phần "
+    "câu hỏi thuộc phạm vi để được tra cứu. " + REFUSAL_SCOPE_TEXT
 )
 ERROR_MESSAGES: dict[str, str] = {
     "LLM_TIMEOUT": "Mô hình ngôn ngữ không phản hồi kịp. Vui lòng thử lại sau.",
@@ -101,7 +119,9 @@ def rag_fields(rag: RAGRunResult, as_of_date: str, *, clarification: Clarificati
         code: ErrorCode | None = {"EMPTY_RETRIEVAL": "RETRIEVAL_EMPTY",
                                   "LOW_CONFIDENCE": "LOW_CONFIDENCE"}.get(reason)
         return {"status": "ABSTAIN", "grounding_status": "NOT_RUN" if code else "ABSTAIN",
-                "abstention_message": ABSTAIN_MESSAGE.format(as_of_date=as_of_date),
+                # Confidence Filter abstentions also cover out-of-corpus questions (FR1.5, FR1.4-AC3).
+                "abstention_message": ABSTAIN_MESSAGE.format(as_of_date=as_of_date)
+                + (" " + REFUSAL_SCOPE_TEXT if code else ""),
                 "abstention_reason": reason, "error_code": code}
     # Gate FAIL: the draft stays in the record trace, the user gets the no-conclusion message.
     return {"status": "ABSTAIN", "grounding_status": "FAIL", "abstention_message": FAIL_MESSAGE,

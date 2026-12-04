@@ -64,7 +64,8 @@ def test_out_of_scope_negative_questions_abstain_without_retrieval_or_llm(row):
     response = outcome.response
     assert (response.route, response.status, response.error_code) == ("LEGAL_OUT_OF_SCOPE", "ABSTAIN", "ROUTE_POLICY")
     assert (source.calls, generator.calls) == (0, 0)
-    assert "Hôn nhân và gia đình" in response.abstention_message
+    message = response.abstention_message.lower()
+    assert all(phrase in message for phrase in ("hôn nhân và gia đình", "hộ tịch", "dân sự"))
     assert_disclaimer_once(response)
 
 

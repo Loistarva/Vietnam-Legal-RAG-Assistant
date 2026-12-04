@@ -22,6 +22,7 @@ from orchestration.ask_service import (
 from orchestration.events import ListEventSink
 from orchestration.fakes import MOCK_ANSWER, FixtureSource, ScriptedGenerator, build_mock_pipeline
 from orchestration.rag_pipeline import CLARIFY_MESSAGE
+from orchestration.response_builder import REFUSAL_SCOPE_TEXT
 from orchestration.wiring import ServiceSettings, build_ask_service
 from schemas.models import AskRequest, AskResponse, RouteDecision
 
@@ -122,6 +123,7 @@ def test_empty_or_low_confidence_retrieval_stops_before_generation(marker, reaso
     assert (response.status, response.grounding_status) == ("ABSTAIN", "NOT_RUN")
     assert (response.abstention_reason, response.error_code) == (reason, code)
     assert response.answer is None and "2026-11-16" in response.abstention_message
+    assert REFUSAL_SCOPE_TEXT in response.abstention_message
 
 
 @pytest.mark.req("FR5.1-AC1")
