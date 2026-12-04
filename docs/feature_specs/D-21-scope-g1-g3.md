@@ -34,6 +34,7 @@ Không bọc lớp sửa kết quả bên ngoài router: phần xác định "ng
 ## 3. `configs/legal_scope.yaml`
 
 - `scope_version`, `srs_version`, `refusal_scope_text` (có các cụm "hôn nhân và gia đình", "hộ tịch", "dân sự" cho `FR1.4-AC2`).
+- Điều kiện rollout: `refusal_scope_router` (`rule_router_v6`) và `refusal_scope_text_before_rollout` (phạm vi HNGĐ). Thông báo chỉ dùng `refusal_scope_text` khi `CLASSIFIER_VERSION` của router đang chạy bằng `refusal_scope_router`; trước đó giữ câu phạm vi mà Router v5 thực thi, để thông báo không nêu lĩnh vực mà router vẫn từ chối (review của Dev 4 trên PR #87). Router v6 bật câu G1–G3 bằng chính việc đổi `CLASSIFIER_VERSION`.
 - `in_scope_groups[]`: `id` (G1, G2, G3), `corpus_group` (giá trị cột `group` của manifest Corpus v3), `label`, `terms`.
 - `excluded_fields[]`: `id`, `label`, `router_v5_groups` (nhóm v5 làm nguồn), `terms`. 24 lĩnh vực theo danh sách ở mục 1.2 SRS.
 - Đã sinh từ Router v5: mọi nhóm `_OUT_OF_SCOPE_TOPIC_GROUPS` và từ trong `_OUT_OF_SCOPE_TERMS` đều có chỗ. Nhóm `civil_status` và `secured_transactions`, cùng các từ về thừa kế, di chúc, đặt cọc, vay, thuê nhà, cư trú đã chuyển sang trong phạm vi. Bỏ "quyền sử dụng đất" và "xử phạt hành chính" vì nay mơ hồ.
@@ -71,7 +72,8 @@ Luật quyết định (router):
 
 1. (Xong 04/12) `OUT_OF_SCOPE_MESSAGE`, `MIXED_SCOPE_MESSAGE` dựng từ `refusal_scope_text`; `ABSTAIN_MESSAGE` bỏ cụm "pháp luật Hôn nhân và gia đình"; thông báo từ chối của Confidence Filter (`RETRIEVAL_EMPTY`, `LOW_CONFIDENCE`) kèm câu nêu phạm vi. Phần dựng thông báo chỉ chọn theo `error_code`, không tự phân loại.
 2. (Xong 04/12) Test `FR1.4-AC2` cho cả hai thông báo từ chối (`test/orchestration/test_legal_scope_messages.py`).
-3. (Còn lại, sau Router v6) Báo cáo `FR1.4-AC3`: chạy 20 câu `legal_out_of_scope` của Dev v2 qua pipeline, đếm theo nguồn từ chối (`ROUTE_POLICY` / `confidence_filter`), ghi tên câu lọt.
+3. (Xong 04/12) Ràng buộc rollout theo `refusal_scope_router` (mục 3); test cho cả trạng thái Router v5 và Router v6.
+4. (Còn lại, sau Router v6) Báo cáo `FR1.4-AC3`: chạy 20 câu `legal_out_of_scope` của Dev v2 qua pipeline, đếm theo nguồn từ chối (`ROUTE_POLICY` / `confidence_filter`), ghi tên câu lọt.
 
 ### 4.4. UI – Dev 2
 

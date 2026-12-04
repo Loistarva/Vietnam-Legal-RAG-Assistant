@@ -10,6 +10,7 @@ from typing import Any
 import yaml
 
 from agent.config import GENERAL_CHAT_MESSAGE
+from agent.router.rule_router import CLASSIFIER_VERSION
 from generation.prompt_builder import STANDARD_DISCLAIMER
 from orchestration.clarification import Clarification
 from orchestration.rag_pipeline import (
@@ -35,14 +36,22 @@ CLARIFICATION_LIMIT_MESSAGE = clarification_limit_message(2)
 LEGAL_SCOPE_CONFIG = Path(__file__).resolve().parents[1] / "configs" / "legal_scope.yaml"
 
 
-def load_refusal_scope_text(path: Path = LEGAL_SCOPE_CONFIG) -> str:
+def load_refusal_scope_text(path: Path = LEGAL_SCOPE_CONFIG, router_version: str = CLASSIFIER_VERSION) -> str:
     """Scope sentence of refusal messages, read from the single scope source (SRS 1.2, D-21).
 
-    Only the text is read here; deciding the scope belongs to the router (FR1.3, FR1.4)."""
+    Only the text is read here; deciding the scope belongs to the router (FR1.3, FR1.4). The G1-G3 sentence is
+    used only when the active router is the one named by `refusal_scope_router`, so the message never claims a
+    scope the running router still refuses."""
     data = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    text = data.get("refusal_scope_text") if isinstance(data, dict) else None
-    if not isinstance(text, str) or not text.strip():
+    if not isinstance(data, dict):
         raise ValueError(f"{path}: thiếu refusal_scope_text")
+    rollout_router = data.get("refusal_scope_router")
+    if not isinstance(rollout_router, str) or not rollout_router.strip():
+        raise ValueError(f"{path}: thiếu refusal_scope_router")
+    key = "refusal_scope_text" if router_version == rollout_router.strip() else "refusal_scope_text_before_rollout"
+    text = data.get(key)
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError(f"{path}: thiếu {key}")
     return " ".join(text.split())
 
 

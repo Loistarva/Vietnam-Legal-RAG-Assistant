@@ -14,6 +14,7 @@ from orchestration.events import ListEventSink
 from orchestration.fakes import FixtureSource, ScriptedGenerator, build_mock_pipeline
 from orchestration.response_builder import STANDARD_DISCLAIMER
 from schemas.models import AskRequest
+from orchestration.response_builder import REFUSAL_SCOPE_TEXT
 
 ROOT = Path(__file__).resolve().parents[2]
 NEGATIVE_SET = ROOT / "evaluation" / "negative_set" / "dev_negative_queries_v2.jsonl"
@@ -65,7 +66,7 @@ def test_out_of_scope_negative_questions_abstain_without_retrieval_or_llm(row):
     assert (response.route, response.status, response.error_code) == ("LEGAL_OUT_OF_SCOPE", "ABSTAIN", "ROUTE_POLICY")
     assert (source.calls, generator.calls) == (0, 0)
     message = response.abstention_message.lower()
-    assert all(phrase in message for phrase in ("hôn nhân và gia đình", "hộ tịch", "dân sự"))
+    assert REFUSAL_SCOPE_TEXT.lower() in message
     assert_disclaimer_once(response)
 
 

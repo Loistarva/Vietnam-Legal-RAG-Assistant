@@ -4,6 +4,7 @@ from __future__ import annotations
 import pytest
 import yaml
 
+from agent.router.rule_router import CLASSIFIER_VERSION
 from orchestration.response_builder import (
     LEGAL_SCOPE_CONFIG,
     MIXED_SCOPE_MESSAGE,
@@ -14,7 +15,12 @@ from orchestration.response_builder import (
 )
 from schemas.models import RouteDecision
 
-SCOPE_PHRASES = ("hôn nhân và gia đình", "hộ tịch", "dân sự")
+G1_TO_G3_PHRASES = ("hôn nhân và gia đình", "hộ tịch", "dân sự", "thừa kế")
+SCOPE = yaml.safe_load(LEGAL_SCOPE_CONFIG.read_text(encoding="utf-8"))
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
 
 
 @pytest.mark.req("FR1.4-AC2")
@@ -22,26 +28,39 @@ SCOPE_PHRASES = ("hôn nhân và gia đình", "hộ tịch", "dân sự")
     ("LEGAL_OUT_OF_SCOPE", OUT_OF_SCOPE_MESSAGE),
     ("MIXED_REVIEW", MIXED_SCOPE_MESSAGE),
 ])
-def test_policy_refusals_state_the_g1_to_g3_scope(route, expected):
+def test_policy_refusals_state_the_scope_of_the_active_router(route, expected):
     decision = RouteDecision(route=route, reason_code="LEGAL_OUT_OF_SCOPE_MATCH", action="POLICY_ABSTENTION",
-                             policy_version="rule_router_v5", explanation="test")
+                             policy_version=CLASSIFIER_VERSION, explanation="test")
     fields = policy_abstention_fields(decision)
     assert (fields["status"], fields["error_code"]) == ("ABSTAIN", "ROUTE_POLICY")
     assert fields["abstention_message"] == expected
-    message = expected.lower()
-    assert all(phrase in message for phrase in SCOPE_PHRASES)
-    assert "chỉ hỗ trợ" not in message
+    assert expected.endswith(REFUSAL_SCOPE_TEXT)
 
 
-def test_scope_text_comes_from_the_shared_config():
-    data = yaml.safe_load(LEGAL_SCOPE_CONFIG.read_text(encoding="utf-8"))
-    assert REFUSAL_SCOPE_TEXT == " ".join(data["refusal_scope_text"].split())
-    assert REFUSAL_SCOPE_TEXT in OUT_OF_SCOPE_MESSAGE and REFUSAL_SCOPE_TEXT in MIXED_SCOPE_MESSAGE
+@pytest.mark.req("FR1.4-AC2")
+def test_router_v5_keeps_the_marriage_and_family_scope():
+    """Dev 4 review of #87: Router v5 still refuses inheritance, so the message must not announce it."""
+    assert CLASSIFIER_VERSION != SCOPE["refusal_scope_router"], "Router v6 is active: drop this test"
+    assert REFUSAL_SCOPE_TEXT == _flat(SCOPE["refusal_scope_text_before_rollout"])
+    assert "thừa kế" not in OUT_OF_SCOPE_MESSAGE.lower() and "thừa kế" not in MIXED_SCOPE_MESSAGE.lower()
 
 
-@pytest.mark.parametrize("content", ["scope_version: legal_scope_v1\n", "refusal_scope_text: '  '\n", "- a\n"])
-def test_missing_scope_text_fails_loudly(tmp_path, content):
+@pytest.mark.req("FR1.4-AC2")
+def test_rollout_router_announces_g1_to_g3():
+    text = load_refusal_scope_text(router_version=SCOPE["refusal_scope_router"]).lower()
+    assert text == _flat(SCOPE["refusal_scope_text"]).lower()
+    assert all(phrase in text for phrase in G1_TO_G3_PHRASES)
+    assert "chỉ hỗ trợ" not in text
+
+
+@pytest.mark.parametrize(("content", "missing"), [
+    ("scope_version: legal_scope_v1\n", "refusal_scope_router"),
+    ("refusal_scope_router: r6\nrefusal_scope_text_before_rollout: '  '\n", "refusal_scope_text_before_rollout"),
+    ("refusal_scope_router: r5\nrefusal_scope_text_before_rollout: a\n", "refusal_scope_text"),
+    ("- a\n", "refusal_scope_text"),
+])
+def test_missing_scope_fields_fail_loudly(tmp_path, content, missing):
     path = tmp_path / "legal_scope.yaml"
     path.write_text(content, encoding="utf-8")
-    with pytest.raises(ValueError, match="refusal_scope_text"):
-        load_refusal_scope_text(path)
+    with pytest.raises(ValueError, match=rf"thiếu {missing}$"):
+        load_refusal_scope_text(path, router_version="r5")

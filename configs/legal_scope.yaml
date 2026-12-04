@@ -9,6 +9,10 @@
 # when the excluded part is a separate request, otherwise LEGAL_SCOPE_UNCERTAIN.
 scope_version: legal_scope_v1
 srs_version: 2.4.0
+# Rollout gate (D-21): refusal messages announce the G1-G3 scope only once the router that reads this file is the
+# active one (agent.router.rule_router.CLASSIFIER_VERSION). Until then they keep the scope the running router enforces.
+refusal_scope_router: rule_router_v6
+refusal_scope_text_before_rollout: Hệ thống hiện chỉ hỗ trợ hỏi đáp pháp luật về hôn nhân và gia đình.
 refusal_scope_text: Hệ thống hỗ trợ hỏi đáp pháp luật về hôn nhân và gia đình, hộ tịch; hành chính tư pháp (quốc
   tịch, công chứng, chứng thực, lý lịch tư pháp, trợ giúp pháp lý, hòa giải, thi hành án dân sự, giám định tư pháp);
   và dân sự liên quan (thừa kế, hợp đồng, tố tụng dân sự, trẻ em, người cao tuổi, người khuyết tật, bình đẳng giới,
