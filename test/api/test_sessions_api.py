@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from api.export_openapi import SNAPSHOT
 from api.main import create_app
 from api.rate_limit import RateLimitRule
+from api.slots import FairSlots
 from monitoring.structured_logger import StructuredLogger
 from orchestration.events import StageEmitter
 from schemas.models import AskRequest
@@ -142,10 +143,11 @@ def test_queued_stream_uses_latest_turn(api, manager, monkeypatch):
     sid = api.client.post(ASK, headers=api.auth, json={"query": LEGAL}).json()["session_id"]
     waiting = threading.Event()
 
-    class ObservedSlot(threading.BoundedSemaphore):
-        def __enter__(self):
-            waiting.set()
-            return super().__enter__()
+    class ObservedSlot(FairSlots):
+        def acquire(self, blocking=True, timeout=None):
+            if not blocking:
+                waiting.set()
+            return super().acquire(blocking=blocking, timeout=timeout)
 
     slots = ObservedSlot(1)
     monkeypatch.setattr(api.client.app.state, "pipeline_slots", slots)

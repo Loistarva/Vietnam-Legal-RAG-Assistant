@@ -1,5 +1,4 @@
 """Authenticated, bounded multipart upload; all business logic lives in the service."""
-import threading
 import time
 import asyncio
 
@@ -11,18 +10,18 @@ from starlette.formparsers import MultiPartException, MultiPartParser
 from api.errors import ApiError, SummaryApiError, error_response
 from api.rate_limit import enforce_summarize_rate_limit
 from api.security.api_key_guard import require_api_key
+from api.slots import FairSlots
 from orchestration.summarization_service import build_summarization_service
 from schemas.models import SummarizationResponse
 from summarization.config import load_config
 from summarization.errors import SummaryError
 
 router = APIRouter(prefix="/api/v1")
-SLOT_POLL_SECONDS = 0.05
 SUMMARY_DIAGNOSTIC_KEYS = ("failed_task", "failed_batch_id", "aligned_offset_count", "unaligned_quote_count",
                            "ledger_issue_types")
 
 
-def get_summary_slots(request: Request) -> threading.BoundedSemaphore:
+def get_summary_slots(request: Request) -> FairSlots:
     return request.app.state.summary_slots
 BODY = {"required": True, "content": {"multipart/form-data": {"schema": {"type": "object",
         "required": ["file"], "properties": {"file": {"type": "string", "format": "binary"},
@@ -36,7 +35,7 @@ BODY = {"required": True, "content": {"multipart/form-data": {"schema": {"type":
              responses={401: {"model": ApiError}, 429: {"model": ApiError}, 500: {"model": ApiError},
                         **{code: {"model": SummaryApiError} for code in (408, 413, 415, 422, 502, 503, 504)}},
              openapi_extra={"requestBody": BODY})
-async def summarize(request: Request, slots: threading.BoundedSemaphore = Depends(get_summary_slots)):
+async def summarize(request: Request, slots: FairSlots = Depends(get_summary_slots)):
     request_id = request.state.query_id
     cfg = getattr(request.app.state.summary_service, "config", None) or load_config()
     started = time.monotonic()
@@ -120,13 +119,9 @@ async def summarize(request: Request, slots: threading.BoundedSemaphore = Depend
             return local.run(data, upload.content_type or "", include_sources=include == "true", request_id=request_id,
                              sink=log_stage)
 
-        while True:
-            left = cfg.deadline_seconds - (time.monotonic() - started)
-            if left <= 0:
-                raise SummaryError("LLM_TIMEOUT")
-            if slots.acquire(blocking=False):
-                break
-            await asyncio.sleep(min(SLOT_POLL_SECONDS, left))
+        left = cfg.deadline_seconds - (time.monotonic() - started)
+        if left <= 0 or not await slots.acquire_async(timeout=left):
+            raise SummaryError("LLM_TIMEOUT")
         try:
             return await run_in_threadpool(execute)
         finally:

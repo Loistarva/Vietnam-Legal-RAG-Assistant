@@ -1,12 +1,11 @@
 """FastAPI dependencies: the shared ``AskService`` and the concurrency slots. No business logic."""
 from __future__ import annotations
 
-import threading
-
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 
 from api.settings import ApiSettings
+from api.slots import FairSlots
 from orchestration.ask_service import AskService, new_query_id
 from schemas.models import AskRequest
 
@@ -31,7 +30,7 @@ def get_service(request: Request) -> AskService:
     return service
 
 
-def get_slots(request: Request) -> threading.BoundedSemaphore:
+def get_slots(request: Request) -> FairSlots:
     return request.app.state.pipeline_slots
 
 

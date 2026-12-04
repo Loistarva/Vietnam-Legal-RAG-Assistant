@@ -21,7 +21,6 @@ from __future__ import annotations
 import asyncio
 import json
 import queue as sync_queue
-import threading
 import time
 from collections.abc import AsyncIterator
 from typing import Any
@@ -35,6 +34,7 @@ from api.errors import ApiError, router_input_details
 from api.rate_limit import enforce_ask_rate_limit
 from api.routes.ask import ASK_RESPONSES, begin_session, session_events
 from api.security.api_key_guard import require_api_key
+from api.slots import FairSlots
 from orchestration.ask_service import AskService, InvalidAskRequest
 from schemas.models import SCHEMA_VERSION, AskRequest, LogEvent
 from sessions.hashing import generate_session_id
@@ -75,7 +75,7 @@ class _QueueSink:
 async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_request),
                      _: None = Depends(enforce_ask_rate_limit),
                      service: AskService = Depends(get_service),
-                     slots: threading.BoundedSemaphore = Depends(get_slots)) -> StreamingResponse:
+                     slots: FairSlots = Depends(get_slots)) -> StreamingResponse:
     query_id = request.state.query_id
     manager = request.app.state.session_manager
     new_session_id = generate_session_id() if manager and body.session_id is None else None
@@ -100,12 +100,14 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
     def work() -> None:
         outcome = None
         try:
-            with slots:
+            try:
                 context = begin_session(request, body, new_session_id=new_session_id)
                 kwargs = {"session_context": context} if context else {}
                 outcome = service.run(body, query_id=query_id, sink=_QueueSink(loop, queue), **kwargs)
                 if context and client_keeps_turn():
                     manager.record_turn(context, body, outcome, log)
+            finally:
+                slots.release()
         except InvalidAskRequest as exc:
             outcome = exc
             log.emit("api", "stream_failed", "error", error_code="INVALID_REQUEST", reason_code=exc.reason_code)
@@ -131,7 +133,12 @@ async def ask_stream(request: Request, body: AskRequest = Depends(validated_ask_
             yield format_sse("status", seq, {"schema_version": SCHEMA_VERSION, "sse_version": SSE_VERSION,
                                              "query_id": query_id, "phase": "accepted", "elapsed_ms": elapsed()})
             log.emit("api", "stream_first_status", "sent", duration_ms=elapsed(), transport="sse")
-            loop.run_in_executor(None, work)
+            await slots.acquire_async()
+            try:
+                loop.run_in_executor(None, work)
+            except BaseException:
+                slots.release()
+                raise
             while True:
                 kind, item = await queue.get()
                 if kind == "ready":
