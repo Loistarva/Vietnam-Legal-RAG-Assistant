@@ -103,4 +103,3 @@ def test_safe_metadata_keys_synced_with_orchestration_events():
 
     missing = EVENTS_SAFE_KEYS - LOGGER_SAFE_KEYS
     assert not missing, f"StructuredLogger missing orchestration metadata keys: {sorted(missing)}"
-

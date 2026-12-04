@@ -186,7 +186,7 @@ Lượt mới trong phiên có trạng thái chờ làm rõ, round_hiện_tại 
 ### 4.7. Hạn lưu (NFR7.1, FR7.4)
 
 - Phiên: `expires_at = last_turn_at + session_ttl_days` (mặc định 30 ngày). Hết hạn → không trả về ở mọi endpoint; `purge_expired` xóa cứng.
-- `purge_expired` chạy một lần khi API khởi động (trong lifespan của `api/main.py`, không tạo luồng nền định kỳ) và bằng lệnh `python scripts/purge_expired.py` (cũng xóa file log JSONL quá `log_retention_days` trong thư mục `LEGAL_RAG_EVENT_LOG`).
+- `purge_expired` chạy một lần khi API khởi động (trong lifespan của `api/main.py`, không tạo luồng nền định kỳ) và bằng lệnh `python scripts/purge_expired.py` (cũng xóa file log quá `log_retention_days`: chỉ đúng file `LEGAL_RAG_EVENT_LOG` và các bản xoay vòng cùng thư mục tên `<stem>.<YYYY-MM-DD>[.N]<đuôi>`, ví dụ `api_events.2026-12-01.jsonl`; không xóa file JSONL khác; `LEGAL_RAG_EVENT_LOG` là thư mục thì không xóa gì).
 - Xóa phiên (FR7.4): xóa cứng ngay (`PRAGMA foreign_keys = ON` bảo đảm `ON DELETE CASCADE` xóa sạch các dòng `turns`).
 
 ### 4.8. Thay đổi tối giản ở Streamlit UI (`frontend/` — `IR1.8` Recents JS UI: Deferred)
@@ -240,7 +240,7 @@ Lượt mới trong phiên có trạng thái chờ làm rõ, round_hiện_tại 
 - **FR7.5-AC1** Given 3 mã (1 còn hạn, 1 hết hạn, 1 chưa từng có), When `lookup`, Then trả đúng 1 `SessionSummary`; thứ tự theo `last_turn_at` giảm dần khi có nhiều phiên.
 - **FR7.5-AC2** Given `turns` của một phiên 3 lượt (SUCCESS, NEEDS_CLARIFICATION, ABSTAIN) kể cả lượt hit Answer Cache, Then trả 3 lượt theo `turn_index`, mỗi `display` chứa đúng các trường IR1.3 theo `status`, evidence nguyên văn, `as_of_date`, `as_of_date_source`, `disclaimer`; mỗi lượt có `versions` đủ năm khóa `SessionTurnVersions` với giá trị bằng cột `versions_json` đã lưu (lượt hit Answer Cache mang phiên bản của lượt gốc); `api/openapi.json` có `SessionTurnVersions` và `SessionTurn.versions` là bắt buộc; số lời gọi pipeline và Model Gateway = 0.
 - **FR7.5-AC3** Mọi endpoint phiên trả 401 `AUTH_REQUIRED` khi thiếu/sai API key; không endpoint nào nhận `session_id` trong path hoặc query string (kiểm `api/openapi.json`).
-- **NFR7.1-AC1** Given phiên có `last_turn_at` cách hiện tại > `session_ttl_days` (đồng hồ giả), Then mọi endpoint coi như không tồn tại và `purge_expired` xóa cứng phiên và lượt; Given file log cũ hơn `log_retention_days`, Then `scripts/purge_expired.py` xóa file đó và không đụng file mới hơn.
+- **NFR7.1-AC1** Given phiên có `last_turn_at` cách hiện tại > `session_ttl_days` (đồng hồ giả), Then mọi endpoint coi như không tồn tại và `purge_expired` xóa cứng phiên và lượt; Given file log cũ hơn `log_retention_days`, Then `scripts/purge_expired.py` xóa file đó và không đụng file mới hơn; Given file JSONL quá hạn khác tên (ví dụ `benchmark.jsonl`, `<stem>_backup.jsonl`) cùng thư mục, Then file đó được giữ nguyên.
 - **FR7.1-AC3** Given phiên bật, Then mọi sự kiện log của một request mang cùng `session_hash`, không sự kiện nào chứa `session_id` gốc (quét JSONL).
 - **FR7.2-AC7** (AppTest với API giả) Lượt đầu trên Streamlit không gửi `session_id`, lưu mã từ phản hồi cho lượt tiếp theo; bấm "Cuộc trò chuyện mới" thì lượt sau không gửi `session_id`; mã nguồn UI không đặt `session_id` vào `st.query_params` và không import module backend (`IR1.6-AC1`).
 
