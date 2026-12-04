@@ -90,6 +90,11 @@ def new_query_id(now: datetime | None = None) -> str:
     return f"q_{now:%Y%m%dT%H%M%S}_{uuid.uuid4().hex}"
 
 
+# Provenance read back from a completed RAG run (AskOutcome.versions).
+RESULT_VERSION_FIELDS = ("prompt_version", "corpus_version", "retrieval_config_version",
+                         "threshold_config_version", "model")
+
+
 @dataclass
 class AskOutcome:
     response: AskResponse
@@ -238,6 +243,10 @@ class AskService:
                     rag.record.retrieval_trace["cache"] = trace["cache"]
                     self.answer_cache.store(answer_key, response, versions=versions,
                                             fallback_status=rag.record.fallback_status, query=request.query, trace=trace)
+        if rag is not None:
+            # The completed run is authoritative (cache off/skipped, fallback model), not the cache-lookup identity.
+            completed = rag.record.model_dump(include=set(RESULT_VERSION_FIELDS))
+            versions = {**(versions or {}), **{k: v for k, v in completed.items() if v is not None}}
         if lookup_ms is not None:
             total_ms = round((time.perf_counter() - started) * 1000.0, 2)
             response.timings.total_ms = total_ms

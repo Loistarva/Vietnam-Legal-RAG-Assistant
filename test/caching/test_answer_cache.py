@@ -123,3 +123,34 @@ def test_external_answer_and_prompt_entries_mask_contact_details(monkeypatch):
         for private in (email, phone, LEGAL):
             assert private.encode() not in key.encode() + value
         assert b"[EMAIL]" in value and b"[PHONE]" in value
+
+
+@pytest.mark.req("FR2.9")
+@pytest.mark.parametrize("mode", ["cache_off", "skip_cache", "fallback_model"])
+def test_outcome_versions_come_from_the_completed_run(mode, monkeypatch):
+    app = AskService(RuleRouterAdapter(), build_mock_pipeline(),
+                     answer_cache=None if mode == "cache_off" else AnswerCache(MemoryCacheBackend()))
+    if mode == "fallback_model":
+        generate = app.pipeline.generator.generate
+
+        def fallback(*args, **kwargs):
+            return generate(*args, **kwargs).model_copy(update={"fallback_status": "fallback", "model": "qwen2.5:3b"})
+
+        monkeypatch.setattr(app.pipeline.generator, "generate", fallback)
+    outcome = app.run(AskRequest(query=LEGAL), skip_answer_cache=mode == "skip_cache")
+    assert outcome.response.status == "SUCCESS"
+    record = outcome.rag.record
+    for name in ("prompt_version", "corpus_version", "retrieval_config_version", "threshold_config_version"):
+        assert outcome.versions[name] == getattr(record, name)
+    assert outcome.versions["model"] == record.model
+    if mode == "fallback_model":
+        assert record.model == "qwen2.5:3b"
+
+
+@pytest.mark.req("FR2.9-AC1")
+def test_cache_hit_keeps_versions_of_the_original_run():
+    app = service()
+    first = app.run(AskRequest(query=LEGAL))
+    hit = app.run(AskRequest(query=LEGAL))
+    assert hit.rag is None and hit.versions == first.versions
+    assert hit.versions["model"] == first.rag.record.model
