@@ -17,8 +17,7 @@ from summarization.runtime import Budget, ModelCaller, PROFILE_PATH, PROMPT_PATH
 from summarization.section_identifier import SectionLabels, identify_sections
 
 
-def _ledger_summary_schema() -> dict:
-    schema = StructuredSummary.model_json_schema()
+def _require_summary_item_fact_ids(schema: dict) -> dict:
     item_def = schema["$defs"]["SummaryItem"]
     required = list(item_def.get("required", []))
     if "fact_ids" not in required:
@@ -26,6 +25,14 @@ def _ledger_summary_schema() -> dict:
     item_def["required"] = required
     item_def["properties"]["fact_ids"]["minItems"] = 1
     return schema
+
+
+def _ledger_summary_schema() -> dict:
+    return _require_summary_item_fact_ids(StructuredSummary.model_json_schema())
+
+
+def _ledger_repair_schema() -> dict:
+    return _require_summary_item_fact_ids(SummaryPatch.model_json_schema())
 
 
 class SummarizationService:
@@ -164,6 +171,7 @@ class SummarizationService:
                     r.document_id == s.document_id and r.paragraph_id == s.paragraph_id
                     and r.start < s.end and s.start < r.end
                     for r in item.source_refs for s in batch.sources)]
+                relevant_ids = {i.item_id for i in relevant}
                 evidence = list(batch.sources)
                 for item in relevant:
                     evidence.extend(r for r in item.source_refs if valid_ref(r, doc) and r not in evidence)
@@ -176,7 +184,7 @@ class SummarizationService:
                 unsupported_issue_ids = {
                     p.target_id
                     for p in result.issues
-                    if p.issue_type == "CLAIM_UNSUPPORTED" and p.target_id in item_ids
+                    if p.issue_type == "CLAIM_UNSUPPORTED" and p.target_id in relevant_ids
                 }
                 contradictory_ids = set(result.supported_item_ids) & unsupported_issue_ids
                 contradictions += len(contradictory_ids)
@@ -196,6 +204,9 @@ class SummarizationService:
                 for problem in result.issues:
                     if problem.target_id not in item_ids | inv_ids | {"document"}:
                         raise SummaryError("SUMMARY_GENERATION_FAILED")
+                    # Out-of-batch items have no sources in this batch; ignore cross-batch CLAIM_UNSUPPORTED noise.
+                    if problem.issue_type == "CLAIM_UNSUPPORTED" and problem.target_id not in relevant_ids:
+                        continue
                     # Safety-critical issue types cannot be downgraded by model output.
                     if problem.issue_type in {"DECISION_MISSING", "CRITICAL_OMISSION", "VERIFICATION_INCOMPLETE"}:
                         problem.severity = "CRITICAL"
@@ -223,8 +234,13 @@ class SummarizationService:
             attempts = 1
             started = begin("summarization_repair")
             try:
-                patch = caller.call("repair", {"summary": summary.model_dump(), "repair_targets": gate.repair_targets,
-                                    "issues": [i.model_dump() for i in verification.issues], "ledger": ledger.model_dump()}, SummaryPatch)
+                patch = caller.call(
+                    "repair",
+                    {"summary": summary.model_dump(), "repair_targets": gate.repair_targets,
+                     "issues": [i.model_dump() for i in verification.issues], "ledger": ledger.model_dump()},
+                    SummaryPatch,
+                    schema=_ledger_repair_schema() if experiment != "A" else None,
+                )
                 summary = apply_patch(summary, patch, gate.repair_targets)
             except SummaryError as exc:
                 if exc.code != "SUMMARY_GENERATION_FAILED":

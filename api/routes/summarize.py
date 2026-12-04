@@ -66,6 +66,7 @@ async def summarize(request: Request, slots: threading.BoundedSemaphore = Depend
             raise SummaryError("UNSUPPORTED_FILE_TYPE")
         try:
             parser = MultiPartParser(request.headers, bounded_stream(), max_files=1, max_fields=3)
+            parser.spool_max_size = cfg.max_bytes + 65536
             try:
                 form = await parser.parse()
             except BaseException:

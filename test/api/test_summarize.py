@@ -105,3 +105,28 @@ def test_invalid_multipart_fields_are_nonretryable():
                              files={"file": ("a.txt", FIXTURE.read_bytes(), "text/plain")}, data={"unexpected": "x"})
     assert response.status_code == 422
     assert response.json()["error_code"] == "INVALID_REQUEST" and response.json()["retryable"] is False
+
+
+@pytest.mark.req("NFR10.3")
+def test_large_upload_above_1mb_stays_in_memory_without_disk_rollover(monkeypatch):
+    import tempfile
+
+    rollover_calls = []
+    original_rollover = tempfile.SpooledTemporaryFile.rollover
+
+    def tracking_rollover(self, *args, **kwargs):
+        rollover_calls.append(True)
+        return original_rollover(self, *args, **kwargs)
+
+    monkeypatch.setattr(tempfile.SpooledTemporaryFile, "rollover", tracking_rollover)
+    payload = b"A" * 1_500_000  # > Starlette default 1 MB spool_max_size
+    with client() as http:
+        response = http.post(
+            "/api/v1/summarize",
+            headers={"X-API-Key": KEY},
+            files={"file": ("large.txt", payload, "text/plain")},
+        )
+    assert response.status_code in {200, 422}
+    if response.status_code == 422:
+        assert response.json()["error_code"] == "DOCUMENT_LIMIT_EXCEEDED"
+    assert rollover_calls == []

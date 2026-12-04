@@ -77,7 +77,24 @@ def render_summary(payload):
                         st.caption("Nội dung nguồn không được yêu cầu trả về.")
 
 
-def render_summary_tab(config):
+def _resolve_summary_api_url(config, api_url: str | None = None) -> str:
+    env_url = os.getenv("LEGAL_RAG_SUMMARY_API_URL", "").strip()
+    if env_url:
+        parts = urlsplit(env_url)
+        if parts.path.rstrip("/") == "":
+            return urlunsplit((parts.scheme, parts.netloc, "/api/v1/summarize", "", ""))
+        return env_url
+    raw = (
+        api_url
+        or getattr(config, "api_url", None)
+        or getattr(config, "local_api_url", None)
+        or "http://127.0.0.1:8000"
+    ).strip()
+    parts = urlsplit(raw)
+    return urlunsplit((parts.scheme, parts.netloc, "/api/v1/summarize", "", ""))
+
+
+def render_summary_tab(config, api_url: str | None = None):
     st.write("Tải lên một bản án PDF có văn bản hoặc TXT UTF-8. PDF scan chưa được hỗ trợ.")
     st.caption("Không tải dữ liệu chưa được phép xử lý. Mỗi lần bấm sẽ tạo một yêu cầu mới.")
     upload = st.file_uploader("Bản án", type=["pdf", "txt"], key="summary_upload")
@@ -92,8 +109,7 @@ def render_summary_tab(config):
         st.session_state.summary_file_hash = digest
     if st.button("Tóm tắt bản án", key="summary_submit"):
         st.session_state.pop("summary_result", None)
-        parts = urlsplit(config.api_url)
-        url = os.getenv("LEGAL_RAG_SUMMARY_API_URL") or urlunsplit((parts.scheme, parts.netloc, "/api/v1/summarize", "", ""))
+        url = _resolve_summary_api_url(config, api_url=api_url)
         try:
             with st.spinner("Đang tóm tắt và kiểm chứng bản án…"):
                 response = requests.post(url, files={"file": ("judgment.pdf" if upload.name.lower().endswith(".pdf") else "judgment.txt",

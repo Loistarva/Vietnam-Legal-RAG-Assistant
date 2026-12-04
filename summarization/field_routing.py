@@ -83,23 +83,28 @@ def route_summary_items_by_ledger(
             placements.append((current_field, target, item))
 
     buckets: dict[str, list[SummaryItem]] = {name: [] for name in StructuredSummary.model_fields}
-    seen_signatures: dict[str, set[tuple]] = {name: set() for name in StructuredSummary.model_fields}
+    seen_sources: dict[tuple[str, tuple], set[str]] = {}
+    suppressed_echoes: set[tuple[str, str, tuple]] = set()
     reassigned = 0
 
     # Pass 1: keep all non-moved items intact (intra-field duplicates remain caught by ID_DUPLICATE).
     for current_field, target, item in placements:
         if target == current_field:
             buckets[target].append(item)
-            seen_signatures[target].add(_item_signature(item))
+            seen_sources.setdefault((target, _item_signature(item)), set()).add(current_field)
 
-    # Pass 2: route moved items, suppressing only exact cross-field echoes already in the target bucket.
+    # Pass 2: route moved items, suppressing at most one exact cross-field echo per origin field.
     for current_field, target, item in placements:
         if target != current_field:
             reassigned += 1
             sig = _item_signature(item)
-            if sig not in seen_signatures[target]:
-                buckets[target].append(item)
-                seen_signatures[target].add(sig)
+            echo_key = (current_field, target, sig)
+            sources = seen_sources.setdefault((target, sig), set())
+            if any(src != current_field for src in sources) and echo_key not in suppressed_echoes:
+                suppressed_echoes.add(echo_key)
+                continue
+            buckets[target].append(item)
+            sources.add(current_field)
 
     rebuilt = {}
     for name in StructuredSummary.model_fields:

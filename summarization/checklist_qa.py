@@ -107,10 +107,10 @@ def deterministic_qa(summary: StructuredSummary, ledger: FactLedger, doc: Parsed
         if not party_roles(item.text) <= party_roles(source):
             issues.append(issue("SEMANTIC_ERROR", item.item_id))
     decision_facts = {f.fact_id for f in ledger.facts if f.assertion_type == "COURT_DECISION"}
-    decision_item_ids = {item.item_id for item in summary.decision.items}
-    for item in items:
-        if item.item_id not in decision_item_ids and any(f in decision_facts for f in item.fact_ids):
-            issues.append(issue("SEMANTIC_ERROR", item.item_id))
+    for field_name in ("facts", "legal_issues", "arguments", "court_reasoning"):
+        for item in getattr(summary, field_name).items:
+            if any(f in decision_facts for f in item.fact_ids):
+                issues.append(issue("SEMANTIC_ERROR", item.item_id))
     if summary.decision.status != "PRESENT":
         issues.append(issue("DECISION_MISSING", "decision", "CRITICAL"))
     else:

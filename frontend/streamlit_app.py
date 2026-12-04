@@ -117,10 +117,10 @@ def main() -> None:
     st.set_page_config(page_title="Trợ lý pháp lý Việt Nam", page_icon="⚖️")
     qa_tab, summary_tab = st.tabs(["Hỏi đáp pháp luật", "Tóm tắt bản án"])
     from frontend.components.summary_panel import render_summary_tab
-    with summary_tab:
-        render_summary_tab(config)
     with qa_tab:
         render_qa(config)
+    with summary_tab:
+        render_summary_tab(config, api_url=st.session_state.get("active_api_url"))
 
 
 def render_qa(config) -> None:
@@ -139,6 +139,7 @@ def render_qa(config) -> None:
         if mode == "API":
             api_environment = st.radio("Môi trường API", ["Local", "Cloud"], index=0)
         api_url = config.cloud_api_url if api_environment == "Cloud" else config.local_api_url
+        st.session_state["active_api_url"] = api_url if (mode == "API" and api_url) else config.local_api_url
         missing_cloud_url = mode == "API" and api_environment == "Cloud" and not api_url
         if missing_cloud_url:
             st.warning("Chưa cấu hình LEGAL_RAG_CLOUD_API_URL cho API Cloud.")

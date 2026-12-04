@@ -4,7 +4,7 @@
 
 Triển khai tính năng tóm tắt một bản án Hôn nhân và gia đình từ PDF có lớp văn bản hoặc TXT UTF-8. Kết quả gồm năm nhóm `facts`, `legal_issues`, `arguments`, `court_reasoning`, `decision`, có nguồn đối chiếu, kiểm chứng và cổng phát hành.
 
-Kế hoạch này chuyển phân công 5 Dev trong `Sprint13_Legal_Judgment_Summarization_v1.0.docx` thành **hai vai trò mới**, không phải danh tính Dev 1/Dev 2 ở các sprint cũ:
+Kế hoạch này chuyển phân công 5 Dev trong `docs/Sprint13_Legal_Judgment_Summarization_v1.0.docx` thành **hai vai trò mới**, không phải danh tính Dev 1/Dev 2 ở các sprint cũ:
 
 | Vai trò | Trách nhiệm chính | Môi trường làm việc |
 |---|---|---|

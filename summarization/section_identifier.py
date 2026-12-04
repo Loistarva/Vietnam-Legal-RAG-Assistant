@@ -8,7 +8,7 @@ from summarization.errors import SummaryError
 
 HEADINGS = (
     (r"^(?:PHẦN\s+)?QUYẾT\s+ĐỊNH\s*[:.]?$", "DECISION"),
-    (r"^(?:NHẬN ĐỊNH CỦA T[ÒO]A [ÁA]N|XÉT THẤY)\s*[:.]?$", "COURT_REASONING"),
+    (r"^(?:NHẬN ĐỊNH CỦA T(?:[ÒO]A|OÀ)\s+[ÁA]N|XÉT THẤY)\s*[:.]?$", "COURT_REASONING"),
     (r"^(?:NỘI DUNG VỤ ÁN|NỘI DUNG VỤ VIỆC)\s*[:.]?$", "CASE_CONTENT"),
 )
 

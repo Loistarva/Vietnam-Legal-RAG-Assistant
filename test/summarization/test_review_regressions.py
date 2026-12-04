@@ -608,3 +608,124 @@ def test_extract_task_instructions_isolates_active_task_and_keeps_preamble():
     assert "inventory:" in inv_prompt
     assert "generate:" not in inv_prompt and "repair:" not in inv_prompt
     assert extract_task_instructions(bundle, "unknown_task") == bundle
+
+
+@pytest.mark.req("FR10.6")
+def test_repair_schema_requires_nonempty_fact_ids_in_ledger_mode():
+    from schemas.models import SummaryPatch
+
+    repair_schemas = []
+
+    class CapturingRepairGateway(FakeJsonGateway):
+        def generate_json(self, prompt, schema, *, before_attempt):
+            if "\nTASK repair\n" in prompt:
+                repair_schemas.append(schema)
+            return super().generate_json(prompt, schema, before_attempt=before_attempt)
+
+    response = SummarizationService(CapturingRepairGateway(defect="number")).run(FIXTURE.read_bytes(), "text/plain")
+    assert response.status == "PASS"
+    assert len(repair_schemas) == 1
+    item_def = repair_schemas[0]["$defs"]["SummaryItem"]
+    assert "fact_ids" in item_def["required"]
+    assert item_def["properties"]["fact_ids"]["minItems"] == 1
+    assert "fact_ids" not in SummaryPatch.model_json_schema()["$defs"]["SummaryItem"].get("required", [])
+
+
+@pytest.mark.req("FR10.6")
+def test_long_path_verify_ignores_out_of_batch_claim_unsupported(monkeypatch):
+    from schemas.models import ContextBatch, ContextPlan
+    from summarization.context_planner import plan_context as real_plan
+    import orchestration.summarization_service as module
+
+    def split_plan(doc, cfg, **kwargs):
+        sources = real_plan(doc, cfg, **kwargs).batches[0].sources
+        return ContextPlan(
+            path="LONG_PATH",
+            source_coverage_status="COMPLETE",
+            estimated_calls=10,
+            batches=[
+                ContextBatch(batch_id="B0000", sources=sources[:-1]),
+                ContextBatch(batch_id="B0001", sources=sources[-1:]),
+            ],
+        )
+
+    monkeypatch.setattr(module, "plan_context", split_plan)
+
+    class CrossBatchUnsupportedNoiseGateway(FakeJsonGateway):
+        def generate_json(self, prompt, schema, *, before_attempt):
+            result = super().generate_json(prompt, schema, before_attempt=before_attempt)
+            if self.tasks[-1] == "verify":
+                data = json.loads(prompt.rsplit("\nTASK verify\nDATA\n", 1)[1])
+                all_ids = [i["item_id"] for f in data["summary"].values() for i in f["items"]]
+                out_of_batch_ids = [iid for iid in all_ids if iid not in data["support_candidate_ids"]]
+                if out_of_batch_ids:
+                    result["data"]["issues"].append({
+                        "issue_type": "CLAIM_UNSUPPORTED",
+                        "severity": "MAJOR",
+                        "target_id": out_of_batch_ids[0],
+                        "repairable": True,
+                    })
+            return result
+
+    response = SummarizationService(CrossBatchUnsupportedNoiseGateway()).run(FIXTURE.read_bytes(), "text/plain")
+    assert response.status == "PASS"
+    assert response.summary is not None
+    assert not any(i.issue_type == "CLAIM_UNSUPPORTED" for i in response.verification_report.issues)
+
+
+def test_section_identifier_recognizes_old_tone_toaa_heading_without_fallback():
+    raw = (
+        "TÒA ÁN NHÂN DÂN HUYỆN X\n"
+        "Tranh chấp ly hôn.\n"
+        "NHẬN ĐỊNH CỦA TOÀ ÁN:\n"
+        "Hội đồng xét thấy có căn cứ.\n"
+        "QUYẾT ĐỊNH:\n"
+        "Chấp nhận yêu cầu ly hôn."
+    )
+    called = False
+
+    def unexpected_fallback(_doc):
+        nonlocal called
+        called = True
+        raise AssertionError("fallback should not be called")
+
+    doc = identify_sections(parse_document(raw.encode(), "text/plain", SummaryConfig()), unexpected_fallback)
+    assert not called
+    assert any(p.section == "COURT_REASONING" and p.text == "NHẬN ĐỊNH CỦA TOÀ ÁN:" for p in doc.paragraphs)
+
+
+@pytest.mark.req("FR10.6")
+def test_field_routing_preserves_same_field_identical_duplicates_when_moved():
+    from schemas.models import SummaryField
+    from summarization.field_routing import route_summary_items_by_ledger
+
+    doc = identify_sections(parse_document(FIXTURE.read_bytes(), "text/plain", SummaryConfig()))
+    p_plaintiff = next(p for p in doc.paragraphs if "Nguyên đơn" in p.text)
+    ref = SourceRef(
+        document_id=doc.document_id,
+        paragraph_id=p_plaintiff.paragraph_id,
+        start=0,
+        end=len(p_plaintiff.text),
+        quote=p_plaintiff.text,
+    )
+    ledger = FactLedger(facts=[
+        JudgmentFact(
+            fact_id="F_PL",
+            text=p_plaintiff.text,
+            assertion_type="PLAINTIFF_STATEMENT",
+            importance="IMPORTANT",
+            source_refs=[ref],
+        )
+    ])
+    dup = SummaryItem(item_id="S_SAME", text=p_plaintiff.text, fact_ids=["F_PL"], source_refs=[ref])
+    summary = StructuredSummary(
+        facts=SummaryField(status="PRESENT", items=[dup, dup.model_copy(deep=True)]),
+        legal_issues=SummaryField(status="NOT_STATED", items=[]),
+        arguments=SummaryField(status="NOT_STATED", items=[]),
+        court_reasoning=SummaryField(status="NOT_STATED", items=[]),
+        decision=SummaryField(status="NOT_STATED", items=[]),
+    )
+    routed, count = route_summary_items_by_ledger(summary, ledger, doc)
+    assert count == 2
+    assert len(routed.arguments.items) == 2
+    assert any(i.issue_type == "ID_DUPLICATE" for i in deterministic_qa(routed, ledger, doc))
