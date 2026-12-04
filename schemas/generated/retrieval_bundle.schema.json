@@ -276,6 +276,7 @@
             }
           ],
           "default": null,
+          "pattern": "\\S",
           "title": "Document Type"
         },
         "document_number": {
@@ -288,6 +289,7 @@
             }
           ],
           "default": null,
+          "pattern": "\\S",
           "title": "Document Number"
         },
         "document_id": {
@@ -300,6 +302,7 @@
             }
           ],
           "default": null,
+          "pattern": "\\S",
           "title": "Document Id"
         },
         "article_id": {
@@ -312,6 +315,7 @@
             }
           ],
           "default": null,
+          "pattern": "\\S",
           "title": "Article Id"
         },
         "clause_id": {
@@ -324,6 +328,7 @@
             }
           ],
           "default": null,
+          "pattern": "\\S",
           "title": "Clause Id"
         },
         "validity_status": {
@@ -336,6 +341,7 @@
             }
           ],
           "default": null,
+          "pattern": "\\S",
           "title": "Validity Status"
         },
         "document_ids": {
@@ -351,6 +357,10 @@
             }
           ],
           "default": null,
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
           "maxItems": 30,
           "minItems": 1,
           "title": "Document Ids",
@@ -369,6 +379,10 @@
             }
           ],
           "default": null,
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
           "maxItems": 30,
           "minItems": 1,
           "title": "Article Ids",
@@ -387,6 +401,10 @@
             }
           ],
           "default": null,
+          "items": {
+            "pattern": "\\S",
+            "type": "string"
+          },
           "maxItems": 30,
           "minItems": 1,
           "title": "Clause Ids",

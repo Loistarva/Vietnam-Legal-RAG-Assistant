@@ -852,6 +852,11 @@ def test_week14_v1_0_contract_additions():
         {"document_id": "x", "document_ids": ["y"]},
         {"article_id": "x", "article_ids": ["y"]},
         {"clause_id": "x", "clause_ids": ["y"]},
+        {"document_ids": [""]},
+        {"article_ids": ["a1", "   "]},
+        {"clause_ids": ["\t"]},
+        {"document_id": ""},
+        {"validity_status": "  "},
     ):
         assert not filters_validator.is_valid(invalid), invalid
         with pytest.raises(ValidationError):
@@ -954,3 +959,23 @@ def test_week14_v1_0_contract_additions():
         SessionTurnVersions(prompt_version="v1.2", extra_key="x")  # type: ignore[call-arg]
     assert SessionTurnsResponse(session_id=sid, title="Tuổi kết hôn?", turns=[turn]).turns[0].turn_index == 1
     assert SessionDeleteRequest(session_id=sid).session_id == sid
+
+    # 3b. Session request schemas export the limits and the id pattern the validators enforce.
+    lookup_validator = jsonschema.Draft202012Validator(SessionLookupRequest.model_json_schema())
+    other_ids = ["s_" + f"{i:032d}" for i in range(51)]
+    for invalid in ({"session_ids": []}, {"session_ids": other_ids}, {"session_ids": [sid, sid]},
+                    {"session_ids": ["invalid"]}, {"session_ids": [sid, "s_short"]}):
+        assert not lookup_validator.is_valid(invalid), invalid
+        with pytest.raises(ValidationError):
+            SessionLookupRequest.model_validate(invalid)
+    for valid in ({"session_ids": [sid]}, {"session_ids": other_ids[:50]}):
+        assert lookup_validator.is_valid(valid)
+        SessionLookupRequest.model_validate(valid)
+    for model in (SessionTurnsRequest, SessionDeleteRequest):
+        validator = jsonschema.Draft202012Validator(model.model_json_schema())
+        for invalid in ({"session_id": "invalid"}, {"session_id": ""}, {"session_id": sid + "x"}, {}):
+            assert not validator.is_valid(invalid), (model.__name__, invalid)
+            with pytest.raises(ValidationError):
+                model.model_validate(invalid)
+        assert validator.is_valid({"session_id": sid})
+        model.model_validate({"session_id": sid})
