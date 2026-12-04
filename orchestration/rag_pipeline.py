@@ -723,9 +723,19 @@ class RAGPipeline:
             events.emit("llm", "generation_failed", "error", error_code=code, attempt=attempt)
             raise
         call = getattr(self.generator, "last_call_metadata", None)
+        earlier = trace.get("llm") if attempt > 1 else None
         trace["llm"] = {key: call[key] for key in ("provider", "cost_usd", "pii_masked", "fallback_status")
                         if key in call} if isinstance(call, Mapping) else {}
         event_metadata = {key: value for key, value in trace["llm"].items() if key in SAFE_METADATA_KEYS}
+        if isinstance(earlier, Mapping) and earlier:
+            # FR5.6 regeneration: the per-attempt events keep each call; the record keeps the
+            # final call's provider/fallback_status, the first call under first_attempt, and the
+            # question's total cost (NFR8.1).
+            trace["llm"]["first_attempt"] = dict(earlier)
+            costs = [c for c in (earlier.get("cost_usd"), trace["llm"].get("cost_usd"))
+                     if isinstance(c, (int, float)) and not isinstance(c, bool)]
+            if costs:
+                trace["llm"]["cost_usd"] = round(sum(costs), 10)
         events.emit("llm", "generation_finished", llm.parse_status, duration_ms=llm.latency_ms,
                     error_code=llm.error_code, model=llm.model, model_digest=llm.model_digest,
                     prompt_version=llm.prompt_version, done_reason=llm.done_reason, truncated=llm.truncated,
