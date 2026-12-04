@@ -137,6 +137,39 @@
       },
       "AskResponse": {
         "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "error_code": {
+                  "const": "CLARIFICATION_LIMIT"
+                },
+                "status": {
+                  "const": "ABSTAIN"
+                }
+              },
+              "required": [
+                "status",
+                "error_code"
+              ]
+            },
+            "then": {
+              "properties": {
+                "abstention_message": {
+                  "pattern": "\\S",
+                  "type": "string"
+                },
+                "grounding_status": {
+                  "const": "NOT_RUN"
+                }
+              },
+              "required": [
+                "grounding_status",
+                "abstention_message"
+              ]
+            }
+          }
+        ],
         "description": "Đầu ra API chuẩn hóa tách bạch rạch ròi SUCCESS / ABSTAIN / NEEDS_CLARIFICATION / ERROR.",
         "properties": {
           "abstention_message": {
@@ -309,6 +342,7 @@
                 "type": "null"
               }
             ],
+            "pattern": "\\S",
             "title": "Session Id"
           },
           "status": {

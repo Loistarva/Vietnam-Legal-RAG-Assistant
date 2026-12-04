@@ -979,3 +979,51 @@ def test_week14_v1_0_contract_additions():
                 model.model_validate(invalid)
         assert validator.is_valid({"session_id": sid})
         model.model_validate({"session_id": sid})
+
+
+def _week14_parity_cases():
+    """(model, valid raw JSON, invalid variants) for every constraint week14_v1.0 adds or changes."""
+    sid = "s_" + "a" * 32
+    limit = AskResponse(**_success_response_kwargs(
+        status="ABSTAIN", answer=None, citations=[], evidence=[], grounding_status="NOT_RUN",
+        abstention_message="Quá số vòng làm rõ.", abstention_reason="CLARIFICATION_ROUNDS_EXCEEDED",
+        error_code="CLARIFICATION_LIMIT", session_id=sid,
+    )).model_dump(mode="json")
+    summary = {"session_id": sid, "title": "Tuổi kết hôn?", "created_at": "2026-12-01T00:00:00Z",
+               "last_turn_at": "2026-12-01T00:01:00.123456+07:00", "turn_count": 1}
+    turn = {"turn_index": 1, "query_id": "q_1", "asked_at": "2026-12-01T00:00:00", "question": "Tuổi kết hôn?",
+            "display": {"status": "SUCCESS"}, "clarification_round": 0, "versions": {"model": "qwen2.5:7b"}}
+    turns = {"session_id": sid, "title": "Tuổi kết hôn?", "turns": [turn]}
+    return [
+        (AskResponse, limit, [
+            {**limit, "session_id": ""}, {**limit, "session_id": "   "},
+            {**limit, "grounding_status": "ABSTAIN"}, {**limit, "abstention_message": None},
+            {**limit, "abstention_message": "  "},
+        ]),
+        (SessionSummary, summary, [
+            {**summary, "title": "  "}, {**summary, "created_at": "2026-12-01"},
+            {**summary, "last_turn_at": "01/12/2026 00:00"}, {**summary, "created_at": "2026-12-01T00:00"},
+        ]),
+        (SessionTurn, turn, [
+            {**turn, "query_id": " "}, {**turn, "question": "\t"}, {**turn, "asked_at": "hôm nay"},
+            {k: v for k, v in turn.items() if k != "versions"}, {**turn, "versions": {"model": "x", "extra": 1}},
+        ]),
+        (SessionTurnsResponse, turns, [
+            {**turns, "title": " "}, {**turns, "session_id": "s_short"},
+            {**turns, "turns": [{**turn, "asked_at": "2026-12-01"}]},
+        ]),
+    ]
+
+
+@pytest.mark.req("FR7.5")
+@pytest.mark.req("FR3.5")
+@pytest.mark.parametrize("model, valid, invalid_cases", _week14_parity_cases(),
+                         ids=lambda value: getattr(value, "__name__", ""))
+def test_week14_json_schema_and_pydantic_agree(model, valid, invalid_cases):
+    validator = jsonschema.Draft202012Validator(model.model_json_schema())
+    assert validator.is_valid(valid)
+    model.model_validate(valid)
+    for invalid in invalid_cases:
+        assert not validator.is_valid(invalid), invalid
+        with pytest.raises(ValidationError):
+            model.model_validate(invalid)
