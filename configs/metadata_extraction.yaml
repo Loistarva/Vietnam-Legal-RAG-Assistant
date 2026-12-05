@@ -1,4 +1,7 @@
 enabled: true
+registry_path: data/reference/document_versions.json
+alias_map_path: data/reference/document_aliases.json
+corpus_path: data/chunking_output/chunks.jsonl
 extraction_version: metadata_extraction_v1
 max_ids_per_field: 30
 fallback_on_empty: true

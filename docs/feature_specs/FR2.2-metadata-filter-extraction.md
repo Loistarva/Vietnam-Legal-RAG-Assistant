@@ -53,6 +53,8 @@ Dùng lại code đã có, không viết bộ nhận diện thứ hai:
 - Loại văn bản, cơ quan ban hành, năm: luật từ khóa trong bộ trích, đối chiếu danh mục `data/reference/document_versions.json` (28 văn bản, có `document_id`, `document_type`, `issuing_body`, `issue_date`).
 - Danh mục Điều/Khoản để kiểm tồn tại: dựng một lần từ `data/chunking_output/chunks.jsonl` (các trường `document_id`, `article_id`, `article_number`, `clause_id`, `clause_ref`). Không dùng `data/reference/article_index.json` (sơ đồ ID cũ `L01_D01`, không khớp corpus).
 
+PR kích hoạt kho mới cập nhật cả ba đường dẫn `registry_path`, `alias_map_path` và `corpus_path` trong `configs/metadata_extraction.yaml`.
+
 Quy tắc (theo thứ tự; dừng ở quy tắc đầu tiên áp dụng được cho phần văn bản):
 
 | # | Tín hiệu trong câu hỏi | Bộ lọc tạo ra |

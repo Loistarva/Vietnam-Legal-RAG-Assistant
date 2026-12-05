@@ -21,7 +21,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from embedding.vector_store import chunk_file_sha256, normalize_chunk_record, read_index_metadata
-from retrieval.settings import DEFAULT_CONFIG_PATH, load_settings
+from retrieval.settings import load_settings
 
 REFERENCE = ROOT / "data/reference"
 BENCHMARK = ROOT / "data/benchmark"
@@ -502,14 +502,22 @@ def patch_for(record):
                               "retrieval": {"corpus_path": record["chunks_path"]}}, sort_keys=False)
             + "```\n\nCập nhật reranking/config.yaml trong cùng PR:\n\n```yaml\n"
             + yaml.safe_dump({"parent_context": {"parents_file": record["parents_path"]}})
-            + "```\n\nLưu bản freeze cũ vào docs/freezes/ và cập nhật docs/test_run_config_freeze.json.")
+            + "```\n\nCập nhật configs/metadata_extraction.yaml trong cùng PR. "
+            + f"Đặt corpus_path thành {record['chunks_path']}, registry_path trỏ tới tệp document_versions "
+            + "đã dùng ở bước stage và alias_map_path trỏ tới bảng bí danh tạo từ danh mục đó. "
+            + "Hoặc đặt enabled: false và ghi rõ lý do trong PR.\n\n"
+            + "Lưu bản freeze cũ vào docs/freezes/ và cập nhật docs/test_run_config_freeze.json.")
+
+
+def load_yaml(path):
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
 def load_reranking():
-    return yaml.safe_load((ROOT / "reranking/config.yaml").read_text(encoding="utf-8"))
+    return load_yaml(ROOT / "reranking/config.yaml")
 
 
-def settings_mismatches(settings, reranking, record):
+def settings_mismatches(settings, reranking, metadata, record):
     def field(config, *keys):
         for key in keys:
             if not isinstance(config, dict) or not isinstance(key, str):
@@ -529,11 +537,24 @@ def settings_mismatches(settings, reranking, record):
     ):
         if type(actual) is not type(expected) or actual != expected:
             errors.append(f"{key} không khớp bản duyệt")
-    for key, actual, expected in (
+    paths = [
         ("retrieval.corpus_path", field(settings, "retrieval", "corpus_path"), record["chunks_path"]),
         ("dense.index_dir", field(settings, "dense", "index_dir"), index["index_dir"]),
         ("parent_context.parents_file", field(reranking, "parent_context", "parents_file"), record["parents_path"]),
-    ):
+    ]
+    enabled = field(metadata, "enabled")
+    if enabled is True:
+        paths.append(("metadata_extraction.corpus_path", metadata.get("corpus_path"), record["chunks_path"]))
+        try:
+            registry_sha = chunk_file_sha256(ROOT / metadata.get("registry_path"))
+            if registry_sha != record["source"]["document_versions_sha256"]:
+                errors.append("metadata_extraction.registry_path: document_versions_sha256 không khớp bản duyệt")
+        except (TypeError, ValueError, OSError) as exc:
+            errors.append(f"Không đọc được metadata_extraction.registry_path để kiểm tra document_versions_sha256: {exc}")
+    elif enabled is not False:
+        errors.append("metadata_extraction.enabled phải là true hoặc false")
+
+    for key, actual, expected in paths:
         try:
             if isinstance(actual, str) and actual and (ROOT / actual).resolve() == (ROOT / expected).resolve():
                 continue
@@ -547,10 +568,10 @@ def activation_mismatches(record):
     errors = []
     for source in ("HEAD", "đĩa"):
         configs = []
-        for path, load in (("retrieval/config.yaml", lambda: load_settings(DEFAULT_CONFIG_PATH)),
-                           ("reranking/config.yaml", load_reranking)):
+        for path, load in (("retrieval/config.yaml", load_settings), ("reranking/config.yaml", load_yaml),
+                           ("configs/metadata_extraction.yaml", load_yaml)):
             try:
-                config = yaml.safe_load(git("show", f"HEAD:{path}")) if source == "HEAD" else load()
+                config = yaml.safe_load(git("show", f"HEAD:{path}")) if source == "HEAD" else load(ROOT / path)
             except (ValueError, TypeError, OSError, yaml.YAMLError, subprocess.CalledProcessError) as exc:
                 errors.append(f"{source}: không đọc được {path}: {exc}")
                 config = {}
