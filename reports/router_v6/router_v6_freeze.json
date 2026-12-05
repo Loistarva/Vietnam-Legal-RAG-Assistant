@@ -1,0 +1,25 @@
+{
+  "requirement": "SRS 2.4.0 FR1.8-AC1 (router frozen before the holdout run); D-21 spec section 4.1 step 6",
+  "frozen_at_utc": "2026-12-05T09:00:30+00:00",
+  "base_commit": "7e781eefdf0d2be7e2db295f4f40dde247b6b3e4",
+  "classifier_version": "rule_router_v6",
+  "scope_version": "legal_scope_v1",
+  "general_chat_config_version": "general_chat_v2",
+  "sha256_lf": {
+    "agent/router/rule_router.py": "bb9dbff4b617e172683ca1d0bd6e31cda44305786e5c99e36bf75ccc5bbeaafe",
+    "agent/router/legal_scope.py": "feb6a94e1778446e4fb475bc82c4ed9888f436fe53fe3362e7d20f65424fc8c0",
+    "configs/legal_scope.yaml": "13ee0ae26040bd797a5e7087d46d10bff35862d8d30cd10cf3604b5a22b80b20",
+    "agent/config.py": "784de66fee8591d99488af9e9847303b2e9e1a1c3e1dd40413934783da20a554"
+  },
+  "holdout": {
+    "path": "evaluation/router_holdout/router_holdout_d21_v1.jsonl",
+    "sha256_lf": "977051a3cfbbe65d5cf6ff59027af958cea4bdd0d45c20c5d999da1a147becd6",
+    "router_run_before_freeze": false
+  },
+  "similarity_audit": {
+    "output": "reports/router_v6/holdout_d21_v1_similarity_audit.txt",
+    "exact_matches": 0,
+    "flagged_pairs": 0,
+    "validation_errors": 0
+  }
+}
