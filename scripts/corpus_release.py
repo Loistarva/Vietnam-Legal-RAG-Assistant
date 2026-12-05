@@ -597,15 +597,24 @@ def transition(args, record, active, config):
     elif step == "regress":
         # A failed or outdated measurement may be rerun; approve reads the latest result.
         require(record, "indexed", "regressed")
-        if not active or record["previous_release_id"] != active["release_id"]:
-            raise ValueError("Phiên bản active đã thay đổi hoặc còn thiếu")
-        fast = args.fast or config["regression_mode"] == "fast"
-        benchmark = config.get("regression_benchmark", "dev45")
-        if benchmark not in ("dev45", "dev_v2"):
-            raise ValueError(f"regression_benchmark không hợp lệ: {benchmark}")
-        run_regression = regress_dev_v2 if benchmark == "dev_v2" else regress
-        record["regression"] = run_regression(record, active, fast, config)
-        record["regression"]["report"] = record["report"]
+        # Void the previous result before measuring again: an error or an interrupted
+        # run leaves the release indexed, so approve waits for a completed measurement.
+        started = now()
+        record["regression"] = dict(status="running", started_at=started, report=record["report"])
+        record["status"] = "indexed"
+        try:
+            if not active or record["previous_release_id"] != active["release_id"]:
+                raise ValueError("Phiên bản active đã thay đổi hoặc còn thiếu")
+            fast = args.fast or config["regression_mode"] == "fast"
+            benchmark = config.get("regression_benchmark", "dev45")
+            if benchmark not in ("dev45", "dev_v2"):
+                raise ValueError(f"regression_benchmark không hợp lệ: {benchmark}")
+            run_regression = regress_dev_v2 if benchmark == "dev_v2" else regress
+            result = run_regression(record, active, fast, config)
+        except Exception as exc:
+            record["regression"] = dict(status="error", error=str(exc), started_at=started, report=record["report"])
+            raise
+        record["regression"] = {**result, "report": record["report"]}
         record["status"] = "regressed"
     elif step == "approve":
         require(record, "regressed")
