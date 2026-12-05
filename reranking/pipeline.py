@@ -171,7 +171,8 @@ class RetrievalPipeline:
         return self.reranker.rerank_output_k if self.reranker else min(5, self.retrieval_top_k)
 
     def run(self, query: str, top_k: int | None = None, *, query_id: str = "Q_CLI_001",
-            as_of_date: str | None = None, metadata_filters: Mapping[str, Any] | None = None) -> dict[str, Any]:
+            as_of_date: str | None = None, metadata_filters: Mapping[str, Any] | None = None,
+            retrieval_query: str | None = None) -> dict[str, Any]:
         if not isinstance(query, str) or not query.strip():
             raise ValueError("query phải là chuỗi không rỗng")
         as_of_date = _parse_as_of_date(as_of_date)
@@ -180,6 +181,8 @@ class RetrievalPipeline:
         if top_k > limit:
             raise ValueError(f"top_k ({top_k}) không được lớn hơn số candidate được xếp hạng ({limit})")
         query = query.strip()
+        if retrieval_query is not None and (not isinstance(retrieval_query, str) or not retrieval_query.strip()):
+            raise ValueError("retrieval_query must be a nonempty string")
 
         if not self.retriever_takes_as_of_date:
             raise ValueError(
@@ -202,7 +205,7 @@ class RetrievalPipeline:
             search_kwargs["latency_trace"] = retrieval_stage_latency
         started = time.perf_counter()
         try:
-            hits = self.retriever.search(query, self.retrieval_top_k, **search_kwargs)
+            hits = self.retriever.search(retrieval_query or query, self.retrieval_top_k, **search_kwargs)
             if not isinstance(hits, list):
                 raise TypeError(f"retriever phải trả list, nhận được {type(hits).__name__}")
             candidates = [to_contract_result(hit) for hit in hits]
