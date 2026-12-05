@@ -148,6 +148,21 @@ def _read_jsonl(path: Path) -> list[dict[str, Any]]:
     ]
 
 
+def check_dev_rows(dev_pos: list[dict[str, Any]], dev_neg: list[dict[str, Any]]) -> None:
+    """Refuse any row that is not Dev v2, whatever the file is called (Test v2 stays unseen)."""
+    seen: set[str] = set()
+    for rows, prefix in ((dev_pos, "V2_DEV_POS_"), (dev_neg, "V2_DEV_NEG_")):
+        for line, row in enumerate(rows, start=1):
+            qid, split = row.get("id"), row.get("split")
+            if split != "dev":
+                raise ValueError(f"Row {line} ({qid!r}): split {split!r}, expected 'dev'")
+            if not isinstance(qid, str) or not qid.startswith(prefix):
+                raise ValueError(f"Row {line}: expected a {prefix} query ID, got {qid!r}")
+            if qid in seen:
+                raise ValueError(f"Duplicate query ID: {qid}")
+            seen.add(qid)
+
+
 def _percentile(values: list[float], pct: float) -> float:
     if not values:
         return 0.0
@@ -257,10 +272,14 @@ def main() -> int:
     ap.add_argument("--limit-neg", type=int, default=None)
     args = ap.parse_args()
 
-    # Safety guard: refuse any Test split input.
+    # Safety guard: refuse any Test split input, by file name and by every row,
+    # before any config, corpus, backend or model is touched.
     for p in (args.dev_pos, args.dev_neg):
         if "test" in p.name.lower():
             raise ValueError(f"Refusing to run Dev regression on test file: {p}")
+    dev_pos = _read_jsonl(args.dev_pos)
+    dev_neg = _read_jsonl(args.dev_neg)
+    check_dev_rows(dev_pos, dev_neg)
 
     settings = load_settings()
     corpus_sha = chunk_file_sha256(args.chunks)
@@ -269,8 +288,6 @@ def main() -> int:
         for r in csv.DictReader((args.staging_dir / "corpus_final_manifest.csv").open(encoding="utf-8-sig"))
     }
 
-    dev_pos = _read_jsonl(args.dev_pos)
-    dev_neg = _read_jsonl(args.dev_neg)
     if args.limit_pos:
         dev_pos = dev_pos[: args.limit_pos]
     if args.limit_neg:
