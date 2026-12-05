@@ -3,6 +3,7 @@ from pathlib import Path
 import os
 from functools import lru_cache
 from typing import Literal
+from collections.abc import Mapping
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
@@ -29,9 +30,32 @@ class SummaryConfig(BaseModel):
     profile_version: Literal["family_judgment_v1"] = "family_judgment_v1"
 
 
-def load_config(path: str | Path | None = None) -> SummaryConfig:
-    path = path or os.getenv("LEGAL_RAG_SUMMARIZATION_CONFIG") or ROOT / "configs/summarization.yaml"
-    return SummaryConfig.model_validate(yaml.safe_load(Path(path).read_text(encoding="utf-8")))
+def summary_environment(env: Mapping[str, str] | None = None, *, env_file: Path | None = None) -> dict[str, str]:
+    """Read summary settings without exporting .env values into the Q&A environment."""
+    target = env_file if env_file is not None else ROOT / ".env"
+    values: dict[str, str] = {}
+    if target.is_file():
+        from dotenv import dotenv_values
+
+        # No interpolation: keys containing '$' stay literal, and file values cannot
+        # interpolate unrelated process secrets. Process settings always win.
+        values.update({k: v for k, v in dotenv_values(target, interpolate=False).items() if v is not None})
+    values.update(os.environ if env is None else env)
+    return values
+
+
+def load_config(path: str | Path | None = None, *, env: Mapping[str, str] | None = None) -> SummaryConfig:
+    env = summary_environment() if env is None else env
+    path = path or env.get("LEGAL_RAG_SUMMARIZATION_CONFIG") or ROOT / "configs/summarization.yaml"
+    values = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    for variable, field in (("SUMMARIZATION_MAX_BATCH_TOKENS", "batch_bytes"),
+                            ("SUMMARIZATION_CONTEXT_TOKENS", "context_tokens")):
+        if env.get(variable, "").strip():
+            try:
+                values[field] = int(env[variable])
+            except ValueError:
+                raise ValueError(f"Invalid {variable}: expected an integer") from None
+    return SummaryConfig.model_validate(values)
 
 
 class DomainProfile(BaseModel):
