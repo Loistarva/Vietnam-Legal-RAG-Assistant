@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
 import sys
 import time
 from fractions import Fraction
@@ -60,6 +61,26 @@ def index_rows(rows, key):
             raise ValueError(f"Duplicate query ID: {qid}")
         indexed[qid] = row
     return indexed
+
+
+def _git_dirty_paths(output_dir: Path) -> list[str] | None:
+    """Tracked files that differ from HEAD, other than run outputs and reports.
+
+    Report files (including the other lambda's results) do not change what is measured;
+    the configs read from ``reports/`` are hashed separately in the manifest.
+    """
+    try:
+        status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT,
+                                check=True, capture_output=True, text=True, encoding="utf-8").stdout
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    skip = ["reports/"]
+    try:
+        skip.append(output_dir.resolve().relative_to(ROOT.resolve()).as_posix() + "/")
+    except ValueError:
+        pass
+    paths = sorted(line[3:] for line in status.splitlines() if line.strip())
+    return [path for path in paths if not path.startswith(tuple(skip))]
 
 
 def read_json(path):
@@ -247,11 +268,16 @@ def run_batch(args):
         pipeline.source.fetch(query_id=qid, query=gold[qid]["question"], as_of_date=gold[qid]["as_of_date"])
     digest = pipeline.generator.model_digest
     commit = _git_commit()
-    if not digest or commit == "unknown":
-        raise ValueError("Run provenance requires a model digest and git commit")
+    dirty = _git_dirty_paths(args.output_dir)
+    if not digest or commit == "unknown" or dirty is None:
+        raise ValueError("Run provenance requires a model digest, git commit and git status")
     manifest = {key + "_sha256": _normalized_file_sha256(getattr(args, key))
                 for key in ("artifact", "retrieval_config", "rerank_config", "confidence_config", "dev_pos")}
-    manifest.update(git_commit=commit, model=pipeline.generator.config.model, model_digest=digest,
+    # git_commit names the pipeline code; the script and any uncommitted tracked files are
+    # recorded separately so the measurement can be reproduced exactly.
+    manifest.update(git_commit=commit, git_dirty_paths=dirty,
+                    measurement_script_sha256=_normalized_file_sha256(Path(__file__)),
+                    model=pipeline.generator.config.model, model_digest=digest,
                     mmr=pipeline.mmr.describe(), effective_lambda=pipeline.mmr.lambda_ if pipeline.mmr.enabled else 1.0,
                     rerank_output_k=pipeline.rerank_output_k, max_evidence=pipeline.max_evidence,
                     confidence=pipeline.confidence.describe(), query_ids=ids, query_ids_sha256=_canonical_sha256(ids))
@@ -296,8 +322,20 @@ def compare(args):
                 "rerank_config_sha256", "model", "model_digest", "confidence"):
         if manifests[0][key] != manifests[1][key]:
             raise ValueError(f"Cannot compare runs with different {key}")
+    # Manifests written before these fields existed lack both; they compare equal as None.
+    for key in ("measurement_script_sha256", "git_dirty_paths"):
+        if manifests[0].get(key) != manifests[1].get(key):
+            raise ValueError(f"Cannot compare runs with different {key}")
+    # Stored citation scores were computed against the Gold and corpus the runs recorded.
+    # Rescoring them against other files would mix old and new scores, so refuse instead.
+    for key, path in (("dev_pos_sha256", args.dev_pos), ("retrieval_config_sha256", args.retrieval_config)):
+        if _normalized_file_sha256(dev_path(path)) != manifests[0][key]:
+            raise ValueError(f"{path} differs from the runs' {key}; rerun both lambdas on the current file")
+    locked = manifests[0]["query_ids"]
+    if sorted(locked) != sorted(manifests[1]["query_ids"]):
+        raise ValueError("Cannot compare runs with different locked query_ids")
     left, right = runs
-    requested = set(manifests[0]["query_ids"]) | set(manifests[1]["query_ids"])
+    requested = set(locked)
     paired = sorted(qid for qid in left.keys() & right.keys() if left[qid]["status"] == right[qid]["status"] == "SUCCESS")
     summaries = [summarize([rows[qid] for qid in paired]) for rows in runs]
     diffs = []
@@ -323,12 +361,29 @@ def compare(args):
     for summary, rows in zip(summaries, runs, strict=True):
         summary["errors"] = sum(row["status"] == "ERROR" for row in rows.values())
     excluded = sorted(requested - set(paired))
-    report = {"baseline": summaries[0], "candidate": summaries[1], "paired_ids": paired,
+    # Acceptance is decided on the whole locked population: a missing or ERROR row in either
+    # run leaves the result incomplete, never a pass computed on the remaining queries.
+    gaps = {name: {"missing_ids": [qid for qid in locked if qid not in rows],
+                   "error_ids": [qid for qid in locked if qid in rows and rows[qid]["status"] != "SUCCESS"]}
+            for name, rows in zip(("baseline", "candidate"), runs, strict=True)}
+    if excluded:
+        verdict = "incomplete"
+    elif not diffs:
+        verdict = "no_scored_queries"
+    else:
+        verdict = "pass" if delta >= Fraction(-2, 100) else "fail"
+    acceptance = {"status": verdict, "locked_ids": len(locked), **gaps,
+                  "rule": "Every locked query ID is SUCCESS in both runs, and the paired Citation Recall "
+                          "delta over clause-scored queries is at least -0.02"}
+    report = {"acceptance": acceptance, "pass": verdict == "pass",
+              "provenance": {key: manifests[0].get(key) for key in
+                             ("git_commit", "git_dirty_paths", "measurement_script_sha256", "dev_pos_sha256",
+                              "retrieval_config_sha256", "artifact_sha256")},
+              "baseline": summaries[0], "candidate": summaries[1], "paired_ids": paired,
               "excluded_ids": excluded, "unscored_gold_ids": unscored,
               "citation_population": "Paired successful queries with all Gold targets annotated at clause level",
               "recall_increased": sum(d > 0 for d in diffs), "recall_decreased": sum(d < 0 for d in diffs),
               "delta_citation_recall": float(delta) if diffs else None,
-              "pass": delta >= Fraction(-2, 100) if diffs else None,
               "article_population": "Paired successful queries, every Gold citation at article level; "
                                     "only citations of Gate PASS answers count",
               "delta_article_recall": float(mean(article_diffs)) if article_diffs else None,
@@ -341,7 +396,8 @@ def compare(args):
               f"{s['citation_scored']:6}  {s['gate_pass']}/{s['gate_total']}        {s['errors']}")
     print(f"Paired: {len(paired)}, excluded (missing/error): {len(excluded)}, "
           f"unscored Gold: {len(unscored)}, increased: {report['recall_increased']}, "
-          f"decreased: {report['recall_decreased']}, delta: {report['delta_citation_recall']}, pass: {report['pass']}")
+          f"decreased: {report['recall_decreased']}, delta: {report['delta_citation_recall']}")
+    print(f"Acceptance: {verdict} ({len(locked)} locked IDs, pass: {report['pass']})")
     print(f"Article recall (secondary, all paired): {summaries[0]['article_recall']} -> "
           f"{summaries[1]['article_recall']}, delta: {report['delta_article_recall']}")
 
