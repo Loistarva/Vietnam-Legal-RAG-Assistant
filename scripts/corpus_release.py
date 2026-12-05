@@ -504,7 +504,9 @@ def patch_for(record):
             + yaml.safe_dump({"parent_context": {"parents_file": record["parents_path"]}})
             + "```\n\nCập nhật configs/metadata_extraction.yaml trong cùng PR. "
             + f"Đặt corpus_path thành {record['chunks_path']}, registry_path trỏ tới tệp document_versions "
-            + "đã dùng ở bước stage và alias_map_path trỏ tới bảng bí danh tạo từ danh mục đó. "
+            + "đã dùng ở bước stage và alias_map_path trỏ tới bảng bí danh tạo từ danh mục đó "
+            + "(scripts/build_document_aliases.py). Đặt ambiguous_document_filter theo kết quả đo FR2.2 "
+            + "trên Dev của kho mới (feature spec FR2.2 mục 3.2). "
             + "Hoặc đặt enabled: false và ghi rõ lý do trong PR.\n\n"
             + "Lưu bản freeze cũ vào docs/freezes/ và cập nhật docs/test_run_config_freeze.json.")
 

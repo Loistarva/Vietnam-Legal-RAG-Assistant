@@ -208,6 +208,7 @@ def test_ask_service_live_prefilter_trace_and_no_raw_query_in_logs(enabled_extra
     assert filters_trace["extraction"]["rules"] == [1]
     assert filters_trace["extraction"]["skipped"] is None
     assert filters_trace["extraction"]["document_mentions"] == 1
+    assert filters_trace["extraction"]["text_versions_added"] == 0
     assert filters_trace["extraction"]["corpus_sha256"]
 
     extracted_events = [e for e in outcome.events if e.event_type == "metadata_filters_extracted"]
