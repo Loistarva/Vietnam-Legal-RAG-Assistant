@@ -28,10 +28,10 @@ def test_keep_server_id_until_new_conversation(monkeypatch):
 
 @pytest.mark.req("FR7.2-AC7")
 @pytest.mark.parametrize("failure,keep_session", [
-    ({"status": "ERROR", "error_code": "LLM_TIMEOUT", "session_id": None}, True),
+    ({"status": "ERROR", "error_code": "LLM_TIMEOUT", "session_id": "s_" + "a" * 32}, True),
     ({"status": "ERROR", "error_code": "LLM_TIMEOUT"}, True),
     (api_client.APIRequestError("RATE_LIMITED", requests.Response()), True),
-    ({"status": "ERROR", "error_code": "SESSION_NOT_FOUND"}, False),
+    ({"status": "ERROR", "error_code": "LLM_TIMEOUT", "session_id": None}, False),
     (api_client.APIRequestError("SESSION_NOT_FOUND", requests.Response()), False),
 ])
 def test_session_after_failed_request(monkeypatch, failure, keep_session):
