@@ -62,6 +62,8 @@ Luật quyết định (router):
    - Giữ `FR1.1-AC1`, `FR1.1-AC2`, `FR1.6-AC1`.
 6. Holdout mới theo `FR1.8-AC1`: 30–40 câu phủ G1, G2, G3, lĩnh vực bị loại và lĩnh vực ngoài kho; không lấy từ Dev v2 hay Test v2; chạy similarity audit; đóng băng router v6 (hash router và `legal_scope.yaml`) trước khi chạy holdout.
 
+Kết quả (05/12/2026, Dev 5 làm thay Dev 4, chờ Dev 4 review): bước 1–6 xong. Dev v2 Positive bị chặn 0/300 (v5: 51); `FR1.4-AC1` 13/13; holdout `evaluation/router_holdout/router_holdout_d21_v1.jsonl` đúng 28/37 (v5: 13/37), 9 câu sai đều sai ở v5, trong đó 6/7 câu lĩnh vực bị loại đi vào truy xuất và 1 câu pháp lý sang `GENERAL_CHAT`. Báo cáo: `reports/router_v6/router_v6_dev_v2.md`. Nhãn của dữ liệu router đã dùng (holdout tuần 10, holdout candidate của smoke, `NEG_DEV_025`) đổi theo D-21 trong `evaluation/router_holdout/d21_scope_relabels.json`; file dữ liệu gốc giữ nguyên. `NEG_DEV_026` (truy cứu tội đánh vợ) vẫn bị từ chối vì thuộc lĩnh vực hình sự.
+
 ### 4.2. Prompt – Dev 3 (`generation/prompts/`, `generation/prompt_builder.py`, `configs/missing_facts_taxonomy.yaml`)
 
 1. Prompt v1.4 bỏ câu giới hạn HNGĐ (prompt v1.3 dòng 18; `prompt_builder.py` dòng 263, 268 và 438) và không thêm luật phạm vi mới: model chỉ trả lời theo căn cứ được đưa vào. Giữ các quy tắc khác (chống luật nước ngoài, trích dẫn, `as_of_date`).
