@@ -1,12 +1,12 @@
-# SRS — Vietnam Legal RAG Assistant (phân hệ Hôn nhân và Gia đình)
+# SRS — Vietnam Legal RAG Assistant (Hôn nhân và gia đình, tư pháp và dân sự liên quan)
 
 | Thuộc tính | Giá trị |
 | --- | --- |
 | Mã tài liệu | `VN-LEGAL-RAG-SRS` |
-| Phiên bản | **2.3.0 — duyệt 7 feature spec lõi GĐ3 (`docs/feature_specs/`), chốt contract `week14_v1.0` (kế thừa `week10_v1.1`), chuyển `FR7.5` & `D-14` sang `Approved`, đánh dấu `Deferred (SRS 2.3.0)` cho 7 mục (5 mục "nên"/thay thế/chưa duyệt, 2 lệch có chủ đích khỏi yêu cầu bắt buộc: `FR3.1` LLM Judge, `IR1.7`), chốt tập Test đã dùng (D-12), 01/12/2026** |
+| Phiên bản | **2.4.0 — mở phạm vi hỏi đáp từ HNGĐ sang ba nhóm lĩnh vực G1–G3 của Corpus v3 (D-21), chốt tập chỉnh tham số và tập Test trên Corpus v3 (D-22), cách phát hành Corpus v3 (D-23), 03/12/2026; kế thừa 2.3.0 (01/12/2026)** |
 | Thay thế | SRS 1.0. Giữ nghĩa của FR1–FR5 và NFR1–NFR3; thêm mã con và nhóm mới. |
 | Kiến trúc tham chiếu | [`architecture/system_architecture.drawio`](../architecture/system_architecture.drawio). Phần Retrieval và Knowledge Base của sơ đồ là **chuẩn bắt buộc**; các phần khác là kiến trúc mục tiêu, được làm rõ trong tài liệu này. |
-| Tài liệu liên quan | [BRD 2.2.0](BRD.md) · [Ma trận truy vết và trạng thái](requirements_traceability.md) · quy ước hợp đồng (`schemas/models.py`) và quyền sở hữu module của dự án · [Mẫu feature spec](feature_specs/TEMPLATE.md) · [data_contract.md](data_contract.md) · [metric_definitions_v1.md](../evaluation/metric_definitions_v1.md) |
+| Tài liệu liên quan | [BRD 2.3.0](BRD.md) · [Ma trận truy vết và trạng thái](requirements_traceability.md) · quy ước hợp đồng (`schemas/models.py`) và quyền sở hữu module của dự án · [Mẫu feature spec](feature_specs/TEMPLATE.md) · [data_contract.md](data_contract.md) · [metric_definitions_v1.md](../evaluation/metric_definitions_v1.md) |
 
 ## Lịch sử phiên bản
 
@@ -23,6 +23,7 @@
 | 2.1.3 (bổ sung) | 23/11/2026 | Thêm D-13 (Top-k), Tech Lead duyệt 24/11/2026, theo cấu hình đang có trong code: `rerank_top_k = 5` vừa là số đầu ra reranker vừa là số evidence; bỏ thí nghiệm 5 so với 10 evidence. FR2.8 ghi giá trị hiện hành; tách `rerank_output_k = 10` làm cùng MMR (FR3.2). Không đổi contract, không đổi cấu hình đã khóa trong manifest Test (12.1). |
 | 2.2.0 | 25/11/2026 | Tích hợp phân hệ Tóm tắt bản án pháp luật HNGĐ (Sprint 12, trạng thái `Proposed`): bổ sung nhóm yêu cầu chức năng `FR10.1`–`FR10.8` (tách riêng kiểm tra `%PDF-` và TXT UTF-8 có/không BOM), phi chức năng `NFR10.1`–`NFR10.4` (công thức KPI, rubric `Expert Quality`, Official Run Policy & Run Manifest chuẩn `model_gateway/run_metadata.py`), bảng Error Contract `5.3.4b` cho `POST /api/v1/summarize` (tách `SUMMARY_QA_FAILED` HTTP 200 khỏi lỗi 4xx/5xx), lộ trình contract `week12_v1.0` (mục 5.6, Owner: Dev 3), và cập nhật sơ đồ `architecture/system_architecture.drawio`. |
 | 2.3.0 | 01/12/2026 | Duyệt 7 feature spec lõi GĐ3 trong `docs/feature_specs/` (FR3.2/FR2.8, FR2.2, FR6.3 LiteLLM Proxy, FR2.9/FR6.5, NFR3.2, FR7/FR3.5, FR8.9/FR8.10); chốt contract `week14_v1.0` kế thừa `week10_v1.1`; chuyển `FR7.5` và `D-14` sang `Approved`; chốt `D-16`–`D-20`; đánh dấu `Deferred (SRS 2.3.0)` theo hai loại (D-20): loại 1 (mục "nên", phương án thay thế hoặc chưa duyệt) `FR2.3`, `FR5.3`, `FR9.11`, `IR1.8` (Recents JS), `IR2.4` (WebSocket); loại 2 (lệch có chủ đích khỏi yêu cầu bắt buộc/sơ đồ, có điều kiện mở lại) `FR3.1` (LLM Judge), `IR1.7` (ReactJS). Ghi lệch `NFR3.2` (bộ nhớ trong tiến trình thay Redis, D-16). Thêm vào D-12 danh sách tập Test đã dùng `docs/freezes/consumed_test_sets.json`. Cập nhật `FR2.2`, `FR2.8`, `FR2.9`, `FR6.1`/`FR6.3`, `FR7.1-AC1`, `FR9.9-AC1`, bảng `5.3.4`/`5.3.5`, mục `5.5`/`5.6` và mục `2.3`. |
+| 2.4.0 | 03/12/2026 | Mở phạm vi hỏi đáp pháp luật từ HNGĐ sang ba nhóm lĩnh vực G1–G3 theo cột `group` của manifest Corpus v3 (D-21): sửa mục 1.2 (thêm bảng 1.2.1), `FR1.3`, `FR1.4`, `FR1.4-AC1`, `FR1.4-AC2`, thêm `FR1.3-AC2`, `FR1.4-AC3`; router chỉ từ chối lĩnh vực bị loại, lĩnh vực ngoài kho khác do Confidence Filter từ chối; phạm vi hiện thực ở một chỗ `configs/legal_scope.yaml`; ghi chú bảng 5.3.3 (`LEGAL_HNGD` giữ tên, nghĩa là "trong phạm vi"). Phân hệ Tóm tắt bản án (`FR10`) giữ phạm vi bản án HNGĐ. Thêm D-22 (Dev v2 thay Dev-45 để chỉnh tham số trên Corpus v3; Dev30 chỉ theo dõi; kết luận KPI trên Corpus v3 bằng Test v2) và D-23 (phát hành Corpus v3 qua `scripts/corpus_release.py`, file chunk không đưa lên git). Không đổi contract `week14_v1.0`. |
 
 ---
 
@@ -34,7 +35,7 @@ SRS là **nguồn yêu cầu duy nhất** của dự án. Code, test, kế hoạ
 
 ### 1.2. Phạm vi sản phẩm
 
-Ứng dụng web hỏi đáp pháp luật Hôn nhân và Gia đình (HNGĐ) Việt Nam theo kiến trúc Agentic RAG. Hệ thống:
+Ứng dụng web hỏi đáp pháp luật Việt Nam theo kiến trúc Agentic RAG, trong ba nhóm lĩnh vực ở bảng 1.2.1 (D-21). Hệ thống:
 
 - phân loại câu hỏi, trả lời xã giao cho câu không phải pháp lý mà không gọi LLM;
 - xác định ngày áp dụng pháp luật và chỉ dùng điều khoản có hiệu lực tại ngày đó;
@@ -46,7 +47,19 @@ SRS là **nguồn yêu cầu duy nhất** của dự án. Code, test, kế hoạ
 - tiếp nhận bản án HNGĐ (PDF có text / TXT), trích xuất có kiểm soát, tóm tắt có cấu trúc 5 trường gắn nguồn và kiểm chứng chất lượng đa tầng trước khi phát hành (`FR10`);
 - đo và ghi lại chất lượng, độ trễ, chi phí.
 
-**Ngoài phạm vi:** tệp PDF scan cần OCR và phân tích tài liệu hoặc hình ảnh cá nhân ngoài phạm vi bản án pháp luật HNGĐ; lĩnh vực pháp luật khác HNGĐ (bị từ chối); thay thế tư vấn của luật sư.
+**Bảng 1.2.1. Phạm vi hỏi đáp pháp luật (D-21).** Nhóm lấy theo cột `group` của `corpus_final_manifest.csv` (Corpus v3).
+
+| Nhóm | `group` | Lĩnh vực |
+| --- | --- | --- |
+| G1 | `G1_hngd_hotich` | Hôn nhân và gia đình (HNGĐ), hộ tịch, nuôi con nuôi, phòng, chống bạo lực gia đình, mang thai hộ, xác định lại giới tính, các tội xâm phạm chế độ hôn nhân và gia đình (Bộ luật Hình sự 2015, chương XVII, ví dụ tội trốn tránh nghĩa vụ cấp dưỡng) |
+| G2 | `G2_hanh_chinh_tu_phap` | Quốc tịch, công chứng, chứng thực, lý lịch tư pháp, trợ giúp pháp lý, hòa giải ở cơ sở, hòa giải và đối thoại tại Tòa án, tương trợ tư pháp, thi hành án dân sự, giám định tư pháp, xử lý vi phạm hành chính và phí, lệ phí trong các lĩnh vực của nhóm này |
+| G3 | `G3_dan_su_lien_quan` | Dân sự (gồm thừa kế, hợp đồng, biện pháp bảo đảm), tố tụng dân sự, án phí và lệ phí Tòa án, trẻ em, người cao tuổi, người khuyết tật, bình đẳng giới, cư trú, căn cước |
+
+Lĩnh vực không có trong bảng là ngoài phạm vi. **Lĩnh vực bị loại** là các lĩnh vực ngoài phạm vi mà router từ chối ngay (FR1.4): hình sự (trừ các tội thuộc G1); giao thông và vận tải; hàng hải, viễn thông và thương mại; thuế; quản lý đất đai (thu hồi đất, cấp giấy chứng nhận, tranh chấp ranh giới); lao động, bảo hiểm xã hội và an toàn lao động; doanh nghiệp và phá sản; chứng khoán; ngân hàng và tín dụng; y tế, dược và an toàn thực phẩm; môi trường, tài nguyên nước và khoáng sản; xây dựng; đấu thầu; giáo dục; công chức và công vụ; phòng cháy, chữa cháy; an ninh mạng và dữ liệu cá nhân; bưu chính; thủy sản; thú y và kiểm dịch; thể thao; sở hữu trí tuệ; xuất nhập cảnh; bảo vệ quyền lợi người tiêu dùng. Danh sách này kế thừa các nhóm ngoài phạm vi của Router v5, bỏ các nhóm nay thuộc bảng 1.2.1 (hộ tịch, biện pháp bảo đảm, thừa kế, cư trú). Câu thuộc lĩnh vực ngoài phạm vi khác (ví dụ điện lực, báo chí, điện ảnh) đi theo FR1.5 và bị Confidence Filter từ chối khi kho không có căn cứ (FR3.3). Văn bản địa phương trong kho (`group = LOCAL_*`) bổ trợ cho các nhóm trên, không mở thêm lĩnh vực.
+
+Bảng 1.2.1 và danh sách lĩnh vực bị loại được hiện thực ở **một chỗ duy nhất**, `configs/legal_scope.yaml` (có `scope_version`). Router đọc file này để quyết định phạm vi; thông báo từ chối lấy câu nêu phạm vi từ file này; prompt không tự quyết phạm vi; Confidence Filter chỉ xét đủ hay không đủ căn cứ và không đọc file này. Danh sách nhóm và lĩnh vực chỉ đổi qua SRS; test kiểm file cấu hình khớp bảng 1.2.1. Từ khóa của từng lĩnh vực là tham số của router, do chủ router chỉnh trên Dev v2 (D-22).
+
+**Ngoài phạm vi:** tệp PDF scan cần OCR và phân tích tài liệu hoặc hình ảnh cá nhân ngoài phạm vi bản án pháp luật HNGĐ; lĩnh vực pháp luật ngoài bảng 1.2.1 (bị từ chối); thay thế tư vấn của luật sư.
 
 ### 1.3. Quy ước
 
@@ -189,8 +202,8 @@ Cột: **Mã · Yêu cầu · Khối sơ đồ · GĐ · Phụ thuộc · Trạn
 | --- | --- | --- | --- | --- | --- | --- |
 | FR1.1 | Hệ thống phải phân loại mọi câu hỏi hợp lệ là **không phải pháp lý** hoặc **pháp lý** bằng luật heuristic, không gọi LLM. | Heuristic Fast-Path | GĐ2 | — | Approved (1.0 FR1) | T |
 | FR1.2 | Khi câu hỏi không phải pháp lý, hệ thống phải trả lời bằng kịch bản tĩnh, bỏ qua Retrieval và LLM, không đưa kết luận pháp lý. | General Chat Responder | GĐ2 | FR1.1, FR1.9, FR5.8 | Approved (1.0 FR1) | T |
-| FR1.3 | Với câu hỏi pháp lý, SuperRouter phải xác định ý định và phạm vi: thuộc HNGĐ, ngoài HNGĐ, lẫn cả hai, hoặc chưa chắc chắn; kết quả là `Route` của router, `action` và `route_reason`, chuyển thành `RouteDecision` theo bảng 5.3.3. | SuperRouter / Intent Routing | GĐ2 | D-01 | Approved | T |
-| FR1.4 | Khi câu hỏi thuộc lĩnh vực pháp luật khác HNGĐ, hoặc lẫn nội dung ngoài phạm vi không tách được, hệ thống phải từ chối theo policy và nêu rõ phạm vi hỗ trợ, không chạy truy xuất. | Intent Routing → Policy Abstention | GĐ2 | FR1.3, FR1.9, D-02 | Approved | T |
+| FR1.3 | Với câu hỏi pháp lý, SuperRouter phải xác định ý định và phạm vi: thuộc phạm vi (bảng 1.2.1), ngoài phạm vi, lẫn cả hai, hoặc chưa chắc chắn; kết quả là `Route` của router, `action` và `route_reason`, chuyển thành `RouteDecision` theo bảng 5.3.3. | SuperRouter / Intent Routing | GĐ2 | D-01, D-21 | Approved (sửa 2.4.0) | T |
+| FR1.4 | Khi câu hỏi thuộc lĩnh vực bị loại (mục 1.2, `configs/legal_scope.yaml`), hoặc lẫn nội dung của lĩnh vực bị loại không tách được, hệ thống phải từ chối theo policy và nêu rõ phạm vi hỗ trợ, không chạy truy xuất. Câu pháp lý ngoài phạm vi không thuộc lĩnh vực bị loại đi theo FR1.5. | Intent Routing → Policy Abstention | GĐ2 | FR1.3, FR1.9, D-02, D-21 | Approved (sửa 2.4.0) | T |
 | FR1.5 | Khi phạm vi chưa chắc chắn, hệ thống phải tiếp tục truy xuất và để Confidence Filter quyết định (FR3). | Intent Routing | GĐ2 | FR1.3, FR1.9 | Approved (mới 2.1) | T |
 | FR1.6 | Heuristic non-legal không được ghi đè tín hiệu pháp lý: câu có cả lời chào và câu hỏi pháp lý phải đi nhánh pháp lý. | Heuristic Fast-Path | GĐ2 | FR1.1 | Approved | T |
 | FR1.7 | Câu hỏi rỗng, chỉ có khoảng trắng, không phải chuỗi hoặc vượt độ dài tối đa (mặc định 2.000 ký tự) phải bị từ chối với `INVALID_REQUEST` trước mọi stage. | Session & History Manager (Validated Query Payload) | GĐ1 | — | Approved | T |
@@ -204,8 +217,10 @@ Tiêu chí chấp nhận:
 - **FR1.2-AC1** Given "Xin chào", Then `route = NON_LEGAL`, `status = SUCCESS`, `grounding_status = NOT_RUN`, `llm_calls = 0`, `citations = []`, có disclaimer.
 - **FR1.2-AC2** Câu trả lời xã giao lấy từ tập kịch bản cố định trong cấu hình và không chứa số hiệu văn bản hay chữ "Điều".
 - **FR1.3-AC1** Given bất kỳ câu pháp lý nào, Then `Route` của router thuộc 5 giá trị và `action` đúng cột tương ứng ở bảng 5.3.3; `RouteDecision.route` là `RouteType` ánh xạ theo bảng đó; `reason_code` thuộc enum lý do của router.
-- **FR1.4-AC1** Given 8 câu `legal_out_of_scope` của tập câu âm, Then mỗi câu `status = ABSTAIN`, `error_code = ROUTE_POLICY`, số lần gọi Retrieval = 0, `llm_calls = 0`.
-- **FR1.4-AC2** Thông báo từ chối có cụm nêu phạm vi ("Hôn nhân và gia đình") và disclaimer.
+- **FR1.3-AC2** Given 300 câu Dev v2 Positive (Benchmark v2, D-22), Then tối đa 5% (15 câu) có `action` khác `LEGAL_RETRIEVAL` và `FAST_PATH` (cùng mức "từ chối nhầm" ở BRD BO-04); báo cáo router ghi số câu bị chặn theo nhóm G1, G2, G3.
+- **FR1.4-AC1** Given 13 câu ngoài phạm vi thuộc lĩnh vực bị loại (theo nhãn và `rationale` do người viết, không theo từ khóa của router): 6 câu `legal_out_of_scope` của tập câu âm v2 (`evaluation/negative_set/dev_negative_queries_v2.jsonl`: `NEG_DEV_007`–`012`; bỏ `NEG_DEV_025` về thừa kế, nay thuộc G3, và `NEG_DEV_026` về bạo lực trong gia đình, nay ở ranh giới với chương XVII Bộ luật Hình sự) và 7 câu của Dev v2 Negative (`V2_DEV_NEG_001`–`005`, `017`, `021`), Then mỗi câu `status = ABSTAIN`, `error_code = ROUTE_POLICY`, số lần gọi Retrieval = 0, `llm_calls = 0`.
+- **FR1.4-AC2** Thông báo từ chối nêu phạm vi hỗ trợ theo bảng 1.2.1, có các cụm "hôn nhân và gia đình", "hộ tịch" và "dân sự" (không phân biệt hoa thường), và disclaimer.
+- **FR1.4-AC3** Given 20 câu `legal_out_of_scope` của Dev v2 Negative, When chạy pipeline, Then ít nhất 18 câu (90%, BRD BO-04) bị từ chối trước Generation: `ROUTE_POLICY` ở router hoặc `RETRIEVAL_EMPTY`/`LOW_CONFIDENCE` với `abstention_source = confidence_filter`; báo cáo tách số câu theo nguồn từ chối và ghi tên câu không bị từ chối.
 - **FR1.5-AC1** Given router xếp câu vào `LEGAL_SCOPE_UNCERTAIN`, Then `action = LEGAL_RETRIEVAL`, `route = MIXED_REVIEW` và Retrieval chạy; nếu không đủ tin cậy thì `abstention_source = confidence_filter`; nếu Gate PASS thì `status = SUCCESS`.
 - **FR1.6-AC1** Given "Chào bạn, cho hỏi tuổi kết hôn của nữ là bao nhiêu?", Then `Route` của router là `LEGAL_HNGD` (`route = LEGAL_IN_SCOPE`).
 - **FR1.7-AC1** Given `query = "   "` hoặc `query` dài 2.001 ký tự hoặc `query = 123`, Then `INVALID_REQUEST` và không stage nào chạy; khi gọi API với key hợp lệ, HTTP 422 và body `ApiError` theo 5.3.4 có `error_code = INVALID_REQUEST`, số lần gọi Router, Retrieval và Model Gateway đều bằng 0.
@@ -647,6 +662,7 @@ Router dùng hai tầng nhãn. **`action` quyết định hành vi**; `RouteType
 
 - Có hai lớp cùng tên. `agent.router.rule_router.RouteDecision` là lớp nội bộ của router (`route: Route`, `action: Action`, `route_reason: RouteReason`, `classifier_version`). `schemas.models.RouteDecision` là lớp contract. Ngoài `agent/router/`, mọi module chỉ dùng lớp contract.
 - Adapter chuyển lớp nội bộ sang lớp contract: `route` = `map_router_route_to_canonical(Route)`, `reason_code` = giá trị `RouteReason`, `action` = giá trị `Action`, `policy_version` = `classifier_version`, `explanation` ghi `Route` gốc và `action`.
+- Từ SRS 2.4.0 (D-21), `LEGAL_HNGD` giữ tên để không đổi contract (`schemas/models.py` ánh xạ `LEGAL_HNGD` → `LEGAL_IN_SCOPE`) nhưng có nghĩa là "thuộc phạm vi bảng 1.2.1"; `LEGAL_OUT_OF_SCOPE` là "ngoài bảng 1.2.1". Tên `RouteReason` nội bộ do router đặt.
 - Ở `week10_v1.1` trên `testing`, `RouteDecision.action` của contract dùng `RouteAction | None` (`Literal[4 giá trị Action] | None`, giữ tương thích ngược `week10_v1.0`); orchestrator chỉ nhận 4 giá trị của `Action` và coi giá trị khác hoặc rỗng là lỗi `INTERNAL_ERROR`. Riêng `RouteDecision.router_route` hiện vẫn là `str | None` (xem mục 5.6).
 - Sự kiện log stage `router` ghi `route`, `action`, `reason_code`, `policy_version`.
 - Đánh giá router (FR1.8, tập câu âm) chấm trên `Route` gốc và `action`, không chấm trên `RouteType`. Đầu vào chấm là đầu ra của `RuleRouter` (lớp nội bộ).
@@ -971,7 +987,7 @@ Các điểm cần lưu ý khi hiện thực sơ đồ. Đây không phải yêu
 
 ## 8. Quyết định còn mở
 
-Tech Lead đã duyệt cả 10 quyết định theo phương án đề xuất ngày 16/11/2026; D-01, D-02 sửa ngày 17/11/2026 cho khớp contract `week10_v1.0`. D-11, D-12 thêm và được duyệt theo phương án A ngày 20/11/2026. D-13 (Top-k) thêm ngày 23/11/2026 và được Tech Lead duyệt ngày 24/11/2026 theo cấu hình đang có trong code. D-14 thêm ngày 23/11/2026, chờ duyệt. Quyết định mới phát sinh thêm vào bảng này với mã tiếp theo; yêu cầu phụ thuộc quyết định chưa chốt thì chưa đạt Definition of Ready (mục 10).
+Tech Lead đã duyệt cả 10 quyết định theo phương án đề xuất ngày 16/11/2026; D-01, D-02 sửa ngày 17/11/2026 cho khớp contract `week10_v1.0`. D-11, D-12 thêm và được duyệt theo phương án A ngày 20/11/2026. D-13 (Top-k) thêm ngày 23/11/2026 và được Tech Lead duyệt ngày 24/11/2026 theo cấu hình đang có trong code. D-14 thêm ngày 23/11/2026, chờ duyệt. D-21–D-23 thêm và được Tech Lead duyệt ngày 03/12/2026 (SRS 2.4.0). Quyết định mới phát sinh thêm vào bảng này với mã tiếp theo; yêu cầu phụ thuộc quyết định chưa chốt thì chưa đạt Definition of Ready (mục 10).
 
 | Mã | Câu hỏi | Phương án | Chặn | Kết quả |
 | --- | --- | --- | --- | --- |
@@ -994,6 +1010,9 @@ Tech Lead đã duyệt cả 10 quyết định theo phương án đề xuất ng
 | D-18 | Độ đo tương đồng cho MMR | `struct_jaccard_v1` (kết hợp cùng parent/Điều và Jaccard trên `chunk_text`), không cần model. | FR3.2 | Duyệt 01/12/2026 (SRS 2.3.0) |
 | D-19 | Kiến trúc Model Router & Fallback | **LiteLLM Proxy gốc (Docker `ghcr.io/berriai/litellm`)** trong `docker-compose.yml` + client mỏng `model_gateway/openai_compatible.py` (che PII khi `external_fallback_enabled=true`); giữ `QwenGateway` native cho Official Run & chế độ local không Docker. | FR6.1, FR6.3, NFR3.5, NFR8.1 | Duyệt 01/12/2026 (SRS 2.3.0) |
 | D-20 | Các mục hoãn ngoài lõi RAG chuẩn (giữ 1 LLM call/câu trên GPU 4 GB và ít xâm lấn module 4 dev kia) | **Hoãn (`Deferred`), hai loại.** Loại 1 (mục "nên", phương án thay thế hoặc chưa duyệt; hoãn không làm thiếu yêu cầu bắt buộc): `IR2.4` (WebSocket — giữ SSE `sse_v2`), `IR1.8` (Recents JS `localStorage`, `Proposed`), `FR9.11` (Dashboard), `FR2.3` (HyDE), `FR5.3` (Semantic Gate). Loại 2 (**lệch có chủ đích** khỏi yêu cầu bắt buộc hoặc khối bắt buộc của sơ đồ, TL chấp nhận, có điều kiện mở lại ghi ở dòng yêu cầu): `FR3.1` (LLM Judge), `IR1.7` (ReactJS — giữ Streamlit). Sơ đồ giữ nguyên làm đích dài hạn. | Mục 3, 4, 11 | Duyệt 01/12/2026 (SRS 2.3.0) |
+| D-21 | Phạm vi hỏi đáp khi kho mở rộng sang Corpus v3 (595 văn bản, ba nhóm G1–G3) | **A (chọn):** mở phạm vi sang G1–G3 theo bảng 1.2.1, hiện thực ở một chỗ `configs/legal_scope.yaml`. Router v6 thay phần xác định "ngoài phạm vi" kiểu HNGĐ của v5 bằng phần đọc file này (không bọc lớp sửa kết quả bên ngoài router), giữ heuristic phi pháp lý và sửa các ca vi phạm FR1.6; holdout mới theo FR1.8. Router chỉ từ chối lĩnh vực bị loại; lĩnh vực ngoài kho khác do Confidence Filter từ chối theo FR1.5, FR3.3 (mô phỏng trên Dev v2 với Router v5: router chặn 51/300 câu có căn cứ nhưng chỉ 8/20 câu ngoài phạm vi; router cộng Confidence Filter từ chối 19/20). Prompt phiên bản mới không tự quyết phạm vi; thông báo từ chối lấy phạm vi từ cùng file. `LEGAL_HNGD` giữ tên (5.3.3), không đổi contract. **B:** giữ phạm vi HNGĐ; Corpus v3 chỉ phục vụ nhóm G1 và Test v2 chỉ chấm nhóm G1. B là đường lui nếu router v6 chưa đóng băng ngày 07/12/2026. | Mục 1.2, FR1.3, FR1.4, FR1.5, BRD BR-04 | Duyệt 03/12/2026: phương án A (SRS 2.4.0) |
+| D-22 | Tập chỉnh tham số và tập kết luận trên Corpus v3 | Chỉnh ngưỡng tin cậy, MMR, tham số retrieval và router trên Dev v2 (300 Positive + 60 Negative của Benchmark v2), thay Dev-45; Dev30 chỉ theo dõi. Kết luận KPI trên Corpus v3 bằng Test v2 (150 Positive + 60 Negative): đóng băng bằng hash sau khi duyệt chéo, chạy official một lần cho mỗi cấu hình đã khóa (D-12), rồi thêm hash vào `docs/freezes/consumed_test_sets.json`. Kết quả Test 30 trên Corpus v1 giữ làm mốc GĐ1–GĐ2. | FR1.3, FR3.2, FR3.3, FR9.6, BRD BO-01–BO-04 | Duyệt 03/12/2026 (SRS 2.4.0) |
+| D-23 | Cách phát hành Corpus v3 | Qua `scripts/corpus_release.py` (`stage` → `index` → `regress` → `approve` → `activate`) với một sổ duy nhất `data/reference/corpus_releases.json`; không dùng script đăng ký riêng. File chunk (khoảng 267 MB) không đưa lên git: dựng lại bằng `scripts/build_corpus_v3_chunks.py` và so SHA-256 với sổ release trước khi đánh chỉ mục. | FR8.8, FR8.9, FR8.10 | Duyệt 03/12/2026 (SRS 2.4.0) |
 
 ---
 
