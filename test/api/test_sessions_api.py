@@ -181,6 +181,18 @@ def test_unknown_and_store_fault_preserve_answer(api, manager, monkeypatch):
             assert result[key] == first[key]
 
 
+@pytest.mark.req("FR7.2-AC5")
+@pytest.mark.parametrize("method", ["list_turns", "append_turn"])
+def test_store_fault_keeps_client_session(api, manager, monkeypatch, method):
+    """A store fault is not a reason to drop a live session: the client gets its own id back."""
+    sid = api.client.post(ASK, headers=api.auth, json={"query": LEGAL}).json()["session_id"]
+    monkeypatch.setattr(manager.store, method, Mock(side_effect=OSError("unavailable")))
+    assert api.client.post(ASK, headers=api.auth, json={"query": LEGAL, "session_id": sid}).json()["session_id"] == sid
+    _, events = read_stream(api, LEGAL, session_id=sid)
+    assert [data["session_id"] for name, data in events if name == "final"] == [sid]
+    assert any(e.event_type == "store_failed" and e.stage == "session" for e in api.sink.events)
+
+
 @pytest.mark.req("FR7.2-AC6")
 def test_rejections_precede_session_work(api, manager, monkeypatch):
     limiter = api.client.app.state.rate_limiter
