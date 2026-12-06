@@ -44,6 +44,7 @@ RELEASES = ROOT / "data/reference/corpus_releases.json"
 DEFAULT_RELEASE = "corpus_20261204_4ae872b21b54"
 DEFAULT_DEV_NEGATIVE = ROOT / "data/staging/benchmark_v2_20261201/drafts/dev_negative.jsonl"
 DEFAULT_OUTPUT = ROOT / "reports/router_v6/fr1_4_ac3_dev_v2.md"
+ID_PREFIX = "V2_DEV_NEG_"
 MIN_REFUSED = 18
 CONFIDENCE_CODES = ("RETRIEVAL_EMPTY", "LOW_CONFIDENCE")
 
@@ -86,16 +87,32 @@ def refusal_source(response, source: str | None) -> str:
     return "not_refused"
 
 
-def run(args: argparse.Namespace) -> tuple[str, list[dict], bool]:
-    if "test" in args.dev_negative.name.lower():
-        raise ValueError(f"Refusing to read a Test file: {args.dev_negative}")
-    rows = [json.loads(line) for line in args.dev_negative.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
+def read_out_of_scope_rows(path: Path) -> list[dict]:
+    """The 20 Dev v2 ``legal_out_of_scope`` questions, checked before any backend starts.
+
+    Every row of the file must be a Dev v2 Negative row with its own ID, so a file with a repeated or
+    foreign ID cannot reach 20 rows and pass the criterion on the wrong population.
+    """
+    if "test" in path.name.lower():
+        raise ValueError(f"Refusing to read a Test file: {path}")
+    rows = [json.loads(line) for line in path.read_text(encoding="utf-8-sig").splitlines() if line.strip()]
     if any(row.get("split") != "dev" for row in rows):
         raise ValueError("Every row must have split = dev")
-    rows = [row for row in rows if row["expected_route"] == "legal_out_of_scope"]
+    ids = [row.get("id") for row in rows]
+    foreign = [qid for qid in ids if not isinstance(qid, str) or not qid.startswith(ID_PREFIX)]
+    if foreign:
+        raise ValueError(f"Expected {ID_PREFIX} query IDs, got {foreign[:5]}")
+    duplicates = sorted(qid for qid, n in collections.Counter(ids).items() if n > 1)
+    if duplicates:
+        raise ValueError(f"Duplicate query IDs: {duplicates}")
+    rows = [row for row in rows if row.get("expected_route") == "legal_out_of_scope"]
     if len(rows) != 20:
         raise ValueError(f"Expected 20 legal_out_of_scope rows, found {len(rows)}")
+    return rows
 
+
+def run(args: argparse.Namespace) -> tuple[str, list[dict], bool]:
+    rows = read_out_of_scope_rows(args.dev_negative)
     release = load_release(args.release)
     with tempfile.TemporaryDirectory() as work:
         retrieval_config, rerank_config = write_configs(release, args.data_root, Path(work))
