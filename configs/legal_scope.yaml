@@ -85,6 +85,7 @@ in_scope_groups:
   - khởi kiện dân sự
   - án phí
   - trẻ em
+  - chăm sóc thay thế
   - người cao tuổi
   - người khuyết tật
   - bình đẳng giới
@@ -166,6 +167,7 @@ excluded_fields:
   - phạt vì đỗ xe
   - đỗ xe sai quy định
   - vượt đèn đỏ
+  - làn dành riêng cho xe buýt
 - id: maritime_telecom_commerce
   label: Hàng hải, viễn thông và thương mại
   router_v5_groups:
@@ -226,9 +228,10 @@ excluded_fields:
   - hàng xóm xây nhà lấn
   - lấn sang đất
   - cấp sổ đỏ
+  - cấp giấy chứng nhận quyền sử dụng đất
   - sổ đỏ
   - chuyển nhượng đất
-  - thửa đất
+  - ranh giới thửa đất
   - ranh giới đất
   - tranh chấp đất
   - đất đai
@@ -302,6 +305,7 @@ excluded_fields:
   - nhận cổ tức
   - giao dịch nội gián
   - thị trường chứng khoán
+  - công ty niêm yết
 - id: banking
   label: Ngân hàng và tín dụng
   router_v5_groups:
@@ -334,6 +338,7 @@ excluded_fields:
   - bán thuốc không có đơn
   - nhà thuốc bán thuốc
   - quy định về dược
+  - dược sĩ phụ trách
   - an toàn thực phẩm
   - thực phẩm nhiễm khuẩn
   - ngộ độc thực phẩm
@@ -403,7 +408,8 @@ excluded_fields:
   - hồ sơ công vụ
   - bí mật công vụ
   - kỷ luật công chức
-  - xử lý kỷ luật
+  - xử lý kỷ luật công chức
+  - xử lý kỷ luật viên chức
 - id: fire_safety
   label: Phòng cháy, chữa cháy
   router_v5_groups:
@@ -484,6 +490,7 @@ excluded_fields:
   terms:
   - quyền tác giả
   - bản quyền tác phẩm
+  - bản quyền
   - nhãn hiệu đã đăng ký
   - sở hữu trí tuệ
   - sáng chế được bảo hộ

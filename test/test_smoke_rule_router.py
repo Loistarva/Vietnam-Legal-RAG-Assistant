@@ -218,7 +218,8 @@ class RouterHoldoutLoaderTests(unittest.TestCase):
         ):
             report_v6, success_v6 = run()
         self.assertTrue(success_v6, report_v6)
-        self.assertIn("34/36 (94.4%, min gate 90%)", report_v6)
+        # D-21 fixed W16RH_012 and relabeled four rows; W16RH_029 is still a router error.
+        self.assertIn("35/36 (97.2%, min gate 90%)", report_v6)
         self.assertIn("holdout_candidate_route_action_match | PASS", report_v6)
 
         with patch.object(

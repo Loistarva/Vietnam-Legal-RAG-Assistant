@@ -79,21 +79,22 @@ class ModelCaller:
         # Use the real instruction/profile/schema costs. Reserve two bounded model
         # outputs for verification (summary + independent inventory). Every concrete
         # prompt is checked again; this estimate is not measured tokenizer usage.
-        overhead = max(token_upper_bound(json.dumps(m.model_json_schema(), ensure_ascii=False))
+        overhead = max(token_upper_bound(json.dumps(m.model_json_schema(), ensure_ascii=False, separators=(",", ":")))
                        for m in (FactLedger, InventoryResult, SemanticVerdict, StructuredSummary, SummaryPatch))
         max_inst = max(
             token_upper_bound(extract_task_instructions(self.instructions, t) + self.profile)
             for t in ("extract", "inventory", "generate", "verify", "repair")
         )
-        return max_inst + overhead + 512 + 2 * self.cfg.output_tokens
+        return max_inst + overhead + 512 + 2 * self.cfg.output_tokens + getattr(self.gateway, "input_overhead_tokens", 0)
 
     def call(self, task: str, payload: dict, model: type[BaseModel], *, schema: dict | None = None):
         schema = model.model_json_schema() if schema is None else schema
         task_instructions = extract_task_instructions(self.instructions, task)
-        prompt = task_instructions + "\nDOMAIN PROFILE\n" + self.profile + "\nTASK " + task + "\nDATA\n" + json.dumps(payload, ensure_ascii=False)
+        prompt = task_instructions + "\nDOMAIN PROFILE\n" + self.profile + "\nTASK " + task + "\nDATA\n" + json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
         # Reserve schema bytes as well: Ollama's grammar implementation may add
         # schema instructions. Conservative accounting may reject early, never trim.
-        cost = token_upper_bound(prompt) + token_upper_bound(json.dumps(schema, ensure_ascii=False))
+        cost = (token_upper_bound(prompt) + token_upper_bound(json.dumps(schema, ensure_ascii=False, separators=(",", ":")))
+                + getattr(self.gateway, "input_overhead_tokens", 0))
         limit = min(self.cfg.context_tokens, self.gateway.config.num_ctx)
         if cost + self.cfg.output_tokens + self.cfg.safety_tokens > limit:
             raise SummaryError("DOCUMENT_LIMIT_EXCEEDED")
@@ -123,6 +124,9 @@ class ModelCaller:
         self.budget.calls.append({
             "logical_call_id": f"call_{self.budget.logical_calls:03d}",
             "task": task,
+            "provider": raw.get("provider", "ollama"),
+            "requested_model": raw.get("requested_model"),
+            "response_format": raw.get("response_format"),
             "duration_ms": round((time.monotonic() - started) * 1000, 2),
             "gateway_duration_ms": raw.get("duration_ms"),
             "prompt_sha256": sha256(prompt.encode()),
