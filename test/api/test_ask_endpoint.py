@@ -23,6 +23,22 @@ def test_health_needs_no_key_and_no_pipeline_call(api):
     assert (api.source.calls, api.generator.calls) == (0, 0)
 
 
+@pytest.mark.req("FR1.1-AC2")
+@pytest.mark.req("FR1.9-AC2")
+@pytest.mark.parametrize("query", [
+    "Hi", "1 + 1 bằng bao nhiêu?",
+    "Ba mẹ ly hôn năm 2010, lúc đó con 2 tuổi, vậy bây giờ con bao nhiêu tuổi?",
+])
+def test_early_nonlegal_http_response_skips_retrieval_and_llm(api, query):
+    assert api.client.get("/api/v1/health").json()["pipeline_ready"] is True
+    response = post(api, {"query": query})
+    assert response.status_code == 200
+    body = AskResponse.model_validate(response.json())
+    assert (body.route, body.status, body.grounding_status) == ("NON_LEGAL", "SUCCESS", "NOT_RUN")
+    assert body.evidence == body.citations == []
+    assert (api.source.calls, api.generator.calls) == (0, 0)
+
+
 def test_legal_question_returns_contract_response(api):
     response = post(api, {"query": LEGAL, "as_of_date": "2026-01-01", "request_id": "r-1"})
     assert response.status_code == 200
