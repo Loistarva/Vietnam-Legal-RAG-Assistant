@@ -1,23 +1,23 @@
 {
   "inputs": {
     "positive_details": {
-      "path": "reports/corpus_releases/corpus_20261204_4ae872b21b54_dev_v2/dev_positive_details.jsonl",
-      "sha256": "a1602a1a2df3e0d96005caebe5ae72cf44f8ad747bbd1a3cfe922bf9dcc62f1b",
+      "path": "reports/retrieval/mmr_dev_v2/regress_20261206/dev_positive_details.jsonl",
+      "sha256": "00d49039e45c6d79d923259330fe24c3999e1891e36820e006be4eb1b7c055b6",
       "count": 300,
       "ids_sha256": "68dfe18bfe81b429136c2a4d03b6f811eb27ee18e973ed59374e1265a5462a23"
     },
     "negative_details": {
-      "path": "reports/corpus_releases/corpus_20261204_4ae872b21b54_dev_v2/dev_negative_details.jsonl",
-      "sha256": "bd807ac9cf4706c4052c0fac061bd8dfd2c4cb9d07ae7e422ecdecb3a4af0170",
+      "path": "reports/retrieval/mmr_dev_v2/regress_20261206/dev_negative_details.jsonl",
+      "sha256": "5057d13e257ca9a22519f6208586119674d8c8a98491fc998a8a5cfac5626150",
       "count": 60,
       "ids_sha256": "53aa699523a438baa0a1654fe6eefcc354b3331b9c531a42555effcb7e9d4f0d"
     },
     "gold": {
       "path": "data/staging/benchmark_v2_20261201/drafts/dev_positive.jsonl",
-      "sha256": "11e057f5ac610af944c658d2a558cacdc5f7beaf3124ef099c75727683cd2e2e"
+      "sha256": "227e20bdf7923658921294653135f8ff3859b210d67e9f048d6fa10e436de9e6"
     }
   },
-  "positive_gold_in_top5": 287,
+  "positive_gold_in_top5": 288,
   "negative_by_category": {
     "legal_out_of_scope": 20,
     "insufficient_facts": 15,
@@ -45,7 +45,7 @@
       "positive_rejected_gold_in_top5_by_group": {},
       "negative_rejected_by_category": {
         "legal_out_of_scope": 19,
-        "temporal_gap_or_repealed_trap": 3,
+        "temporal_gap_or_repealed_trap": 2,
         "false_premise_or_missing_evidence": 4
       },
       "clarification_lost": 0
@@ -58,7 +58,7 @@
       "positive_rejected_gold_in_top5_by_group": {},
       "negative_rejected_by_category": {
         "legal_out_of_scope": 19,
-        "temporal_gap_or_repealed_trap": 3,
+        "temporal_gap_or_repealed_trap": 2,
         "false_premise_or_missing_evidence": 4
       },
       "clarification_lost": 0
@@ -75,7 +75,7 @@
       },
       "negative_rejected_by_category": {
         "legal_out_of_scope": 19,
-        "temporal_gap_or_repealed_trap": 4,
+        "temporal_gap_or_repealed_trap": 3,
         "false_premise_or_missing_evidence": 4
       },
       "clarification_lost": 0
@@ -94,8 +94,8 @@
       },
       "negative_rejected_by_category": {
         "legal_out_of_scope": 19,
+        "temporal_gap_or_repealed_trap": 3,
         "insufficient_facts": 1,
-        "temporal_gap_or_repealed_trap": 4,
         "false_premise_or_missing_evidence": 5
       },
       "clarification_lost": 1
@@ -114,7 +114,7 @@
       },
       "negative_rejected_by_category": {
         "legal_out_of_scope": 19,
-        "temporal_gap_or_repealed_trap": 7,
+        "temporal_gap_or_repealed_trap": 6,
         "false_premise_or_missing_evidence": 6,
         "insufficient_facts": 1
       },
@@ -135,7 +135,7 @@
       },
       "negative_rejected_by_category": {
         "legal_out_of_scope": 19,
-        "temporal_gap_or_repealed_trap": 7,
+        "temporal_gap_or_repealed_trap": 6,
         "false_premise_or_missing_evidence": 6,
         "insufficient_facts": 2
       },
@@ -156,7 +156,7 @@
       },
       "negative_rejected_by_category": {
         "legal_out_of_scope": 19,
-        "temporal_gap_or_repealed_trap": 7,
+        "temporal_gap_or_repealed_trap": 6,
         "false_premise_or_missing_evidence": 6,
         "insufficient_facts": 3
       },
@@ -180,7 +180,7 @@
       },
       "negative_rejected_by_category": {
         "legal_out_of_scope": 19,
-        "temporal_gap_or_repealed_trap": 8,
+        "temporal_gap_or_repealed_trap": 7,
         "false_premise_or_missing_evidence": 6,
         "insufficient_facts": 4
       },
@@ -205,11 +205,11 @@
       },
       "negative_rejected_by_category": {
         "legal_out_of_scope": 19,
-        "temporal_gap_or_repealed_trap": 9,
+        "temporal_gap_or_repealed_trap": 7,
         "false_premise_or_missing_evidence": 7,
-        "insufficient_facts": 6
+        "insufficient_facts": 5
       },
-      "clarification_lost": 6
+      "clarification_lost": 5
     },
     {
       "min_top1_score": 0.55,
@@ -231,11 +231,11 @@
       },
       "negative_rejected_by_category": {
         "legal_out_of_scope": 19,
-        "temporal_gap_or_repealed_trap": 10,
+        "temporal_gap_or_repealed_trap": 8,
         "false_premise_or_missing_evidence": 7,
-        "insufficient_facts": 6
+        "insufficient_facts": 5
       },
-      "clarification_lost": 6
+      "clarification_lost": 5
     },
     {
       "min_top1_score": 0.6,
@@ -257,11 +257,11 @@
       },
       "negative_rejected_by_category": {
         "legal_out_of_scope": 19,
-        "temporal_gap_or_repealed_trap": 11,
+        "temporal_gap_or_repealed_trap": 9,
         "false_premise_or_missing_evidence": 7,
-        "insufficient_facts": 6
+        "insufficient_facts": 5
       },
-      "clarification_lost": 6
+      "clarification_lost": 5
     },
     {
       "min_top1_score": 0.7,
@@ -288,7 +288,7 @@
       },
       "negative_rejected_by_category": {
         "legal_out_of_scope": 19,
-        "temporal_gap_or_repealed_trap": 11,
+        "temporal_gap_or_repealed_trap": 9,
         "false_premise_or_missing_evidence": 8,
         "insufficient_facts": 8
       },
@@ -423,12 +423,12 @@
           "V2_DEV_NEG_040"
         ],
         [
-          0.4678,
-          "V2_DEV_NEG_032"
-        ],
-        [
           0.4854,
           "V2_DEV_NEG_031"
+        ],
+        [
+          0.6074,
+          "V2_DEV_NEG_032"
         ],
         [
           0.6387,
@@ -451,10 +451,6 @@
           "V2_DEV_NEG_008"
         ],
         [
-          0.9331,
-          "V2_DEV_NEG_009"
-        ],
-        [
           0.9419,
           "V2_DEV_NEG_033"
         ],
@@ -465,6 +461,10 @@
         [
           0.9878,
           "V2_DEV_NEG_041"
+        ],
+        [
+          0.9961,
+          "V2_DEV_NEG_009"
         ]
       ],
       "legal_out_of_scope": [
@@ -555,12 +555,8 @@
           "V2_DEV_NEG_048"
         ],
         [
-          0.0232,
-          "V2_DEV_NEG_050"
-        ],
-        [
-          0.0548,
-          "V2_DEV_NEG_053"
+          0.0483,
+          "V2_DEV_NEG_011"
         ],
         [
           0.1561,
@@ -583,10 +579,6 @@
           "V2_DEV_NEG_043"
         ],
         [
-          0.4893,
-          "V2_DEV_NEG_011"
-        ],
-        [
           0.5356,
           "V2_DEV_NEG_051"
         ],
@@ -599,6 +591,10 @@
           "V2_DEV_NEG_045"
         ],
         [
+          0.8384,
+          "V2_DEV_NEG_050"
+        ],
+        [
           0.8638,
           "V2_DEV_NEG_052"
         ],
@@ -609,6 +605,10 @@
         [
           0.9644,
           "V2_DEV_NEG_049"
+        ],
+        [
+          0.998,
+          "V2_DEV_NEG_053"
         ]
       ]
     }
