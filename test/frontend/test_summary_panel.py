@@ -156,3 +156,41 @@ def test_render_summary_tab_resolves_endpoint_from_ui_config_and_env(monkeypatch
     _stub_st(monkeypatch, module)
     module.render_summary_tab(load_config())
     assert calls[-1][0] == "https://summary.example/api/v1/summarize"
+
+
+@pytest.mark.parametrize(
+    "filename,raw_type,expected_name,expected_mime",
+    [
+        ("A.txt", "application/octet-stream", "judgment.txt", "text/plain; charset=utf-8"),
+        ("A.txt", "", "judgment.txt", "text/plain; charset=utf-8"),
+        ("case.pdf", "application/octet-stream", "judgment.pdf", "application/pdf"),
+    ],
+)
+def test_render_summary_tab_resolves_upload_mime_from_extension(monkeypatch, filename, raw_type, expected_name, expected_mime):
+    import frontend.components.summary_panel as module
+    from frontend.config import load_config
+
+    calls = []
+
+    class _Upload:
+        name = filename
+        type = raw_type
+
+        @staticmethod
+        def getvalue():
+            return b"Toa an quyet dinh chap nhan ly hon."
+
+    class _Response:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {"status": "QA_FAILED", "request_id": "req_test", "verification_report": {"issues": []}}
+
+    monkeypatch.setattr(module.requests, "post", lambda url, **kw: calls.append((url, kw)) or _Response())
+    _stub_st(monkeypatch, module)
+    monkeypatch.setattr(module.st, "file_uploader", staticmethod(lambda *a, **kw: _Upload()))
+
+    module.render_summary_tab(load_config())
+    sent_name, sent_bytes, sent_mime = calls[-1][1]["files"]["file"]
+    assert (sent_name, sent_bytes, sent_mime) == (expected_name, b"Toa an quyet dinh chap nhan ly hon.", expected_mime)

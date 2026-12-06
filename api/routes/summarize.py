@@ -21,6 +21,23 @@ SUMMARY_DIAGNOSTIC_KEYS = ("failed_task", "failed_batch_id", "aligned_offset_cou
                            "ledger_issue_types")
 
 
+def _resolve_upload_media_type(upload: UploadFile, data: bytes) -> str:
+    """Resolve generic/empty browser MIME types safely from filename extension + payload header."""
+    raw_mime = (upload.content_type or "").split(";", 1)[0].strip().lower()
+    if raw_mime in {"", "application/octet-stream"}:
+        filename = (upload.filename or "").strip().lower()
+        if filename.endswith(".txt"):
+            if b"\x00" not in data:
+                try:
+                    data.decode("utf-8-sig")
+                    return "text/plain"
+                except UnicodeDecodeError:
+                    pass
+        elif filename.endswith(".pdf") and data.startswith(b"%PDF-"):
+            return "application/pdf"
+    return upload.content_type or ""
+
+
 def get_summary_slots(request: Request) -> FairSlots:
     return request.app.state.summary_slots
 BODY = {"required": True, "content": {"multipart/form-data": {"schema": {"type": "object",
@@ -116,7 +133,8 @@ async def summarize(request: Request, slots: FairSlots = Depends(get_summary_slo
                 emitter.emit(event["stage"], "stage_failed" if failed else "stage_completed",
                              "error" if failed else "complete", duration_ms=event["duration_ms"],
                              error_code=event.get("error_code"), request_id=request_id, **diagnostics)
-            return local.run(data, upload.content_type or "", include_sources=include == "true", request_id=request_id,
+            media_type = _resolve_upload_media_type(upload, data)
+            return local.run(data, media_type, include_sources=include == "true", request_id=request_id,
                              sink=log_stage)
 
         left = cfg.deadline_seconds - (time.monotonic() - started)
