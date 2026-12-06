@@ -62,3 +62,5 @@ __pycache__/
 /data/staging/benchmark_v2_20261201/review_sheets/
 /data/staging/benchmark_v2_20261201/cluster_backlog.csv
 /data/staging/benchmark_v2_20261201/gold_fixes_*.json
+
+.review/
