@@ -1,12 +1,13 @@
 enabled: true
-registry_path: data/reference/document_versions.json
-alias_map_path: data/reference/document_aliases.json
-corpus_path: data/chunking_output/chunks.jsonl
-extraction_version: metadata_extraction_v1
+registry_path: data/chunking_output_v3/document_versions_v3.json
+alias_map_path: data/reference/document_aliases_v3.json
+corpus_path: data/chunking_output_v3/chunks_v3.jsonl
+extraction_version: metadata_extraction_v2
 max_ids_per_field: 30
 fallback_on_empty: true
-# FR2.2 rule 2; set false when activating Corpus v3 (feature spec FR2.2, section 3.2).
-ambiguous_document_filter: true
+# FR2.2 rule 2 is off on Corpus v3 (feature spec FR2.2, section 3.2; option A): on Dev v2 it kept Gold in only 1 of
+# 4 questions because Gold sits in a VBHN or an implementing document (reports/fr2_2/fr2_2_corpus_v3_dev_v2.md).
+ambiguous_document_filter: false
 document_type_keywords:
   nghị định: Nghị định
   thông tư liên tịch: Thông tư liên tịch
