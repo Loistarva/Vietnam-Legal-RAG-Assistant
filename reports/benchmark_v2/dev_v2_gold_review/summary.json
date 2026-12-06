@@ -1,0 +1,186 @@
+{
+  "total": 360,
+  "by_split": {
+    "positive": {
+      "rows": 300,
+      "verdict": {
+        "agree": 271,
+        "needs_edit": 29
+      },
+      "issues": {
+        "ANSWER_INCOMPLETE": 13,
+        "ANSWER_INACCURATE": 13,
+        "TEMPORAL": 2,
+        "CITATION_IRRELEVANT": 2,
+        "CITATION_WRONG": 1,
+        "QUESTION_WORDING": 1,
+        "METADATA": 1,
+        "QUESTION_PREMISE": 1,
+        "CITATION_REPEALED": 1,
+        "ANSWER_UNSUPPORTED": 1,
+        "CITATION_MISMATCH": 1
+      },
+      "needs_edit_by_group": {
+        "G3_dan_su_lien_quan": 16,
+        "G1_hngd_hotich": 13
+      },
+      "rows_by_group": {
+        "G1_hngd_hotich": 130,
+        "G2_hanh_chinh_tu_phap": 90,
+        "G3_dan_su_lien_quan": 80
+      },
+      "with_suggestion": 49,
+      "with_clause_refine": 83,
+      "clause_refine_citations": 145,
+      "with_corpus_note": 26,
+      "with_validity_check": 6,
+      "with_router_note": 0,
+      "needs_edit_by_reasoning_type": {
+        "temporal_as_of": 4,
+        "single_doc_lookup": 7,
+        "multi_doc_synthesis": 16,
+        "procedural_exception_precedent": 2
+      }
+    },
+    "negative": {
+      "rows": 60,
+      "verdict": {
+        "agree": 56,
+        "needs_edit": 4
+      },
+      "issues": {
+        "NEG_ANSWERABLE": 2,
+        "NEG_CATEGORY": 2
+      },
+      "needs_edit_by_group": {
+        "insufficient_facts": 2,
+        "temporal_gap_or_repealed_trap": 2
+      },
+      "rows_by_group": {
+        "legal_out_of_scope": 20,
+        "insufficient_facts": 15,
+        "temporal_gap_or_repealed_trap": 15,
+        "false_premise_or_missing_evidence": 10
+      },
+      "with_suggestion": 1,
+      "with_clause_refine": 0,
+      "clause_refine_citations": 0,
+      "with_corpus_note": 0,
+      "with_validity_check": 0,
+      "with_router_note": 8
+    }
+  },
+  "needs_edit_ids": [
+    "V2_DEV_NEG_009",
+    "V2_DEV_NEG_032",
+    "V2_DEV_NEG_050",
+    "V2_DEV_NEG_053",
+    "V2_DEV_POS_036",
+    "V2_DEV_POS_059",
+    "V2_DEV_POS_061",
+    "V2_DEV_POS_070",
+    "V2_DEV_POS_074",
+    "V2_DEV_POS_078",
+    "V2_DEV_POS_087",
+    "V2_DEV_POS_091",
+    "V2_DEV_POS_092",
+    "V2_DEV_POS_103",
+    "V2_DEV_POS_107",
+    "V2_DEV_POS_114",
+    "V2_DEV_POS_116",
+    "V2_DEV_POS_139",
+    "V2_DEV_POS_239",
+    "V2_DEV_POS_245",
+    "V2_DEV_POS_246",
+    "V2_DEV_POS_249",
+    "V2_DEV_POS_252",
+    "V2_DEV_POS_253",
+    "V2_DEV_POS_255",
+    "V2_DEV_POS_258",
+    "V2_DEV_POS_259",
+    "V2_DEV_POS_264",
+    "V2_DEV_POS_266",
+    "V2_DEV_POS_280",
+    "V2_DEV_POS_281",
+    "V2_DEV_POS_282",
+    "V2_DEV_POS_291"
+  ],
+  "flagged_by_annotator": {
+    "Dev1": [
+      "V2_DEV_POS_036",
+      "V2_DEV_POS_059",
+      "V2_DEV_POS_061",
+      "V2_DEV_POS_070",
+      "V2_DEV_POS_074",
+      "V2_DEV_POS_078",
+      "V2_DEV_POS_280",
+      "V2_DEV_POS_281",
+      "V2_DEV_POS_282"
+    ],
+    "Dev2": [
+      "V2_DEV_NEG_009",
+      "V2_DEV_NEG_032",
+      "V2_DEV_POS_036",
+      "V2_DEV_POS_059",
+      "V2_DEV_POS_087",
+      "V2_DEV_POS_091",
+      "V2_DEV_POS_092",
+      "V2_DEV_POS_103",
+      "V2_DEV_POS_107",
+      "V2_DEV_POS_114",
+      "V2_DEV_POS_116",
+      "V2_DEV_POS_139",
+      "V2_DEV_POS_239",
+      "V2_DEV_POS_245",
+      "V2_DEV_POS_246",
+      "V2_DEV_POS_280",
+      "V2_DEV_POS_281",
+      "V2_DEV_POS_282"
+    ],
+    "Dev3": [
+      "V2_DEV_NEG_009",
+      "V2_DEV_NEG_032",
+      "V2_DEV_NEG_050",
+      "V2_DEV_NEG_053",
+      "V2_DEV_POS_061",
+      "V2_DEV_POS_070",
+      "V2_DEV_POS_074",
+      "V2_DEV_POS_078",
+      "V2_DEV_POS_249",
+      "V2_DEV_POS_252",
+      "V2_DEV_POS_253",
+      "V2_DEV_POS_255",
+      "V2_DEV_POS_258",
+      "V2_DEV_POS_259",
+      "V2_DEV_POS_264",
+      "V2_DEV_POS_266",
+      "V2_DEV_POS_291"
+    ],
+    "Dev4": [
+      "V2_DEV_NEG_050",
+      "V2_DEV_NEG_053",
+      "V2_DEV_POS_087",
+      "V2_DEV_POS_091",
+      "V2_DEV_POS_092",
+      "V2_DEV_POS_139",
+      "V2_DEV_POS_249",
+      "V2_DEV_POS_252",
+      "V2_DEV_POS_253",
+      "V2_DEV_POS_255",
+      "V2_DEV_POS_258",
+      "V2_DEV_POS_259",
+      "V2_DEV_POS_264",
+      "V2_DEV_POS_266"
+    ],
+    "Dev5": [
+      "V2_DEV_POS_103",
+      "V2_DEV_POS_107",
+      "V2_DEV_POS_114",
+      "V2_DEV_POS_116",
+      "V2_DEV_POS_239",
+      "V2_DEV_POS_245",
+      "V2_DEV_POS_246",
+      "V2_DEV_POS_291"
+    ]
+  }
+}
