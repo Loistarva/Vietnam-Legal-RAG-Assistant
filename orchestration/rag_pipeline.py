@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
+from agent.router.input_guard import INJECTION_REASON, prepare_query
 from caching.layers import CacheLayer, CachedCandidateSource, CachingGenerator, model_identity
 from generation.prompt_builder import (
     PROMPT_B_VERSION,
@@ -584,6 +585,19 @@ class RAGPipeline:
             raise ValueError(f"StageEmitter của {events.query_id!r} không dùng được cho {query_id!r}")
         started = time.perf_counter()
 
+        prepared = prepare_query(query)
+        if prepared.blocked:
+            trace = {"cache": cache_trace, "input_guard": prepared.trace()}
+            return self._finish(
+                query_id, query, as_of_date, as_of_date_source, started, trace,
+                grounding=_gate_result("ABSTAIN", INJECTION_REASON), payload=None, llm=None,
+                prompt=None, llm_calls=0, retrieval_ms=None, events=events,
+            )
+        # Official A/B inputs and frozen prompt rendering are unchanged. The
+        # interactive production path uses the same clean text in all stages.
+        if self.run_mode == "C_production_rag":
+            query = prepared.clean_query
+
         events.emit("retrieval", "retrieval_started", "started", candidate_source=self.source.name,
                     as_of_date=as_of_date, as_of_date_source=as_of_date_source)
         envelope = self._fetch(query_id=query_id, query=query, as_of_date=as_of_date,
@@ -633,6 +647,8 @@ class RAGPipeline:
             ],
             "confidence": {**described, **self.confidence.describe()},
         }
+        if self.run_mode == "C_production_rag" and prepared.removed_clauses:
+            trace["input_guard"] = prepared.trace()
         retrieval_config = envelope.get("config")
         cfg = retrieval_config if isinstance(retrieval_config, Mapping) else {}
         if track_metadata_trace:
