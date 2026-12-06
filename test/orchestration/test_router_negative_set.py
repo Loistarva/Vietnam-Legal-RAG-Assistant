@@ -91,3 +91,21 @@ def test_greeting_with_legal_question_takes_the_legal_branch():
     assert outcome.route.router_route == "LEGAL_HNGD"
     assert outcome.response.route == "LEGAL_IN_SCOPE"
     assert source.calls == 1 and generator.calls == 1
+
+
+@pytest.mark.req("FR1.1-AC2")
+@pytest.mark.req("FR1.9-AC2")
+@pytest.mark.parametrize("query", [
+    "Hi", "Hello", "How are you?", "Thank you", "Bye",
+    "1 + 1 bằng bao nhiêu?",
+    "Ba mẹ ly hôn năm 2010, lúc đó con 2 tuổi, vậy bây giờ con bao nhiêu tuổi?",
+    "Hai vợ chồng có 10 quả táo chia đôi mỗi người mấy quả?",
+])
+def test_social_and_puzzle_requests_never_call_retrieval_or_generator(query):
+    outcome, source, generator = run(query)
+    response = outcome.response
+    assert (response.route, response.status, response.grounding_status) == ("NON_LEGAL", "SUCCESS", "NOT_RUN")
+    assert (source.calls, generator.calls) == (0, 0)
+    assert response.evidence == response.citations == []
+    assert {event.stage for event in outcome.events} == {"router", "response"}
+    assert_disclaimer_once(response)

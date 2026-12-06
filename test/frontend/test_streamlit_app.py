@@ -12,10 +12,85 @@ from frontend.streamlit_app import FALLBACK_DISCLAIMER
 APP_PATH = Path(__file__).resolve().parents[2] / "frontend" / "streamlit_app.py"
 
 
+def open_workspace():
+    app = AppTest.from_file(str(APP_PATH)).run()
+    return app.button(key="enter_legal_workspace").click().run()
+
+
+def test_landing_opens_before_workspace():
+    app = AppTest.from_file(str(APP_PATH)).run()
+    assert not app.exception
+    assert not app.chat_input
+    app.button(key="enter_legal_workspace").click().run()
+    assert not app.exception
+    mode = app.sidebar.selectbox(key="workspace_mode")
+    assert mode.options == ["Hỏi đáp pháp luật", "Tóm tắt bản án"]
+    mode.select("Tóm tắt bản án").run()
+    assert not app.exception
+    assert app.get("file_uploader")
+    assert not app.chat_input
+    app.sidebar.selectbox(key="workspace_mode").select("Hỏi đáp pháp luật").run()
+    app.run()
+    assert app.chat_input
+    return_button, new_chat_button, *_ = app.sidebar.button
+    assert return_button.key == "return_to_legal_landing"
+    assert new_chat_button.label == "Cuộc trò chuyện mới"
+    return_button.click().run()
+    assert not app.exception
+    assert not app.chat_input
+    assert app.button(key="enter_legal_workspace")
+
+
+def test_theme_selection_follows_user_between_pages():
+    app = AppTest.from_file(str(APP_PATH)).run()
+    picker = app.selectbox(key="season_theme")
+    assert picker.value == "Light"
+    assert picker.options == ["Azure Daylight", "Rose Porcelain", "Glacier Indigo", "Midnight Gold"]
+
+    picker.select("Winter").run()
+    assert any('data-theme="Winter"' in element.proto.body for element in app.get("html"))
+    app.button(key="enter_legal_workspace").click().run()
+    assert app.selectbox(key="season_theme").value == "Winter"
+    app.selectbox(key="season_theme").select("Dark").run()
+    app.sidebar.button(key="return_to_legal_landing").click().run()
+    assert not app.exception
+    assert app.selectbox(key="season_theme").value == "Dark"
+    assert any('data-theme="Dark"' in element.proto.body for element in app.get("html"))
+
+
 def _request_error(code, status):
     response = requests.Response()
     response.status_code = status
     return api_client.APIRequestError(code, response)
+
+
+def test_landing_round_trip_preserves_cloud_conversation(monkeypatch):
+    cloud_url = "https://cloud.example/api/v1/ask"
+    monkeypatch.setenv("LEGAL_RAG_CLOUD_API_URL", cloud_url)
+    api_ask = Mock(return_value={"status": "SUCCESS", "answer": "Cloud answer", "session_id": "cloud-session"})
+    monkeypatch.setattr(api_client, "ask", api_ask)
+    app = open_workspace()
+    app.radio[0].set_value("API").run()
+    app.radio[1].set_value("Cloud").run()
+    app.chat_input[0].set_value("First question").run()
+    assert not app.exception
+    assert app.session_state["session_id"] == "cloud-session"
+
+    app.sidebar.button(key="return_to_legal_landing").click().run()
+    assert not app.radio
+    app.button(key="enter_legal_workspace").click().run()
+
+    assert not app.exception
+    assert [radio.value for radio in app.radio] == ["API", "Cloud"]
+    assert app.session_state["session_id"] == "cloud-session"
+    assert len(app.chat_message) == 2
+    app.chat_input[0].set_value("Follow-up question").run()
+
+    assert not app.exception
+    assert api_ask.call_count == 2
+    assert api_ask.call_args.args == ("Follow-up question",)
+    assert api_ask.call_args.kwargs["api_url"] == cloud_url
+    assert api_ask.call_args.kwargs["session_id"] == "cloud-session"
 
 
 @pytest.mark.req("IR1.7-AC1")
@@ -24,7 +99,7 @@ def test_cloud_without_url_blocks_chat_submission(monkeypatch):
     monkeypatch.delenv("LEGAL_RAG_CLOUD_API_URL", raising=False)
     api_ask = Mock()
     monkeypatch.setattr(api_client, "ask", api_ask)
-    app = AppTest.from_file(str(APP_PATH)).run()
+    app = open_workspace()
     app.radio[0].set_value("API").run()
     app.radio[1].set_value("Cloud").run()
 
@@ -69,7 +144,7 @@ def test_client_error_shows_disclaimer_on_submission(monkeypatch, source, failur
     monkeypatch.setenv("LEGAL_RAG_REQUEST_TIMEOUT_SECONDS", "7")
     api_ask = Mock(side_effect=failure)
     monkeypatch.setattr(api_client, "ask", api_ask)
-    app = AppTest.from_file(str(APP_PATH)).run()
+    app = open_workspace()
     question = "[mock:network_timeout]" if source == "Mock URL" else "Xin chào"
     if source != "Mock URL":
         app.radio[0].set_value("API").run()
@@ -83,10 +158,10 @@ def test_client_error_shows_disclaimer_on_submission(monkeypatch, source, failur
     assert expected in app.error[0].value
     if isinstance(failure, api_client.APIRequestError):
         assert expected in app.session_state["messages"][-1]["content"]
-    assert [caption.value for caption in app.caption].count(f"⚖️ {FALLBACK_DISCLAIMER}") == 1
+    assert [caption.value for caption in app.caption].count(f"- *{FALLBACK_DISCLAIMER}*") == 1
     assert app.session_state["messages"][-1]["disclaimer"] == FALLBACK_DISCLAIMER
     app.run()
-    assert [caption.value for caption in app.caption].count(f"⚖️ {FALLBACK_DISCLAIMER}") == 1
+    assert [caption.value for caption in app.caption].count(f"- *{FALLBACK_DISCLAIMER}*") == 1
 
 
 @pytest.mark.req("IR1.3-AC1")
@@ -100,7 +175,7 @@ def test_client_error_shows_disclaimer_on_submission(monkeypatch, source, failur
 )
 def test_internal_mock_renders_response_without_evidence_panel(monkeypatch, query, status, element, field):
     monkeypatch.delenv("LEGAL_RAG_MOCK_URL", raising=False)
-    app = AppTest.from_file(str(APP_PATH)).run()
+    app = open_workspace()
     app.chat_input[0].set_value(query).run()
 
     payload = app.session_state["messages"][-1]["payload"]
@@ -108,20 +183,24 @@ def test_internal_mock_renders_response_without_evidence_panel(monkeypatch, quer
     message = payload[field] if field == "clarification" else payload[field]["message"]
     assert message in [item.value for item in getattr(app, element)]
     assert not app.expander
-    assert f"⚖️ {payload['disclaimer']}" in [caption.value for caption in app.caption]
+    assert f"- *{payload['disclaimer']}*" in [caption.value for caption in app.caption]
 
 
 @pytest.mark.req("IR1.4-AC1")
 def test_clicking_second_citation_opens_only_its_evidence(monkeypatch):
     monkeypatch.delenv("LEGAL_RAG_MOCK_URL", raising=False)
-    app = AppTest.from_file(str(APP_PATH)).run()
+    app = open_workspace()
     app.chat_input[0].set_value("[mock:many_evidence]").run()
     def headings():
         return [item.value for item in app.expander[0].markdown if item.value.startswith("**[")]
 
     assert len(headings()) == 3
 
-    next(button for button in app.button if button.label.startswith("[2]")).click().run()
+    assert any(item.value == "**Nguồn trích dẫn**" for item in app.markdown)
+    next(
+        button for button in app.button
+        if button.label == "Điều 2" and button.key.endswith("_source")
+    ).click().run()
     panel = app.expander[0]
     assert len(headings()) == 1
     assert headings()[0].startswith("**[2]")
@@ -136,7 +215,7 @@ def test_rate_limit_error_shows_retry_after_message(monkeypatch):
     response = requests.Response()
     response.status_code = 429
     monkeypatch.setattr(api_client, "ask", Mock(side_effect=api_client.APIRequestError("RATE_LIMITED", response, retry_msg)))
-    app = AppTest.from_file(str(APP_PATH)).run()
+    app = open_workspace()
     app.radio[0].set_value("API").run()
     app.chat_input[0].set_value("Xin chào").run()
     assert not app.exception

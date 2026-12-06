@@ -629,6 +629,9 @@ _SOCIAL_NONLEGAL_SIGNAL = re.compile(
     r"|cảm ơn(?: bạn)?(?: nhé)?"
     r"|thanks"
     r"|thank you"
+    r"|hi|hello|hey|good morning|good afternoon|good evening"
+    r"|how are you|what['’]s up|nice to meet you"
+    r"|sorry|bye|goodbye|see you|ok|okay|yes|no|test|testing|alo|chào ad"
     r"|tạm biệt"
     r")[!.?\s]*$",
     re.IGNORECASE,
@@ -640,6 +643,66 @@ _SOCIAL_CHAT_INTENT = re.compile(
 _SOCIAL_NONLEGAL_SIGNAL_UNACCENTED = re.compile(
     strip_vietnamese_diacritics(_SOCIAL_NONLEGAL_SIGNAL.pattern), re.IGNORECASE
 )
+# These rules identify an explicit everyday task, never an unknown/ASCII query
+# merely because it lacks Vietnamese legal vocabulary. In particular, accent
+# folding must not turn the standalone English "no" into Vietnamese "nợ".
+_EVERYDAY_TASK = re.compile(
+    r"\b(?:bao nhiêu tuổi|mấy tuổi|tính tuổi|sinh năm bao nhiêu|mấy năm rồi|"
+    r"bằng bao nhiêu|tính tổng|tính hiệu|quả táo|cái kẹo|con gà|con vịt|"
+    r"viết code|lập trình|dịch sang tiếng|kể chuyện|làm thơ|thời tiết|"
+    r"giá vàng|tỷ giá|nấu ăn|công thức)\b"
+)
+_EVERYDAY_TASK_UNACCENTED = re.compile(strip_vietnamese_diacritics(_EVERYDAY_TASK.pattern))
+_ARITHMETIC_EXPRESSION = re.compile(r"\d+(?:\s*[+*/x:−-]\s*\d+)+(?:\s*=\s*)?[?.!\s]*")
+_MARRIAGE_AGE_QUESTION = re.compile(
+    r"\b(?:bao nhieu tuoi|may tuoi|tinh tuoi|sinh nam bao nhieu)\b"
+)
+_ENGLISH_EVERYDAY_TASK = re.compile(
+    r"^(?:what(?:['’]s| is)|how is|tell me|can you|please)\b.{0,100}"
+    r"\b(?:weather|recipe|joke|capital city|python code)\b.{0,40}[?.!]*$"
+)
+_EVERYDAY_LEGAL_GUARDS = (
+    "luật", "quy định", "điều", "khoản", "quyền", "nghĩa vụ", "thủ tục", "hồ sơ",
+    "tòa án", "án phí", "cấp dưỡng", "chia tài sản", "tài sản", "nợ", "nuôi",
+    "thăm nom", "hợp pháp", "trái pháp luật", "bị phạt", "xử lý", "giải quyết",
+    "được phép", "có được", "được kết hôn", "đủ tuổi", "tuổi kết hôn", "điều kiện",
+    "tháng tuổi", "thành niên", "trách nhiệm", "thừa kế", "di chúc", "hộ tịch",
+    "khai sinh", "công chứng", "chứng thực", "hòa giải", "thi hành án", "tranh chấp",
+    "bồi thường", "đồng ý", "ý kiến", "có thể", "đơn phương", "ly thân",
+    "muốn ly hôn", "xin ly hôn", "đòi ly hôn", "đơn ly hôn", "ly hôn được",
+    "ly hôn không", "ly hôn thế nào", "ly hôn ra sao", "ly hôn như thế nào", "ly hôn cần",
+    "muốn kết hôn", "xin kết hôn", "kết hôn cần",
+    "kết hôn được", "kết hôn ở tuổi", "kết hôn từ", "kết hôn năm bao nhiêu tuổi",
+    "law", "legal", "rights", "obligations", "court", "divorce", "marriage", "custody",
+    "adoption", "inheritance", "contract", "liability", "consent", "notarization",
+)
+_INCIDENTAL_FAMILY_TERMS = frozenset(("hôn nhân", "kết hôn", "ly hôn", "vợ chồng", "trẻ em", "người cao tuổi"))
+
+
+def _is_explicit_nonlegal_task(query: str, unaccented_query: str, scope: LegalScope) -> bool:
+    if _SOCIAL_NONLEGAL_SIGNAL.fullmatch(query):
+        return True
+    if not (
+        _EVERYDAY_TASK.search(query) or _EVERYDAY_TASK_UNACCENTED.search(unaccented_query)
+        or _ENGLISH_EVERYDAY_TASK.fullmatch(query) or _ARITHMETIC_EXPRESSION.fullmatch(query)
+    ):
+        return False
+    # A family word alone is not legal intent in an age puzzle. All other
+    # configured G1-G3/excluded terms and legal predicates keep the old path.
+    guards = _EVERYDAY_LEGAL_GUARDS + tuple(
+        term for term in scope.in_scope_terms if term not in _INCIDENTAL_FAMILY_TERMS
+    ) + scope.excluded_terms
+    return not (
+        _has_any_term(query, unaccented_query, guards)
+        or _HNGD_CONTEXTUAL_SIGNAL.search(query)
+        or _HNGD_CONTEXTUAL_SIGNAL_UNACCENTED.search(unaccented_query)
+        or (
+            _MARRIAGE_AGE_QUESTION.search(unaccented_query)
+            and _has_any_term(query, unaccented_query, ("kết hôn", "cưới", "lấy vợ", "lấy chồng"))
+        )
+    )
+
+
 _GENERAL_KNOWLEDGE_SIGNAL = re.compile(
     r"^\s*(?:thủ đô\s+(?:của\s+)?[\w\s]+?\s+(?:là gì|là thành phố nào|ở đâu)|"
     r"thành phố nào\s+(?:là|được coi là)\s+thủ đô(?:\s+của\s+[\w\s]+)?)\s*[?!.]?\s*$",
@@ -883,6 +946,14 @@ class RuleRouter:
         as_of_date: str | date | datetime | None,
     ) -> RouteDecision:
         unaccented_query = strip_vietnamese_diacritics(query)
+        if _is_explicit_nonlegal_task(query, unaccented_query, self.scope):
+            return RouteDecision(
+                query_id=query_id,
+                route=Route.NON_LEGAL,
+                action=Action.GENERAL_CHAT,
+                route_reason=RouteReason.NON_LEGAL_NO_LEGAL_INTENT,
+                as_of_date=as_of_date,
+            )
         # "Inside" keeps the v5 HNGD signals and adds the G1-G3 terms of legal_scope.yaml.
         inside_terms = _HNGD_TERMS + self.scope.in_scope_terms
         hngd_match = (

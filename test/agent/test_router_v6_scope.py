@@ -143,3 +143,74 @@ def test_router_fails_loudly_without_a_valid_scope_file(tmp_path):
     broken.write_text("scope_version: x\n", encoding="utf-8")
     with pytest.raises(ValueError, match="srs_version"):
         RuleRouter(scope_path=broken)
+
+
+@pytest.mark.req("FR1.1-AC2")
+@pytest.mark.req("FR1.6-AC1")
+@pytest.mark.parametrize("query", [
+    "Hi", "Hello", "hey", "good morning", "good afternoon", "good evening",
+    "How are you?", "what's up", "what’s up", "nice to meet you", "Thank you",
+    "Thanks", "sorry", "Bye", "goodbye", "see you", "ok", "okay", "yes", "no",
+    "test", "testing", "alo", "chào", "xin chào", "chào bạn", "chào ad", "cảm ơn", "tạm biệt",
+    "  HELLO!!!  ", "  How   are\t you?! ",
+    "Ba mẹ ly hôn năm 2010, lúc đó con 2 tuổi, vậy bây giờ con bao nhiêu tuổi?",
+    "Ba me ly hon nam 2010, luc do con 2 tuoi, vay bay gio con bao nhieu tuoi?",
+    "1 + 1 bằng bao nhiêu?", "8 / 2 = ?", "5 x 3 bằng bao nhiêu?",
+    "Hai vợ chồng có 10 quả táo chia đôi mỗi người mấy quả?",
+    "Viết code Python tính tuổi của con khi ba mẹ ly hôn.",
+    "Kể chuyện hai vợ chồng đi du lịch.", "Thời tiết hôm nay thế nào?",
+    "What's the weather today?", "Tell me a joke.",
+])
+def test_explicit_nonlegal_tasks_exit_before_legal_scope(query):
+    decision = ROUTER.route(query, query_id="nonlegal", as_of_date="2026-12-06")
+    assert (decision.route, decision.action) == (Route.NON_LEGAL, Action.GENERAL_CHAT)
+    canonical = decision.to_canonical()
+    assert canonical.route == canonical.router_route == "NON_LEGAL"
+    assert canonical.as_of_date == "2026-12-06"
+
+
+@pytest.mark.req("FR1.6-AC1")
+@pytest.mark.parametrize("query", [
+    "Nam bao nhiêu tuổi thì được kết hôn?", "Nam bao nhiêu tuổi thì kết hôn?",
+    "Nam mấy tuổi thì kết hôn?", "Nữ mấy tuổi lấy chồng?", "Mấy tuổi mới cưới nhau?",
+    "Nam bao nhieu tuoi thi duoc ket hon?",
+    "Con dưới 36 tháng tuổi khi ly hôn giao cho ai nuôi?",
+    "Con dưới 36 tháng tuổi giao cho ai trực tiếp nuôi khi ly hôn?",
+    "Chồng góp 500 triệu, vợ góp 300 triệu thì chia tài sản khi ly hôn thế nào?",
+    "Hello, nam bao nhiêu tuổi thì được kết hôn?",
+    "Hi, thủ tục công chứng di chúc thế nào?",
+    "Khi ly hôn thì nợ chung được chia thế nào?",
+    "Theo Hiến pháp, quyền kết hôn được quy định thế nào?",
+    "Con mấy tuổi được nhận làm con nuôi?",
+    "Trẻ em bao nhiêu tuổi thì phải chịu trách nhiệm?",
+    "Tỷ giá dùng để tính nghĩa vụ cấp dưỡng thế nào?",
+    "1 + 1 bằng bao nhiêu theo quy định về chia tài sản chung?",
+    "Vợ chồng ly hôn mấy năm rồi thì được kết hôn lại?",
+    "Tính tuổi thành niên theo Bộ luật dân sự thế nào?",
+])
+def test_legal_intent_is_not_suppressed_by_social_age_or_numeric_words(query):
+    decision = ROUTER.route(query)
+    assert (decision.route, decision.action) == (Route.LEGAL_HNGD, Action.LEGAL_RETRIEVAL)
+
+
+@pytest.mark.req("FR1.4-AC1")
+@pytest.mark.parametrize("query", [
+    "Hello, trách nhiệm hình sự khi lập trình phát tán mã độc là gì?",
+    "Thanks, dùng chất cấm trong thể thao bị phạt thế nào?",
+])
+def test_social_prefix_does_not_bypass_excluded_legal_policy(query):
+    assert ROUTER.route(query).route == Route.LEGAL_OUT_OF_SCOPE
+
+
+@pytest.mark.req("FR1.6-AC1")
+@pytest.mark.parametrize("query", [
+    "nợ", "thì", "khi", "hiến", "xyzzy", "How can I divorce?",
+    "Quyền của người hiến noãn được quy định thế nào?",
+    "Vợ chồng ly hôn ngày 1/1/2020 thì sao?",
+    "Con bao nhiêu tuổi thì hỏi ý kiến khi ba mẹ ly hôn?",
+    "Tell me the legal liability for Python code.",
+    "1 + 1 bằng bao nhiêu? Ngoài ra tôi muốn ly hôn.",
+    "Kể chuyện vui. Tôi xin ly hôn được không?",
+])
+def test_unknown_or_legal_words_are_not_english_social_substrings(query):
+    assert ROUTER.route(query).route != Route.NON_LEGAL
