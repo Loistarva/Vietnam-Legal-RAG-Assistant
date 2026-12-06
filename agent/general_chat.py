@@ -20,7 +20,8 @@ _ADDRESS = r"(?:\s+(?:bạn|bot|ad|admin|em|anh|chị|mọi người|nhé|nha|�
 
 _KINDS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("greeting", re.compile(
-        rf"^\s*(?:xin chào|chào|hello|helo|hi|hey|alo|a lô|hế lô|good morning|"
+        rf"^\s*(?:xin chào|chào|hello|helo|hi|hey|alo|a lô|hế lô|good morning|good afternoon|good evening|"
+        rf"how are you|how are you doing|nice to meet you|what['’]s up|test|testing|"
         rf"chào buổi (?:sáng|trưa|chiều|tối))(?:\s+(?:bạn|bot|ad|admin|em|anh|chị|mọi người|cả nhà))*{_TAIL}$",
         re.IGNORECASE)),
     ("thanks", re.compile(
@@ -32,7 +33,7 @@ _KINDS: tuple[tuple[str, re.Pattern[str]], ...] = (
         rf"{_ADDRESS}{_TAIL}$",
         re.IGNORECASE)),
     ("acknowledge", re.compile(
-        rf"^\s*(?:ok|oke|okay|okie|oki|ừ|ừm|uh|vâng|dạ|dạ vâng|vâng ạ|dạ ạ|được rồi|hiểu rồi|"
+        rf"^\s*(?:ok|oke|okay|okie|oki|yes|yep|no|nope|ừ|ừm|uh|vâng|dạ|dạ vâng|vâng ạ|dạ ạ|được rồi|hiểu rồi|"
         rf"tôi hiểu rồi|mình hiểu rồi|tốt quá|tuyệt|tuyệt vời|hay quá)"
         rf"{_ADDRESS}{_TAIL}$",
         re.IGNORECASE)),

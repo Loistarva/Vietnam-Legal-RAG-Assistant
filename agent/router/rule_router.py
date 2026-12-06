@@ -665,6 +665,23 @@ _GENERAL_FACT_QUESTION = re.compile(
 _GENERAL_FACT_QUESTION_UNACCENTED = re.compile(
     strip_vietnamese_diacritics(_GENERAL_FACT_QUESTION.pattern), re.IGNORECASE
 )
+# v6.1 (idea from closed PR #97): a message that is only an arithmetic expression ("1 + 1 bằng bao nhiêu?",
+# "15 x 4 bằng mấy") or a short English everyday request. Whole message only; "/" and ":" are not operators,
+# so dates and times never match. Used only in the no-legal-intent branch.
+_ARITHMETIC_QUESTION = re.compile(
+    r"^\s*(?:tính\s+)?\d+(?:[.,]\d+)?"
+    r"(?:\s*(?:[+*×÷-]|x|cộng|trừ|nhân|chia(?:\s+cho)?)\s*\d+(?:[.,]\d+)?)+"
+    r"\s*(?:=|bằng)?\s*(?:bao nhiêu|mấy)?[\s?.!]*$",
+    re.IGNORECASE,
+)
+_ARITHMETIC_QUESTION_UNACCENTED = re.compile(
+    strip_vietnamese_diacritics(_ARITHMETIC_QUESTION.pattern), re.IGNORECASE
+)
+_ENGLISH_EVERYDAY_REQUEST = re.compile(
+    r"^\s*(?:what(?:['’]s| is)|how is|tell me|can you|please)\b.{0,100}"
+    r"\b(?:weather|recipe|joke|capital city|python code|movie|song)\b.{0,40}$",
+    re.IGNORECASE,
+)
 _GENERAL_ENTERTAINMENT_SIGNAL = re.compile(
     r"^\s*(?:hãy\s+)?(?:kể|nói)\s+(?:cho tôi\s+)?(?:một\s+)?"
     r"(?:câu chuyện|chuyện|câu)\s+cười(?:\s+.*)?[!.?]?\s*$",
@@ -1064,6 +1081,9 @@ class RuleRouter:
         if not legal_intent:
             if (
                 social_kind(query) is not None
+                or _ARITHMETIC_QUESTION.match(query)
+                or _ARITHMETIC_QUESTION_UNACCENTED.match(unaccented_query)
+                or _ENGLISH_EVERYDAY_REQUEST.match(query)
                 or _has_everyday_nonlegal_framing(query, unaccented_query)
                 or _GENERAL_FACT_QUESTION.search(query)
                 or _GENERAL_FACT_QUESTION_UNACCENTED.search(unaccented_query)

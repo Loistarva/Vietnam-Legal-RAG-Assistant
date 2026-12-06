@@ -27,6 +27,8 @@ def plan(query, **kwargs):
     (MIXED, "Nam bao nhiêu tuổi được kết hôn", ("tổng thống Mỹ là ai",)),
     ("Thủ tục ly hôn thuận tình thế nào, còn Sơn Tùng là ai?", "Thủ tục ly hôn thuận tình thế nào", ("Sơn Tùng là ai",)),
     ("Đăng ký kết hôn ở đâu, và Hồ Chí Minh sinh năm nào?", "Đăng ký kết hôn ở đâu", ("Hồ Chí Minh sinh năm nào",)),
+    ("Nam bao nhiêu tuổi được kết hôn và 1 + 1 bằng bao nhiêu?", "Nam bao nhiêu tuổi được kết hôn",
+     ("1 + 1 bằng bao nhiêu",)),
 ])
 def test_general_chat_clause_is_dropped_from_a_mixed_question(query, kept, dropped):
     result = plan(query)

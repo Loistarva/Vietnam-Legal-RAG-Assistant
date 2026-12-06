@@ -49,6 +49,25 @@ def test_a_legal_question_with_a_social_opening_still_goes_to_retrieval(query):
     assert route_of(query) == "LEGAL_HNGD"
 
 
+@pytest.mark.parametrize("query", [
+    "how are you?", "nice to meet you", "test", "yes", "no",
+    "1 + 1 bằng bao nhiêu?", "2*3=?", "15 x 4 bằng mấy", "1 cộng 1 bằng mấy", "100 chia 4 bang may",
+    "tell me a joke", "what's the weather today?",
+])
+def test_english_social_phrases_arithmetic_and_everyday_requests_are_general_chat(query):
+    assert route_of(query) == "NON_LEGAL"
+
+
+@pytest.mark.parametrize("query", ["1/1/2020", "12:30", "can you explain divorce law in Vietnam?"])
+def test_dates_times_and_english_legal_requests_are_not_general_chat(query):
+    assert route_of(query) != "NON_LEGAL"
+
+
+def test_arithmetic_inside_a_legal_question_keeps_the_legal_route():
+    assert route_of("Nam bao nhiêu tuổi được kết hôn và 1 + 1 bằng bao nhiêu?") == "LEGAL_HNGD"
+    assert route_of("Chia tài sản 500 triệu và 300 triệu khi ly hôn thế nào?") == "LEGAL_HNGD"
+
+
 def test_la_nguoi_nao_is_a_general_fact_question_only_without_legal_intent():
     assert route_of("Tổng thống Mỹ là người nào?") == "NON_LEGAL"
     assert route_of("Người giám hộ là người nào?") == "LEGAL_HNGD"
