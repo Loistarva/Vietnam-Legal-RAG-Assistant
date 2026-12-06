@@ -5,6 +5,13 @@ Router v6 (D-21, phạm vi G1–G3); Prompt B `v1.4_controlled_rag`; danh mục 
 
 Câu demo lấy từ Dev v2. **Không dùng câu Test v2 hoặc Test 30 khi demo** (D-12: tập Test chỉ chạy một lần).
 
+**Thư mục chạy.** Chạy mọi lệnh ở mục 2 và mục 4 tại `D:\AI_PRJ\wt-gd3-w4live` (nhánh
+`feature/gd3-wave4-live-dev`, PR #98) cho tới khi #98 được merge vào `testing`. Repo chính
+`D:\AI_PRJ\Vietnam-Legal-RAG-Assistant` đang ở `testing`, chưa có cấu hình Corpus v3, Router v6 và Prompt v1.4.
+Sau khi #98 merge mới chuyển sang repo chính: `git pull`, rồi chép từ worktree các file không nằm trong git
+(`data/chunking_output_v3/chunks_v3.jsonl`, `data/chunking_output_v3/parents.json`, `data/indexes/qdrant_storage/`).
+Ghi commit đang chạy (`git rev-parse --short HEAD`) cạnh bảng kết quả ở mục 4.
+
 ## 1. Trước buổi demo (một ngày trước)
 
 1. Đóng mọi ứng dụng khác (VS Code, trình duyệt, Zalo, Steam, các phiên Claude). Đo ngày 06/12: Qwen 2.5 7B
@@ -113,8 +120,9 @@ Kết quả chạy thử (điền trước buổi demo):
 
 | Hiện tượng | Xử lý |
 |---|---|
-| `LLM_TIMEOUT` / `LLM_UNAVAILABLE` | Kiểm `ollama ps`; nạp lại model (mục 2 bước 2); hỏi lại câu đó một lần. |
+| `LLM_TIMEOUT` / `LLM_UNAVAILABLE` | Kiểm `ollama ps`; nạp lại model (mục 2 bước 3); hỏi lại câu đó một lần. |
 | Câu đầu chậm hơn 2 phút | Model hoặc reranker đang nạp; chờ, các câu sau nhanh hơn. |
+| Câu đầu trả `INTERNAL_ERROR`, log API có `Dense retrieval failed` … `timed out` | Qdrant server còn nguội (tìm vét cạn lần đầu). Hỏi lại câu đó; vì vậy luôn làm nóng trước (mục 2). Lượt Test v2 trên Kaggle gặp đúng lỗi này ở câu đầu. |
 | `CUDA error: out of memory` trong log API | Kiểm `$env:EMBEDDING_DEVICE = "cpu"` trước khi chạy uvicorn; khởi động lại API. |
 | Lỗi Qdrant / collection không tồn tại | Kiểm Qdrant server (mục 2 bước 2) và `QDRANT_URL`; không trỏ API vào storage nhúng khi demo. |
 | ES không lên | Xem `C:\tools\es.log`; ES cần khoảng 1–2 GB RAM. |
