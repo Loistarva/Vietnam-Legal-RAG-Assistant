@@ -98,4 +98,51 @@ Mock URL nhận JSON gồm `query` và các trường tùy chọn `as_of_date`, 
 
 ## Kết quả hiện tại
 
-Task 4 đã chạy lại trên 285 câu Dev với corpus 1.159 chunk, dùng `gold_id_proposals_300.json` làm nhãn tạm (file này đã xóa ở 074eb94, proposal được gộp vào `candidate_context_ids` của `data/benchmark/ground_truth.json`). Ở cấp chunk, Hybrid dẫn đầu (Recall@10 0.7407); ở cấp Điều, Dense dẫn đầu (Recall@10 0.7846). Phần lớn nhãn proposal chưa được xác minh, nên các số này chỉ mang tính thử nghiệm. Xem [báo cáo Task 4](docs/retrieval_report.md). Hybrid + Reranker chưa có số đo trên Dev set với model thật.
+Cập nhật 07/12/2026 (PR #98). Bảng đầy đủ và nguồn từng số: [ma trận truy vết, mục KPI](docs/requirements_traceability.md#kpi).
+
+Cấu hình đang chạy: Corpus v3 `corpus_20261204_4ae872b21b54` (592 văn bản, 46.915 đoạn; nhóm lĩnh vực G1–G3, D-21),
+Router v6, Hybrid BM25 + BGE-M3 → RRF → bge-reranker-v2-m3, Confidence Filter `conf_v3_20261204` (ngưỡng top-1 0,3,
+MMR λ = 0,8), Prompt B `v1.4_controlled_rag`, `qwen2.5:7b` chạy local qua Ollama, Grounding Gate.
+
+### Test v2 official (số dùng để kết luận)
+
+Chạy một lần ngày 06/12/2026 trên 150 câu có căn cứ và 60 câu âm (D-22, D-12); chi tiết ở
+[báo cáo Test v2 official](reports/benchmark_v2/test_v2_official/README.md).
+
+| KPI (BRD 2.4.0) | Kết quả | Mục tiêu | Đạt |
+| --- | --- | --- | --- |
+| Câu có căn cứ được trả lời (SUCCESS, Gate PASS) | 136/150 (90,7%) | — | — |
+| BO-03 Citation Recall / Precision | 0,631 / 0,641 | ≥ 0,80 / ≥ 0,80 | Chưa |
+| BO-04 Câu ngoài phạm vi bị từ chối | 19/20 | ≥ 90% | Đạt |
+| BO-04 Câu kho không có căn cứ bị từ chối | 12/25 | ≥ 80% | Chưa |
+| BO-04 Câu thiếu dữ kiện được hỏi lại | 4/15 | ≥ 70% | Chưa |
+| BO-06 Phản hồi có câu khuyến cáo | 210/210 | 100% | Đạt |
+| BO-03 Câu trả lời không phải tiếng Việt | 0 | 0 | Đạt |
+| Thời gian trả lời p50 / p95 (Kaggle Tesla T4) | 16,8 s / 22,1 s | chưa đặt | — |
+
+Cần đọc kèm: Gold Test v2 do Claude rà và Dev 5 xác nhận, không có rà chéo độc lập và không tính Cohen's κ; lượt
+official tắt trích metadata từ câu hỏi (FR2.2); độ trễ đo trên Kaggle, không phải máy demo; kho có
+[các lỗi đã biết](reports/corpus_releases/corpus_20261204_4ae872b21b54_known_issues.md).
+
+### Dev v2 (tập chỉnh tham số, chỉ để theo dõi)
+
+| Hạng mục | Kết quả | Nguồn |
+| --- | --- | --- |
+| Truy hồi: Cit-Recall@5 / Doc-Recall@5 sau rerank, Confidence Filter và MMR (300 câu) | 0,851 / 0,914 | [chọn λ cho MMR](reports/retrieval/mmr_dev_v2/README.md) |
+| Citation Recall của câu trả lời, Run B (103 câu có Gold cấp Khoản) | 0,781 | [Run B](reports/retrieval/mmr_dev_v2/run_b/README.md) |
+| Router chặn nhầm câu có căn cứ (FR1.3-AC2) | 0/300 | [Router v6](reports/router_v6/router_v6_dev_v2.md) |
+| Câu ngoài phạm vi bị từ chối trước khi sinh câu trả lời (FR1.4-AC3) | 19/20 | [FR1.4-AC3](reports/router_v6/fr1_4_ac3_dev_v2_conf_v3.md) |
+| BO-04 toàn hệ thống: ngoài phạm vi / không có căn cứ / thiếu dữ kiện hỏi lại | 19/20 · 20/25 · 1/15 | [BO-04 Dev v2](reports/sprint14/bo04_dev_v2_prompt_v1_4.md) |
+| Cache hit qua API, p95 (NFR2.2; Dev30, Corpus v1) | 95 ms | [đo cache](reports/sprint14/cache_dev.md) |
+
+Trên máy demo (16 GB RAM, GPU 4 GB) mỗi câu mất 24–43 s sau khi làm nóng ([runbook demo](docs/demo_runbook.md)).
+
+### Còn mở
+
+- Hỏi lại khi thiếu dữ kiện (BO-04) chưa đạt: `qwen2.5:7b` thường trả lời kèm các trường hợp thay vì hỏi lại.
+- Citation Precision / Recall (BO-03) chưa đạt 0,80 trên Test v2.
+- BO-02 (độ đúng luật so với model chạy một mình) cần hai người chấm mù độc lập trên Test 30; chưa có số.
+- Chưa chốt máy tham chiếu cho mục tiêu thời gian trả lời (BO-05).
+
+Mốc trên Corpus v1 (28 văn bản), giữ để so sánh: Test 30 Recall@5 sau rerank 0,8978, MRR@5 0,8694
+([baseline](docs/baseline_report.md)). Kết quả truy hồi Task 4 tháng 11: [báo cáo Task 4](docs/retrieval_report.md).
