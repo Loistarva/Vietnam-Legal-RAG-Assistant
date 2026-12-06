@@ -10,6 +10,15 @@
 
 ## Lịch sử phiên bản
 
+**Bổ sung triển khai chờ review (06/12/2026):** nhánh cải thiện chat có
+[đặc tả mở rộng truy vấn HNGĐ và chuẩn hóa trích dẫn](feature_specs/FR2.3-family-query-quality.md).
+Đây là mở rộng tất định cho chat live, không phải bật HyDE/LLM Judge đang Deferred.
+Trong chế độ đó, chỉ số `[n]` có sẵn trong answer và hợp lệ trong context có thể
+được khôi phục vào khai báo evidence chuẩn hóa trước validator (FR5.2), giữ trace
+chỉ số gốc. Không thay điều kiện nguồn, hiệu lực, parse/truncation hoặc cách chạy
+official. Bổ sung này chưa phải chữ ký nghiệm thu hoặc sửa trạng thái Approved
+của các yêu cầu; cần review PR và số đo Dev/live trước khi kết luận chất lượng.
+
 | Phiên bản | Ngày | Nội dung |
 | --- | --- | --- |
 | 1.0 | — | FR1–FR5, giao diện, NFR1–NFR3. |

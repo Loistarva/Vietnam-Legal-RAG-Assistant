@@ -90,7 +90,7 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | --- | --- | --- | --- |
 | FR2.1 | Một phần | `test/orchestration/test_ask_service.py` (`FR2.1-AC1`–`AC3`) | AC1–AC3 kiểm ngày và nhãn nguồn (`query_text`/`user_input`/`system_today`) qua AskService; đã đồng bộ trên nền `testing`. |
 | FR2.2 | Chưa | — | Metadata có sẵn trong chunk (`document_number`, `document_type`, `issuing_body`, `issue_date`). |
-| FR2.3 | Chưa | — | |
+| FR2.3 | Một phần, chờ kiểm nhận | `agent/query_understanding.py`, `test/agent/test_family_query_understanding.py`, `test/orchestration/test_family_quality.py` | Mở rộng tất định một truy vấn cho chat live; không thêm LLM call. Giữ câu gốc cho rerank/prompt/Gate. HyDE và multi-query LLM vẫn Deferred; chưa có số đo retrieval/model thật. [Spec](feature_specs/FR2.3-family-query-quality.md). |
 | FR2.4 | Một phần | `test/test_e1_temporal_retrieval.py`, `test/test_provision_periods.py`, `test/test_retrieval_filter_conformance.py` (`FR2.4-AC4`) | AC4 có marker và fixture đối chiếu Elasticsearch (giả lập DSL), Qdrant và precomputed; chưa chứng minh ES live. |
 | FR2.5 | Có | `test/test_bm25_retrieval.py` | |
 | FR2.6 | Có | `test/test_dense_retriever.py` | |
@@ -129,7 +129,7 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | Mã | Trạng thái | Bằng chứng | Ghi chú |
 | --- | --- | --- | --- |
 | FR5.1 | Có | `test/orchestration/test_grounding_gate.py` | Gateway gọi không stream; bản nháp chỉ phát sau Gate. |
-| FR5.2 | Có | `test/grounding/test_citation_validator.py`, `test/orchestration/test_grounding_gate.py`, `test/orchestration/test_record_abstention_latency.py` | |
+| FR5.2 | Có; bổ sung chat chờ review | `test/grounding/test_citation_validator.py`, `test/orchestration/test_grounding_gate.py`, `test/orchestration/test_record_abstention_latency.py`, `test/orchestration/test_family_quality.py` | Chat live có chuẩn hóa chỉ số inline hợp lệ thiếu trong JSON, vẫn chạy validator nguồn/hiệu lực đầy đủ. Official giữ strict; chưa chứng nhận semantic grounding. |
 | FR5.3 | Chưa | — | |
 | FR5.4 | Một phần | `test/orchestration/test_grounding_gate.py` | Citations Map có; Evidence Panel chưa. |
 | FR5.5 | Có | `test/orchestration/test_grounding_gate.py` | |

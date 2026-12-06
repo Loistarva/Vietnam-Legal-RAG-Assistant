@@ -31,7 +31,7 @@ import os
 import re
 import time
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -300,20 +300,27 @@ class LivePipelineSource:
     name = "live"
     measures_retrieval = True
 
-    def __init__(self, pipeline: Any):
+    def __init__(self, pipeline: Any, *, expand_family_queries: bool = False):
         if getattr(pipeline, "reranker", None) is None:
             raise ValueError("Live retrieval requires a reranker")
         self.pipeline = pipeline
+        self.expand_family_queries = expand_family_queries
 
     def fetch(self, *, query_id: str, query: str, as_of_date: str,
               metadata_filters: MetadataFilters | Mapping[str, Any] | None = None) -> Mapping[str, Any]:
         applied = _to_metadata_filters(metadata_filters)
-        if applied is not None:
-            return self.pipeline.run(
-                query, query_id=query_id, as_of_date=as_of_date,
-                metadata_filters=applied.model_dump(exclude_none=True),
-            )
-        return self.pipeline.run(query, query_id=query_id, as_of_date=as_of_date)
+        options = {"metadata_filters": applied.model_dump(exclude_none=True)} if applied is not None else {}
+        plan = None
+        if self.expand_family_queries:
+            from agent.query_understanding import understand_family_query
+
+            plan = understand_family_query(query)
+            if plan.terms:
+                options["retrieval_query"] = plan.retrieval_query
+        envelope = self.pipeline.run(query, query_id=query_id, as_of_date=as_of_date, **options)
+        if plan is not None:
+            envelope = {**envelope, "stats": {**envelope.get("stats", {}), "query_understanding": plan.trace()}}
+        return envelope
 
 
 # ---------------------------------------------------------------------------
@@ -325,7 +332,8 @@ def _gate_result(status: str, reason: str, invalid: Sequence[int] = ()) -> Groun
 
 
 def apply_grounding_gate(payload: ContextPayload, llm: LLMResponse, *,
-                         validator: Callable[..., GroundingResult] = validate_citations) -> GroundingResult:
+                         validator: Callable[..., GroundingResult] = validate_citations,
+                         recover_inline_citations: bool = False) -> GroundingResult:
     """Deterministic Gate. PASS only when the output parsed cleanly, was not truncated,
     did not abstain, has no CJK characters (``ANSWER_NOT_VIETNAMESE``), and every cited
     index (structured and inline ``[n]``) maps to the payload rendered into the prompt.
@@ -356,17 +364,22 @@ def apply_grounding_gate(payload: ContextPayload, llm: LLMResponse, *,
         return _gate_result("FAIL", "EMPTY_ANSWER")
     if count_cjk_chars(llm.answer):
         return _gate_result("FAIL", "ANSWER_NOT_VIETNAMESE")
-    citations, invalid = map_evidence_indices_to_citations(llm.evidence_indices, payload)
-    result = validator(payload, citations, evidence_indices=llm.evidence_indices, invalid_indices=invalid)
+    inline = {int(n) for n in INLINE_MARKER.findall(llm.answer)}
+    indices = list(llm.evidence_indices)
+    # Recover only references the model already wrote and which exist in this
+    # exact context. Invalid/duplicate structured indices are never discarded.
+    if recover_inline_citations and not (inline - set(payload.source_map)):
+        indices += sorted(inline - set(indices))
+    citations, invalid = map_evidence_indices_to_citations(indices, payload)
+    result = validator(payload, citations, evidence_indices=indices, invalid_indices=invalid)
     if result.grounding_status != "PASS":
         return result
     if any(item.chunk_id in llm.answer for item in payload.evidence_items):
         return _gate_result("FAIL", "ANSWER_CONTAINS_CHUNK_ID")
-    inline = {int(n) for n in INLINE_MARKER.findall(llm.answer)}
     outside = sorted(inline - set(payload.source_map))
     if outside:
         return _gate_result("FAIL", "ANSWER_MARKER_OUTSIDE_CONTEXT", outside)
-    uncited = sorted(inline - set(llm.evidence_indices))
+    uncited = sorted(inline - set(indices))
     if uncited:
         return _gate_result("FAIL", "ANSWER_MARKER_NOT_IN_EVIDENCE_INDICES", uncited)
     return result
@@ -484,7 +497,8 @@ class RAGPipeline:
                  prompt_builder: PromptBuilder = build_controlled_rag_prompt,
                  gate: GroundingGate = apply_grounding_gate,
                  validator: Callable[..., GroundingResult] | None = None,
-                 regeneration: RegenerationPolicy | None = None):
+                 regeneration: RegenerationPolicy | None = None,
+                 prompt_version: str = PROMPT_B_VERSION, recover_inline_citations: bool = False):
         if rerank_top_k is not None:
             rerank_output_k = max_evidence = rerank_top_k
         if type(max_evidence) is not int or not 1 <= max_evidence <= MAX_EVIDENCE_ITEMS:
@@ -494,6 +508,10 @@ class RAGPipeline:
         if run_mode not in RAG_RUN_MODES:
             raise ValueError(f"run_mode {run_mode!r} không hợp lệ, cần một trong {sorted(RAG_RUN_MODES)}")
         self.run_mode = run_mode
+        if run_mode != "C_production_rag" and (recover_inline_citations or prompt_version != PROMPT_B_VERSION):
+            raise ValueError("Interactive quality policy is not allowed in official Run B")
+        self.prompt_version = prompt_version
+        self.recover_inline_citations = recover_inline_citations
         if regeneration is not None and run_mode != "C_production_rag":
             raise ValueError("Sinh lại (FR5.6) chỉ dùng với run_mode C_production_rag; đánh giá official luôn tắt")
         self.regeneration = regeneration
@@ -509,10 +527,11 @@ class RAGPipeline:
         # SRS 5.5 seams; the defaults are the real modules, tests inject fakes (IR4.1-AC1).
         self.context_aggregator = context_aggregator
         self.prompt_builder = prompt_builder
-        if validator is not None:
+        if validator is not None or recover_inline_citations:
             if gate is not apply_grounding_gate:
                 raise ValueError("validator chỉ dùng với Gate mặc định apply_grounding_gate")
-            gate = functools.partial(apply_grounding_gate, validator=validator)
+            gate = functools.partial(apply_grounding_gate, validator=validator or validate_citations,
+                                     recover_inline_citations=recover_inline_citations)
         self.gate = gate
         if versions.threshold_config_version != confidence.threshold_config_version:
             raise ValueError("threshold_config_version của versions khác cấu hình confidence")
@@ -535,7 +554,7 @@ class RAGPipeline:
             self.generator = CachingGenerator(self.generator, prompt_cache, corpus_version=self.versions.corpus_version)
 
     def answer_versions(self):
-        return {**vars(self.versions), **model_identity(self.generator), "prompt_version": PROMPT_B_VERSION,
+        return {**vars(self.versions), **model_identity(self.generator), "prompt_version": self.prompt_version,
                 "rerank_config_sha256": self.rerank_config_sha256, "gate_version": GATE_VERSION}
 
     def _model_meta(self) -> dict[str, Any]:
@@ -635,6 +654,9 @@ class RAGPipeline:
         }
         retrieval_config = envelope.get("config")
         cfg = retrieval_config if isinstance(retrieval_config, Mapping) else {}
+        understanding = (envelope.get("stats") or {}).get("query_understanding")
+        if isinstance(understanding, Mapping):
+            trace["query_understanding"] = dict(understanding)
         if track_metadata_trace:
             filter_mode = (
                 "post_filter_precomputed"
@@ -740,9 +762,9 @@ class RAGPipeline:
         if isinstance(self.generator, CachingGenerator):
             options.update(events=events, cache_trace=trace["cache"], query=query)
         events.emit("llm", "generation_started", "started", run_mode=self.run_mode,
-                    prompt_version=PROMPT_B_VERSION, attempt=attempt, **metadata)
+                    prompt_version=self.prompt_version, attempt=attempt, **metadata)
         try:
-            llm = self.generator.generate(prompt, query_id, self.run_mode, PROMPT_B_VERSION, structured_output=True,
+            llm = self.generator.generate(prompt, query_id, self.run_mode, self.prompt_version, structured_output=True,
                                           **options)
         except Exception as exc:
             code = getattr(exc, "error_code", None)
@@ -809,6 +831,12 @@ class RAGPipeline:
                 "model_digest": llm.model_digest,
                 "latency_ms": llm.latency_ms,
             }
+        final_indices = list(llm.evidence_indices) if llm is not None else []
+        if self.recover_inline_citations:
+            if status == "PASS":
+                final_indices = [citation.evidence_index for citation in grounding.valid_citations]
+            trace["gate"].update(policy_version="inline_citations_v1",
+                                 recovered_inline_indices=sorted(set(final_indices) - set(llm.evidence_indices if llm else [])))
         answer = with_disclaimer(llm.answer) if status == "PASS" and llm is not None else policy_message(status, as_of_date)
         meta = self._model_meta()
         usage = llm.token_usage if llm is not None else TokenUsage()
@@ -821,13 +849,13 @@ class RAGPipeline:
             as_of_date=as_of_date,
             as_of_date_source=as_of_date_source,
             answer=answer,
-            evidence_indices=list(llm.evidence_indices) if llm is not None else [],
+            evidence_indices=final_indices,
             citations=list(grounding.valid_citations) if status == "PASS" else [],
             grounding_status=status,
             **abs_fields,
             retrieval_trace=trace,
             model=llm.model if llm is not None else meta["model"],
-            prompt_version=PROMPT_B_VERSION,
+            prompt_version=self.prompt_version,
             num_ctx=llm.num_ctx if llm is not None else meta["num_ctx"],
             num_predict=llm.num_predict if llm is not None else meta["num_predict"],
             done_reason=llm.done_reason if llm is not None else NOT_GENERATED,
@@ -864,11 +892,23 @@ def build_pipeline(*, precomputed: str | Path | None = None, generator: Generato
     from reranking.reranker import build_reranker, load_reranker_config
 
     settings = load_retrieval_settings(retrieval_config)
+    from agent.query_understanding import VERSION as query_version, chat_quality_enabled
+    from generation.family_quality import VERSION as quality_prompt_version, build_family_quality_prompt, prompt_digest
+
+    use_quality = run_mode == "C_production_rag" and precomputed is None and chat_quality_enabled()
     reranker_config = load_reranker_config(rerank_config)
     parent_config = load_parent_context_config(rerank_config)
     confidence = load_confidence_config(confidence_config)
     versions = compute_run_versions(corpus_path=settings["corpus_path"], retrieval_config=retrieval_config,
                                     rerank_config=rerank_config, confidence=confidence)
+    if use_quality:
+        # Different retrieval/prompt/Gate semantics must not reuse old cache entries.
+        rules_path = Path(__file__).resolve().parents[1] / "agent/query_understanding.py"
+        versions = replace(versions, retrieval_config_version="sha256:" + _canonical_hash({
+            "base": versions.retrieval_config_version, "query_version": query_version,
+            "rules_sha256": hashlib.sha256(rules_path.read_bytes().replace(b"\r\n", b"\n")).hexdigest(),
+            "prompt_sha256": prompt_digest(), "gate_policy": "inline_citations_v1",
+        })[:16])
     resolver = ParentContextResolver.from_config(parent_config) if parent_config.enabled else None
     if precomputed is not None:
         source: CandidateSource = PrecomputedRerankedSource.from_file(
@@ -890,7 +930,7 @@ def build_pipeline(*, precomputed: str | Path | None = None, generator: Generato
                                            qdrant_url=qdrant_url)
         live = RetrievalPipeline(retriever, build_reranker(reranker_config),
                                  retrieval_top_k=settings["retrieval_top_k"])
-        source = LivePipelineSource(live)
+        source = LivePipelineSource(live, expand_family_queries=use_quality)
     if generator is None:
         from model_gateway.llm_gateway import QwenGateway
 
@@ -899,7 +939,10 @@ def build_pipeline(*, precomputed: str | Path | None = None, generator: Generato
                        rerank_output_k=reranker_config.rerank_output_k, max_evidence=reranker_config.max_evidence,
                        mmr=load_mmr_config(confidence_config),
                        max_context_chars=parent_config.max_context_chars, parent_resolver=resolver,
-                       run_mode=run_mode, regeneration=regeneration)
+                       run_mode=run_mode, regeneration=regeneration,
+                       prompt_builder=build_family_quality_prompt if use_quality else build_controlled_rag_prompt,
+                       prompt_version=quality_prompt_version if use_quality else PROMPT_B_VERSION,
+                       recover_inline_citations=use_quality)
     if retrieval_cache or prompt_cache:
         pipeline.configure_caches(retrieval_cache, prompt_cache, rerank_config)
     return pipeline

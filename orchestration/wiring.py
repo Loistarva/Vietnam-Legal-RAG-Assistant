@@ -125,7 +125,10 @@ def build_ask_service(settings: ServiceSettings | None = None, *, sink: EventSin
                                   qdrant_url=settings.qdrant_url, qdrant_path=settings.qdrant_path,
                                   run_mode=PRODUCTION_RUN_MODE, regeneration=regeneration,
                                   retrieval_cache=retrieval_cache, prompt_cache=prompt_cache)
-    router = RuleRouterAdapter()
+    from agent.query_understanding import chat_quality_enabled
+
+    router = RuleRouterAdapter(understand_family=(settings.mode == "live" and not settings.precomputed
+                                                 and chat_quality_enabled()))
     meta_config = (
         load_metadata_extraction_config(settings.metadata_extraction_config)
         if settings.metadata_extraction_config
