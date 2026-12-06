@@ -235,6 +235,8 @@ def test_mock_smoke(benchmark, monkeypatch, capsys):
     manifest, summary = read(dest / "manifest.json"), read(dest / "summary.json")
     assert manifest["official"] is False and manifest["finished_at"] >= manifest["started_at"]
     assert manifest["freeze_sha256"] == runner._file_sha256(benchmark[0])
+    assert set(manifest["services"]) == {"elasticsearch_url", "qdrant_url", "qdrant_path"}
+    assert manifest["host"]["platform"] and manifest["host"]["cpu_count"]
     assert summary["counts"]["total"] == 6
     assert summary["positive"]["success"] == 3
     assert summary["positive"]["citations"]["article"]["citation_recall"] == 1

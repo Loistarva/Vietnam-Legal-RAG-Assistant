@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform
 import re
 from statistics import mean
 import subprocess
@@ -113,7 +114,12 @@ def preflight(args):
     commit, dirty = git_state(dest, args.mock)
     manifest = dict(official=not args.mock, freeze_path=str(args.freeze.resolve()), freeze_sha256=freeze_sha,
                     git_commit=commit, git_dirty_paths=dirty, script_sha256=_file_sha256(Path(__file__)),
-                    config_sha256=freeze["config_sha256"], metadata_extraction=freeze["metadata_extraction"])
+                    config_sha256=freeze["config_sha256"], metadata_extraction=freeze["metadata_extraction"],
+                    # Where the indexes were served from and on what machine: latency depends on both.
+                    services=dict(elasticsearch_url=args.elasticsearch_url, qdrant_url=args.qdrant_url,
+                                  qdrant_path=args.qdrant_path),
+                    host=dict(platform=platform.platform(), python=platform.python_version(),
+                              cpu_count=os.cpu_count()))
     previous = None
     if args.resume:
         previous = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
