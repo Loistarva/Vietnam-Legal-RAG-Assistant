@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from datetime import date
 
 
+APP_NAME = "Vietnam Legal Assistant"
 MIN_AS_OF_DATE = date(1945, 1, 1)
 MAX_AS_OF_DATE = date(2046, 12, 31)
 

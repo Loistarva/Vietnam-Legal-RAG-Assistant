@@ -61,17 +61,20 @@ def test_citation_markers_link_to_matching_evidence(monkeypatch):
     }
 
     evidence_panel.render_answer_with_citations(
-        "Câu trả lời tiếng Việt [1], đồng thời căn cứ [2].", payload
+        "**Câu trả lời tiếng Việt** [1], đồng thời căn cứ [2] và [1].", payload
     )
 
     assert [call.args[0] for call in button.call_args_list] == [
-        "[1] Luật giả lập 1",
-        "[2] Luật giả lập 2",
+        "Điều 8",
+        "Điều 8",
+        "Điều 8",
     ]
     assert [call.kwargs["args"] for call in button.call_args_list] == [
         ("q-vietnamese", 1),
         ("q-vietnamese", 2),
+        ("q-vietnamese", 1),
     ]
+    assert len({call.kwargs["key"] for call in button.call_args_list}) == 3
 
 
 @pytest.mark.parametrize("point_ref", ["Điểm a", None])

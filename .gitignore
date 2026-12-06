@@ -40,3 +40,4 @@ __pycache__/
 # Runtime logs are private; only the explicitly staged synthetic sample is versioned.
 /logs/
 /data/runtime/
+.review/
