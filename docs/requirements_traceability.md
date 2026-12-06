@@ -23,6 +23,8 @@ Tổng 125 yêu cầu (113 yêu cầu Q&A đếm theo cột GĐ của SRS + 12 y
 
 ## KPI
 
+Các dòng Test v2 (cập nhật 07/12/2026) là kết quả lượt official duy nhất trên Corpus v3 (SRS D-22, D-12). Gold Test v2 do Claude rà và Dev 5 xác nhận, không có rà chéo độc lập và không tính Cohen's κ; lượt chạy tắt FR2.2. Các dòng Dev30/Test30 trên Corpus v1 giữ làm mốc GĐ1–GĐ2.
+
 | KPI (BRD) | Tập | Số đo | Nguồn | So với mục tiêu |
 | --- | --- | --- | --- | --- |
 | BO-01 Recall@5 sau rerank | Test (30) | 0,8978 | [baseline_report.md](baseline_report.md) (08/11) | Đạt ≥ 0,85 |
@@ -39,6 +41,14 @@ Tổng 125 yêu cầu (113 yêu cầu Q&A đếm theo cột GĐ của SRS + 12 y
 | BO-05 Thời gian tới câu trả lời, p50 / p95 (Run B v1.2) | Dev30 | 31,8 s / 50,3 s | `results_metrics.json` | Chưa có máy tham chiếu; Run A chạy máy khác (manifest `platform` khác) |
 | BO-06 Câu khuyến cáo | Dev30 A / B | 30/30 / 30/30 | file kết quả | Đạt |
 | BO-07 Chi phí / câu | Dev30 | 0 USD (local) | `results_metrics.json` | Đạt |
+| BO-03 Citation Recall / Precision | Test v2 official (150 Positive, Corpus v3, 06/12/2026) | 0,631 / 0,641 (CI95 0,566–0,694 / 0,575–0,704) | [Test v2 official](../reports/benchmark_v2/test_v2_official/README.md) | Chưa đạt ≥ 0,80 |
+| BO-03 Câu không phải tiếng Việt | Test v2 official (210) | 0/209 phản hồi có nội dung | như trên | Đạt |
+| BO-04 Tập câu âm, toàn hệ thống | Test v2 official (60 Negative) | Ngoài phạm vi từ chối 19/20; không có căn cứ từ chối 12/25; thiếu dữ kiện hỏi lại 4/15; nhóm không phải pháp lý không có trong tập | như trên | Đạt ≥ 90% / chưa đạt ≥ 80% / chưa đạt ≥ 70% / không đo |
+| BO-04 Ngoài phạm vi, từ chối trước Generation (FR1.4-AC3) | Dev v2 (20 `legal_out_of_scope`) | 19/20 | [báo cáo FR1.4-AC3](../reports/router_v6/fr1_4_ac3_dev_v2_conf_v3.md) | Đạt ≥ 90% |
+| BO-04 Từ chối nhầm (tham khảo) | Test v2 official (150 Positive) | 9/150 (6,0%); thêm 4 câu hỏi lại, 1 lỗi hệ thống | [Test v2 official](../reports/benchmark_v2/test_v2_official/README.md) | BRD đo trên Dev Gold; chỉ để tham khảo |
+| BO-05 Thời gian tới câu trả lời, p50 / p95 | Test v2 official (210), Kaggle Tesla T4 | 16,8 s / 22,1 s | như trên | Không phải máy tham chiếu |
+| BO-05 Cache hit, p95 phía client (NFR2.2) | Dev30, API live, Corpus v1 | 95 ms | [cache_dev.md](../reports/sprint14/cache_dev.md) | Đạt < 200 ms |
+| BO-06 Câu khuyến cáo | Test v2 official (210) | 210/210 | [Test v2 official](../reports/benchmark_v2/test_v2_official/README.md) | Đạt |
 | BO-JS-01 API & Streamlit UI không hồi quy Q&A | Sprint 13, nhánh legal | Có code/test offline; chưa nghiệm thu live | `test/api/test_summarize.py`, `test/frontend/test_summary_panel.py`; [handoff](legal_summarization_dev2_handoff.md) | Còn CI/merge và vận hành API/UI trên model thật |
 | BO-JS-02 Thời gian trích xuất 5 nhóm thông tin cốt lõi | Usability Test | Chưa có | Chưa đo (`FR10.5`, `FR10.8`) | Mục tiêu giảm ≥ 40% so với đọc toàn văn |
 | BO-JS-03 Factual Accuracy & Acceptance Rate | Test (20 bản án freeze) | Chưa đo official | `summarization/evaluation.py`, `test/summarization/test_manifest.py`; còn phiếu độc lập | FA >=90% micro/macro; báo AR, AR=0 không đạt |
@@ -76,8 +86,8 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | --- | --- | --- | --- |
 | FR1.1 | Một phần | `test/agent/test_rule_router.py`, `test/test_smoke_rule_router.py` | Router chạy độc lập; v3 đang ở PR #46. |
 | FR1.2 | Một phần | `test/agent/test_rule_router.py` | Router trả `GENERAL_CHAT`; chưa có General Chat Responder. |
-| FR1.3 | Một phần | như trên | Contract `RouteDecision` (`RouteType` + `action`) có; nối vào pipeline ở PR #55, chưa merge. |
-| FR1.4 | Một phần | như trên | Như trên. |
+| FR1.3 | Có | `test/agent/test_rule_router.py` (AC1), `test/agent/test_router_v6_scope.py` (AC2), [báo cáo Router v6 trên Dev v2](../reports/router_v6/router_v6_dev_v2.md) | Cập nhật 07/12/2026 theo SRS 2.4.0, Router v6 (D-21). AC2: 0/300 câu Dev v2 Positive bị chặn (giới hạn 15). Test v2 official: router chặn 5/150 câu Positive (tham khảo, [Test v2 official](../reports/benchmark_v2/test_v2_official/README.md)). |
+| FR1.4 | Có | `test/agent/test_router_v6_scope.py`, `test/api/test_error_mapping.py` (AC1), `test/orchestration/test_legal_scope_messages.py` (AC2), [báo cáo FR1.4-AC3](../reports/router_v6/fr1_4_ac3_dev_v2_conf_v3.md) | Cập nhật 07/12/2026. AC3: 19/20 câu `legal_out_of_scope` của Dev v2 Negative bị từ chối trước Generation (router 11, Confidence Filter 8; cần ≥ 18; như nhau với ngưỡng `conf_v2` và `conf_v3` đang dùng), commit `6dfae4b`. Test v2 official: 19/20 (router 7, Confidence Filter 12). |
 | FR1.5 | Một phần | như trên | Như trên. |
 | FR1.6 | Một phần | như trên | Như trên. |
 | FR1.7 | Một phần | `test/agent/test_rule_router.py`, `test/evaluation/test_run_rag_batch.py` | Chưa có giới hạn độ dài; API cần kiểm tra trước pipeline, kiểm thử biên 2.000/2.001 ký tự và body `ApiError` 422 (AC1–AC2). |
@@ -107,7 +117,7 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | FR3.1 | Một phần | `test/test_confidence.py`, `test/orchestration/test_grounding_gate.py` | Phần ngưỡng (GĐ1) có; LLM Judge (GĐ3) chưa. |
 | FR3.2 | Chưa | — | Chưa có MMR. |
 | FR3.3 | Có | `test/orchestration/test_record_abstention_latency.py` | Mã chi tiết `EMPTY_RETRIEVAL` → `error_code = RETRIEVAL_EMPTY` (SRS 5.3.5). Code đã từ chối như câu chữ 2.1.2. |
-| FR3.4 | Một phần | `test/orchestration/test_clarification.py`, `test/orchestration/test_ask_service.py`, `test/generation/test_missing_facts_config.py`, `test/generation/test_prompt_v1_4.py`, `test/model_gateway/test_structured_output.py`, `test/api/test_error_mapping.py` | AC3, AC4 có test. Prompt B `v1.4` (06/12/2026) dùng danh mục đóng `configs/missing_facts_taxonomy_v1_1.yaml` (14 mã, G1–G3); gateway lọc theo taxonomy của đúng phiên bản prompt. AC1, AC2 (BO-04) chờ đo lại trên Dev v2 Negative và Test v2 với `v1.4`; AC5 do runner Test v2 ghi `refusal_source` theo nhóm. |
+| FR3.4 | Một phần | `test/orchestration/test_clarification.py`, `test/orchestration/test_ask_service.py`, `test/generation/test_missing_facts_config.py`, `test/generation/test_prompt_v1_4.py`, `test/model_gateway/test_structured_output.py`, `test/api/test_error_mapping.py` | AC3, AC4 có test. Prompt B `v1.4` (06/12/2026) dùng danh mục đóng `configs/missing_facts_taxonomy_v1_1.yaml` (14 mã, G1–G3); gateway lọc theo taxonomy của đúng phiên bản prompt. AC1, AC2 (BO-04) đo trên Test v2 official (06/12/2026, `v1.4`): thiếu dữ kiện được hỏi lại 4/15, chưa đạt 70% ([Test v2 official](../reports/benchmark_v2/test_v2_official/README.md)); Dev v2 Negative với `v1.4` chờ đo lại. AC5: runner Test v2 ghi `refusal_source` theo nhóm (có trong kết quả official). |
 | FR3.5 | Chưa | — | |
 | FR3.6 | Có | `test/orchestration/test_grounding_gate.py` | Thông báo làm rõ cố định. |
 | FR3.7 | Có | `test/test_calibrate_confidence_threshold.py`; báo cáo calibration | |
@@ -235,7 +245,7 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | NFR1.2 | Có | `docs/baseline_report.md` | |
 | NFR1.3 | Có | `test/orchestration/test_record_abstention_latency.py` | |
 | NFR2.1 | Chưa | — | Cần SSE. |
-| NFR2.2 | Chưa | — | |
+| NFR2.2 | Có | [Đo cache qua API live](../reports/sprint14/cache_dev.md), `reports/sprint14/live_dev_20261204/cache_hit_paced/cache_latency.json` | Dev30 hỏi hai lần qua API live (04/12/2026, Corpus v1, cache bộ nhớ): p95 phía client của lượt hai 95 ms (< 200 ms), 30/30 câu giữ đúng trạng thái lượt đầu. Đo trên máy dev, chưa đo lại trên Corpus v3. |
 | NFR2.3 | Một phần | `results_metrics.json`, `model_gateway/run_metadata.py`, `test/model_gateway/test_run_metadata.py` | Manifest validator đã bắt buộc `hardware.{os,cpu,gpu,vram}`; các manifest lịch sử cũ chỉ có `platform`, chờ lượt đo mới trên máy tham chiếu. |
 | NFR3.1 | Chưa | — | |
 | NFR3.2 | Chưa | — | |
