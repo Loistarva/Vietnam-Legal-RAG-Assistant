@@ -18,11 +18,13 @@ from enum import Enum
 from pathlib import Path
 from typing import Sequence
 
+from agent.general_chat import social_kind
 from agent.router.legal_scope import DEFAULT_SCOPE_PATH, LegalScope
 
 # Router v6 (SRS 2.4.0, D-21): scope terms come from configs/legal_scope.yaml. Changing this
 # version also switches the refusal messages to the G1-G3 scope (refusal_scope_router).
-CLASSIFIER_VERSION = "rule_router_v6"
+# v6.1 (post Test v2 freeze, demo fix): general fact questions without legal intent -> General Chat.
+CLASSIFIER_VERSION = "rule_router_v6_1"
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -648,6 +650,21 @@ _GENERAL_KNOWLEDGE_SIGNAL = re.compile(
 _GENERAL_KNOWLEDGE_SIGNAL_UNACCENTED = re.compile(
     strip_vietnamese_diacritics(_GENERAL_KNOWLEDGE_SIGNAL.pattern), re.IGNORECASE
 )
+# v6.1: a purely social message (whole-message greeting, thanks, ok, goodbye, "bạn là ai / làm được gì";
+# agent/general_chat.social_kind) is General Chat when no legal signal was found.
+# v6.1: a question that asks for a general fact ("Chủ tịch nước hiện nay là ai?", "Dân số Việt Nam bao nhiêu?").
+# Used only when no legal signal was found in the whole query, so legal "ai" questions ("người giám hộ là ai",
+# "ai là người được nuôi con") never reach it. 0 hits on Dev v2 + Test v2 Positive/Negative (570 questions).
+_GENERAL_FACT_QUESTION = re.compile(
+    r"\blà ai\b|\blà người nào\b|^\s*ai là\b|\bai là người\b"
+    r"|\bai đã\s+(?:phát minh|sáng lập|viết|sáng tác|tìm ra)\b"
+    r"|\bdân số\b|\bbao nhiêu (?:người dân|dân)\b|\bnăm nào\b|\bcó sự kiện gì\b"
+    r"|\bphát minh\b|\bthủ đô\b|\bcao bao nhiêu mét\b",
+    re.IGNORECASE,
+)
+_GENERAL_FACT_QUESTION_UNACCENTED = re.compile(
+    strip_vietnamese_diacritics(_GENERAL_FACT_QUESTION.pattern), re.IGNORECASE
+)
 _GENERAL_ENTERTAINMENT_SIGNAL = re.compile(
     r"^\s*(?:hãy\s+)?(?:kể|nói)\s+(?:cho tôi\s+)?(?:một\s+)?"
     r"(?:câu chuyện|chuyện|câu)\s+cười(?:\s+.*)?[!.?]?\s*$",
@@ -1045,7 +1062,12 @@ class RuleRouter:
         ) and not (education_statement and not has_request)
 
         if not legal_intent:
-            if _has_everyday_nonlegal_framing(query, unaccented_query):
+            if (
+                social_kind(query) is not None
+                or _has_everyday_nonlegal_framing(query, unaccented_query)
+                or _GENERAL_FACT_QUESTION.search(query)
+                or _GENERAL_FACT_QUESTION_UNACCENTED.search(unaccented_query)
+            ):
                 return RouteDecision(
                     query_id=query_id,
                     route=Route.NON_LEGAL,

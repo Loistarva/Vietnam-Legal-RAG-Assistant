@@ -55,8 +55,8 @@ def test_rollout_router_announces_g1_to_g3():
 
 def test_unknown_router_version_fails_instead_of_keeping_the_old_scope():
     """A Router v6 released under another name must not silently keep the marriage-and-family sentence."""
-    with pytest.raises(ValueError, match="rule_router_v6_1"):
-        load_refusal_scope_text(router_version="rule_router_v6_1")
+    with pytest.raises(ValueError, match="rule_router_v7"):
+        load_refusal_scope_text(router_version="rule_router_v7")
 
 
 ROUTERS = "refusal_scope_routers_before_rollout: [r5]\n"

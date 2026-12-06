@@ -11,7 +11,7 @@ scope_version: legal_scope_v1
 srs_version: 2.4.0
 # Rollout gate (D-21): refusal messages announce the G1-G3 scope only once the router that reads this file is the
 # active one (agent.router.rule_router.CLASSIFIER_VERSION). Until then they keep the scope the running router enforces.
-refusal_scope_router: rule_router_v6
+refusal_scope_router: rule_router_v6_1
 # Routers that still enforce the marriage-and-family scope; any other router version fails at startup, so a renamed
 # Router v6 cannot silently keep the old sentence.
 refusal_scope_routers_before_rollout:
