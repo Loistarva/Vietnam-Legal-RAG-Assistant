@@ -232,7 +232,8 @@ def summarize(rows):
     passed = sum(r["status"] == "SUCCESS" and r["grounding_status"] == "PASS" for r in positive)
     sources = Counter(r["refusal_source"] for r in positive)
     pos = dict(total=len(positive), success=passed, success_rate=passed / len(positive) if positive else None,
-               blocked_by_router=sum(r["route"] not in (None, "LEGAL_IN_SCOPE") for r in positive),
+               # MIXED_REVIEW may still run RAG; only a router refusal or a NON_LEGAL static reply is blocked.
+               blocked_by_router=sum(r["refusal_source"] == "router" or r["route"] == "NON_LEGAL" for r in positive),
                confidence_filter=sources["confidence_filter"], model_abstain=sources["model"],
                needs_clarification=sum(r["status"] == "NEEDS_CLARIFICATION" for r in positive),
                gate_fail=sum(r["grounding_status"] == "FAIL" for r in positive), citations=citations)

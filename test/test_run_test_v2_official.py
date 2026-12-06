@@ -140,6 +140,15 @@ def test_negative_mapping(category, status, route, answer, correct):
     assert runner.negative_correct(POLICIES[category], status, route, answer) is correct
 
 
+def test_mixed_review_answered_by_rag_is_not_blocked_by_router():
+    def row(status, route, source):
+        return dict(status=status, route=route, grounding_status="PASS" if status == "SUCCESS" else "NOT_RUN",
+                    refusal_source=source, response={"timings": {"total_ms": 1}, "disclaimer": "d"},
+                    citation_precision=0, citation_recall=0, gold_level="clause")
+    summary = runner.summarize([row("SUCCESS", "MIXED_REVIEW", None), row("ABSTAIN", "MIXED_REVIEW", "router")])
+    assert summary["positive"]["blocked_by_router"] == 1 and summary["positive"]["success"] == 1
+
+
 def test_summary_counts_and_denominators():
     results = []
     for status, grounding, route, source in [
