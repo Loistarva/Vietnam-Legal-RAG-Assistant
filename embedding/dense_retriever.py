@@ -142,9 +142,12 @@ class DenseRetriever:
         batch_size: int = 32,
         corpus_path: str | Path | None = None,
         settings: Dict[str, Any] | None = None,
+        device: str | None = None,
     ) -> None:
         self.vector_store = vector_store
         self.batch_size = batch_size
+        # Torch device for the query encoder; None lets sentence-transformers pick (CUDA when present).
+        self.device = device
         self.settings = settings if settings is not None else load_settings()
         self.model_registry = ModelRegistry(self.settings)
         self.model_name = model_name or self.settings["dense"]["model"]
@@ -241,7 +244,7 @@ class DenseRetriever:
         if self._st_model is None:
             from sentence_transformers import SentenceTransformer
 
-            self._st_model = SentenceTransformer(self.model_name)
+            self._st_model = SentenceTransformer(self.model_name, device=self.device)
         return self._st_model
 
     def _preprocess_query(self, query: str) -> str:
