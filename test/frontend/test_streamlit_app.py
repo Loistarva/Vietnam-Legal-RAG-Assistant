@@ -64,6 +64,35 @@ def _request_error(code, status):
     return api_client.APIRequestError(code, response)
 
 
+def test_landing_round_trip_preserves_cloud_conversation(monkeypatch):
+    cloud_url = "https://cloud.example/api/v1/ask"
+    monkeypatch.setenv("LEGAL_RAG_CLOUD_API_URL", cloud_url)
+    api_ask = Mock(return_value={"status": "SUCCESS", "answer": "Cloud answer", "session_id": "cloud-session"})
+    monkeypatch.setattr(api_client, "ask", api_ask)
+    app = open_workspace()
+    app.radio[0].set_value("API").run()
+    app.radio[1].set_value("Cloud").run()
+    app.chat_input[0].set_value("First question").run()
+    assert not app.exception
+    assert app.session_state["session_id"] == "cloud-session"
+
+    app.sidebar.button(key="return_to_legal_landing").click().run()
+    assert not app.radio
+    app.button(key="enter_legal_workspace").click().run()
+
+    assert not app.exception
+    assert [radio.value for radio in app.radio] == ["API", "Cloud"]
+    assert app.session_state["session_id"] == "cloud-session"
+    assert len(app.chat_message) == 2
+    app.chat_input[0].set_value("Follow-up question").run()
+
+    assert not app.exception
+    assert api_ask.call_count == 2
+    assert api_ask.call_args.args == ("Follow-up question",)
+    assert api_ask.call_args.kwargs["api_url"] == cloud_url
+    assert api_ask.call_args.kwargs["session_id"] == "cloud-session"
+
+
 @pytest.mark.req("IR1.7-AC1")
 def test_cloud_without_url_blocks_chat_submission(monkeypatch):
     monkeypatch.setenv("LEGAL_RAG_API_URL", "http://127.0.0.1:8012/api/v1/ask")

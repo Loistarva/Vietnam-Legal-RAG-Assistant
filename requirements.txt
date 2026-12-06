@@ -36,4 +36,4 @@ requests>=2.31
 python-dotenv>=1,<2
 
 # Web UI prototype (frontend/streamlit_app.py)
-streamlit>=1.40,<2
+streamlit>=1.62,<2
