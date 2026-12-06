@@ -19,6 +19,7 @@ from model_gateway.llm_gateway import QwenGateway
 from orchestration.ask_service import AskService, RuleRouterAdapter
 from orchestration.events import JsonlEventSink
 from orchestration.fakes import FixtureSource, build_mock_pipeline
+from orchestration.response_builder import REFUSAL_SCOPE_TEXT
 
 KEY = "e2e-key-0123456789abcdef"
 LEGAL = "Nam phải đủ bao nhiêu tuổi để kết hôn?"
@@ -97,7 +98,9 @@ def test_out_of_scope_legal_question_gets_policy_abstention(e2e):
     status, body = e2e.ask("Thủ tục thành lập doanh nghiệp tư nhân thế nào?")
     assert status == 200
     assert (body["status"], body["route"], body["error_code"]) == ("ABSTAIN", "LEGAL_OUT_OF_SCOPE", "ROUTE_POLICY")
-    assert body["answer"] is None and "Hôn nhân và gia đình" in body["abstention_message"]
+    assert body["answer"] is None
+    message = body["abstention_message"].lower()
+    assert REFUSAL_SCOPE_TEXT.lower() in message
     assert (e2e.source.calls, e2e.stub.calls) == (0, 0)
 
 
