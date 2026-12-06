@@ -10,6 +10,7 @@ from pathlib import Path
 
 import jsonschema
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -84,10 +85,10 @@ class ParentContextResolverTest(unittest.TestCase):
 
     def test_repo_parents_cover_every_corpus_chunk(self):
         resolver = ParentContextResolver.from_config(load_parent_context_config(ROOT / "reranking" / "config.yaml"))
-        chunk_ids = [json.loads(line)["chunk_id"]
-                     for line in (ROOT / "data" / "chunking_output" / "chunks.jsonl").read_text(encoding="utf-8").splitlines()
-                     if line.strip()]
-        self.assertEqual([c for c in chunk_ids if c not in resolver.child_to_parent], [])
+        config = yaml.safe_load((ROOT / "retrieval/config.yaml").read_text(encoding="utf-8"))
+        with (ROOT / config["retrieval"]["corpus_path"]).open(encoding="utf-8") as stream:
+            chunk_ids = (json.loads(line)["chunk_id"] for line in stream if line.strip())
+            self.assertEqual([c for c in chunk_ids if c not in resolver.child_to_parent], [])
 
     def test_unknown_config_key_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

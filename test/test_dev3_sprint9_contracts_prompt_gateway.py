@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from pydantic import ValidationError
 
 from embedding.model_registry import (
@@ -768,21 +769,30 @@ class TestQwenModelGateway:
 # =============================================================================
 
 class TestEmbeddingOwnershipHandoff:
-    def test_production_model_spec_from_config(self):
-        spec = get_embedding_spec("BAAI/bge-m3")
-        assert spec["name"] == "BAAI/bge-m3"
-        assert spec["dimension"] == 1024
-        assert spec["use_word_segmentation"] is False
-        assert spec["text_field"] == "embed_text_raw"
-        assert spec["collection_name"] == "vietnam_legal_chunks"
+    @pytest.fixture
+    def dense_config(self):
+        path = Path(__file__).resolve().parents[1] / "retrieval/config.yaml"
+        return yaml.safe_load(path.read_text(encoding="utf-8"))["dense"]
 
-    def test_get_index_spec(self):
+    def test_production_model_spec_from_config(self, dense_config):
+        model = dense_config["model"]
+        expected = dense_config["supported_models"][model]
+        spec = get_embedding_spec(model)
+        assert spec["name"] == model
+        assert spec["dimension"] == expected["dimension"]
+        assert spec["use_word_segmentation"] is expected["use_word_segmentation"]
+        assert spec["text_field"] == expected["text_field"]
+        assert spec["collection_name"] == dense_config["collection"]
+
+    def test_get_index_spec(self, dense_config):
+        model = dense_config["model"]
+        expected = dense_config["supported_models"][model]
         meta = get_index_spec()
-        assert meta["collection_name"] == "vietnam_legal_chunks"
-        assert meta["vector_size"] == 1024
-        assert meta["dimension"] == 1024
-        assert meta["model_name"] == "BAAI/bge-m3"
-        assert meta["text_field"] == "embed_text_raw"
+        assert meta["collection_name"] == dense_config["collection"]
+        assert meta["vector_size"] == expected["dimension"]
+        assert meta["dimension"] == expected["dimension"]
+        assert meta["model_name"] == model
+        assert meta["text_field"] == expected["text_field"]
 
     def test_registry_does_not_shadow_built_index_metadata_reader(self):
         # read_index_metadata của vector_store đọc metadata index thật; registry không có hàm cùng tên

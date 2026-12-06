@@ -12,6 +12,7 @@ from retrieval.settings import load_settings
 from embedding.vector_store import chunk_file_sha256
 
 
+V1_RETRIEVAL_CONFIG = ROOT / "test/fixtures/retrieval_config_v1.yaml"
 RUN_CONFIG = {
     "top_k": 10, "candidate_k": 50, "rrf_k": 60,
     "dense_model": "BAAI/bge-m3", "dimension": 1024,
@@ -96,7 +97,7 @@ class RetrievalEvaluationTest(unittest.TestCase):
                 }]
                 (results_dir / f"dev_{method}.json").write_text(json.dumps(envelope), encoding="utf-8")
 
-            metrics = evaluate(dev_path, results_dir, output_dir, chunks_path)
+            metrics = evaluate(dev_path, results_dir, output_dir, chunks_path, config_path=V1_RETRIEVAL_CONFIG)
             hybrid = metrics["hybrid"]
             self.assertEqual(hybrid["temporal_checked_count"], 3.0)
             self.assertEqual(hybrid["temporal_violation_count"], 2.0)
@@ -141,7 +142,7 @@ class RetrievalEvaluationTest(unittest.TestCase):
                 }]
                 (results_dir / f"dev_{method}.json").write_text(json.dumps(envelope), encoding="utf-8")
 
-            metrics = evaluate(dev_path, results_dir, output_dir, chunks_path)
+            metrics = evaluate(dev_path, results_dir, output_dir, chunks_path, config_path=V1_RETRIEVAL_CONFIG)
             row = metrics["hybrid"]
             expected_ndcg = (1 / math.log2(3) + 1 / math.log2(4)) / (1 + 1 / math.log2(3))
             self.assertEqual(row["recall_at_10"], 1.0)
@@ -185,7 +186,7 @@ class RetrievalEvaluationTest(unittest.TestCase):
                 (results_dir / f"dev_{method}.json").write_text(json.dumps(envelopes), encoding="utf-8")
 
             metrics = evaluate(queries_path, results_dir, root / "output", chunks_path,
-                               ground_truth_path=truth_path)
+                               config_path=V1_RETRIEVAL_CONFIG, ground_truth_path=truth_path)
             self.assertEqual(metrics["hybrid"]["query_count"], 1.0)
             self.assertEqual(metrics["hybrid"]["mrr_at_10"], 0.5)
             report = (root / "output" / "retrieval_report.md").read_text(encoding="utf-8")
@@ -195,12 +196,13 @@ class RetrievalEvaluationTest(unittest.TestCase):
             truth[1]["split"] = "test"
             truth_path.write_text(json.dumps(truth), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "không thuộc split dev"):
-                evaluate(queries_path, results_dir, root / "output", chunks_path, ground_truth_path=truth_path)
+                evaluate(queries_path, results_dir, root / "output", chunks_path,
+                         config_path=V1_RETRIEVAL_CONFIG, ground_truth_path=truth_path)
 
     def test_metrics_cutoff_and_report_follow_shared_config(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
-            settings = load_settings()
+            settings = load_settings(V1_RETRIEVAL_CONFIG)
             settings["retrieval"]["result_top_k"] = 2
             settings["retrieval"]["retrieval_top_k"] = 5
             config_path = root / "config.yaml"
@@ -258,7 +260,7 @@ class RetrievalEvaluationTest(unittest.TestCase):
                 with self.subTest(config_field=changed), self.assertRaisesRegex(
                     ValueError, "không khớp shared config"
                 ):
-                    evaluate(dev_path, results_dir, root / "output", chunks_path)
+                    evaluate(dev_path, results_dir, root / "output", chunks_path, config_path=V1_RETRIEVAL_CONFIG)
 
     def test_flat_format_rejected_raises_value_error(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -312,7 +314,8 @@ class RetrievalEvaluationTest(unittest.TestCase):
                      "results": [{"chunk_id": "A", "score": 1.0, "rank": 1}]},
                 ]), encoding="utf-8")
             with patch("retrieval.retrieval_evaluation.ROOT", root):
-                metrics = evaluate(dev_path, results_dir, output_dir, Path("relative/chunks.json"))
+                metrics = evaluate(dev_path, results_dir, output_dir, Path("relative/chunks.json"),
+                                   config_path=V1_RETRIEVAL_CONFIG)
             self.assertEqual(metrics["hybrid"]["query_count"], 2.0)
             self.assertEqual(metrics["hybrid"]["recall_at_10"], 0.5)
 

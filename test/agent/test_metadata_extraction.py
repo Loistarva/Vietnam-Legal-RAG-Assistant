@@ -22,13 +22,14 @@ from retrieval.temporal import extract_question_as_of_date
 from schemas.models import MAX_METADATA_FILTER_IDS, MetadataFilters
 
 ROOT = Path(__file__).resolve().parents[2]
+V1_METADATA_CONFIG = ROOT / "test/fixtures/metadata_extraction_v1.yaml"
 REGISTRY_PATH = ROOT / "data" / "reference" / "document_versions.json"
 CORPUS_PATH = ROOT / "data" / "chunking_output" / "chunks.jsonl"
 
 
 @pytest.fixture(scope="module")
 def extractor() -> MetadataFilterExtractor:
-    return MetadataFilterExtractor(load_metadata_extraction_config())
+    return MetadataFilterExtractor(load_metadata_extraction_config(V1_METADATA_CONFIG))
 
 
 def _fold(text: str) -> str:
@@ -46,7 +47,7 @@ def test_config_requires_data_paths(key):
 
 @pytest.mark.req("FR2.2-AC1")
 def test_extractor_reads_configured_data_paths(tmp_path):
-    config = load_metadata_extraction_config()
+    config = load_metadata_extraction_config(V1_METADATA_CONFIG)
     paths = {}
     for key in ("registry_path", "alias_map_path", "corpus_path"):
         source = ROOT / getattr(config, key)
@@ -74,7 +75,7 @@ def test_missing_configured_file_raises(key, tmp_path):
 @pytest.mark.req("FR2.2-AC5")
 @pytest.mark.req("FR2.2-AC12")
 def test_config_defaults_and_catalog_keyword_targets():
-    config = load_metadata_extraction_config(DEFAULT_CONFIG)
+    config = load_metadata_extraction_config(V1_METADATA_CONFIG)
     assert config.enabled is True
     assert config.extraction_version == "metadata_extraction_v1"
     assert config.max_ids_per_field == MAX_METADATA_FILTER_IDS
@@ -89,6 +90,20 @@ def test_config_defaults_and_catalog_keyword_targets():
     for keyword, target_body in config.issuing_body_keywords.items():
         folded = _fold(target_body)
         assert any(folded in body for body in catalog_bodies), f"{keyword!r} -> {target_body!r} not in catalog"
+
+
+@pytest.mark.req("FR8.9")
+@pytest.mark.req("FR2.2-AC13")
+def test_active_config_uses_corpus_v3_with_rule_2_off():
+    config = load_metadata_extraction_config(DEFAULT_CONFIG)
+    assert config.registry_path == "data/chunking_output_v3/document_versions_v3.json"
+    assert config.alias_map_path == "data/reference/document_aliases_v3.json"
+    assert config.corpus_path == "data/chunking_output_v3/chunks_v3.jsonl"
+    assert config.extraction_version == "metadata_extraction_v2"
+    assert config.ambiguous_document_filter is False
+    assert config.enabled is True
+    assert config.max_ids_per_field == MAX_METADATA_FILTER_IDS
+    assert config.fallback_on_empty is True
 
 
 @pytest.mark.req("FR2.2-AC1")
