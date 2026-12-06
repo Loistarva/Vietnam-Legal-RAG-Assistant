@@ -27,7 +27,11 @@ Script: `scripts/run_mmr_dev_v2_run_b.py` (`build-artifact`, `run`, `compare`). 
 
 ## Kết luận
 
-Cả ba điều kiện ở FR3.2 mục "6. Cách đo" đều đạt, với điều kiện Run B đo trên đúng 62 câu nêu trên. Đề xuất bật `mmr.enabled = true`, λ = 0.8 trong PR activate Corpus v3, cùng với ngưỡng `conf_v3_20261204` (đang ở `reranking/proposed/confidence_conf_v3_20261204.yaml`), **nếu TL chấp nhận phạm vi nghiệm thu 62 câu này**; nếu không, chạy thêm 134 câu còn lại trước. Gold Dev v2 vẫn là bản nháp (W4-2, W4-7). Nếu Gold đổi thì `compare` từ chối hai lượt cũ (hash Gold khác manifest): phải chạy lại `run` cả hai λ trên Gold mới rồi mới `compare`.
+Cả ba điều kiện ở FR3.2 mục "6. Cách đo" đều đạt, với Run B đo trên đúng 62 câu nêu trên. Đề xuất bật `mmr.enabled = true`, λ = 0.8 trong PR activate Corpus v3, cùng với ngưỡng `conf_v3_20261204` (đang ở `reranking/proposed/confidence_conf_v3_20261204.yaml`). Gold Dev v2 vẫn là bản nháp (W4-2, W4-7). Nếu Gold đổi thì `compare` từ chối hai lượt cũ (hash Gold khác manifest): phải chạy lại `run` cả hai λ trên Gold mới rồi mới `compare`.
+
+**Quyết định ngày 06/12 về phạm vi nghiệm thu: tech lead chấp nhận Run B trên 62 câu, không chạy thêm 134 câu.**
+- Lý do: 62 câu là toàn bộ các câu đo được bằng chỉ số FR3.2 quy định (Citation Recall cấp Khoản theo `evaluation/metrics.py`, BO-03), không phải mẫu con. 134 câu kia có Gold chỉ ở cấp Điều, scorer chung không chấm được.
+- Điều kiện còn lại trước activate: sau khi Gold Dev v2 được duyệt, chạy lại `run` cả hai λ trên SHA đã push rồi `compare`. Kết quả lần đó mới là bằng chứng nghiệm thu.
 
 134 câu có Gold chỉ ở cấp Điều chưa chạy, nên chưa có số đo nào cho chúng (Gate PASS, Article Recall, Precision). Báo cáo này không suy ra kết quả cho 134 câu đó.
 
