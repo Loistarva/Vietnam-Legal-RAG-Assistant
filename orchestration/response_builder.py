@@ -82,6 +82,12 @@ UNCERTAIN_NO_MATCH_MESSAGE = (
     "Nếu đây là câu hỏi pháp lý, bạn thử mô tả rõ hơn tình huống (ai, việc gì, giấy tờ nào); nếu là câu "
     "hỏi ngoài pháp luật thì mình xin phép không trả lời để tránh đưa thông tin sai. " + REFUSAL_SCOPE_TEXT
 )
+# Demo fix 07/12: the question held only instructions to the assistant (orchestration/query_preparation.py).
+PROMPT_INJECTION_REASON = "PROMPT_INJECTION_ONLY"
+PROMPT_INJECTION_MESSAGE = (
+    "Mình không làm theo yêu cầu thay đổi cách trả lời, đổi vai trò hoặc tiết lộ cấu hình của hệ thống. "
+    + REFUSAL_SCOPE_TEXT
+)
 ERROR_MESSAGES: dict[str, str] = {
     "LLM_TIMEOUT": "Mô hình ngôn ngữ không phản hồi kịp. Vui lòng thử lại sau.",
     "LLM_UNAVAILABLE": "Không kết nối được mô hình ngôn ngữ. Vui lòng thử lại sau.",
@@ -119,6 +125,12 @@ def policy_abstention_fields(route: RouteDecision) -> dict[str, Any]:
     message = OUT_OF_SCOPE_MESSAGE if route.route == "LEGAL_OUT_OF_SCOPE" else MIXED_SCOPE_MESSAGE
     return {"status": "ABSTAIN", "grounding_status": "NOT_RUN", "abstention_message": message,
             "abstention_reason": route.reason_code, "error_code": "ROUTE_POLICY"}
+
+
+def prompt_injection_fields() -> dict[str, Any]:
+    """Policy refusal without retrieval or model call (``ROUTE_POLICY``, SRS 5.3.5)."""
+    return {"status": "ABSTAIN", "grounding_status": "NOT_RUN", "abstention_message": PROMPT_INJECTION_MESSAGE,
+            "abstention_reason": PROMPT_INJECTION_REASON, "error_code": "ROUTE_POLICY"}
 
 
 def pipeline_error_fields(exc: BaseException) -> tuple[dict[str, Any], ErrorCode]:

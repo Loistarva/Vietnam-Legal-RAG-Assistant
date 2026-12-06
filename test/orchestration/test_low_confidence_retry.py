@@ -101,7 +101,7 @@ def test_mixed_question_answers_the_legal_part_and_says_what_was_dropped():
     response = outcome.response
     assert (response.status, response.grounding_status) == ("SUCCESS", "PASS")
     assert response.answer.startswith(MOCK_ANSWER)
-    assert "“tổng thống Mỹ là ai” không được trả lời" in response.answer
+    assert "“tổng thống Mỹ là ai” nằm ngoài phạm vi pháp luật" in response.answer
     assert source.queries == [MIXED, "Nam bao nhiêu tuổi được kết hôn"]
     assert "tổng thống" not in outcome.rag.prompt
     assert generator.calls == 1

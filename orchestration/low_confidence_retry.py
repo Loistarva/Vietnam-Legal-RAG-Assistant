@@ -142,10 +142,15 @@ def plan_retry(query: str, router: Any, *, query_id: str, as_of_date: str,
                      dropped_clauses=dropped)
 
 
+def clause_drop_note(answered: str, dropped_clauses: tuple[str, ...]) -> str:
+    dropped = "; ".join(f"“{clause}”" for clause in dropped_clauses)
+    return (f"Lưu ý: mình chỉ trả lời phần “{answered}”; phần {dropped} nằm ngoài phạm vi pháp luật "
+            "hệ thống hỗ trợ nên không được trả lời.")
+
+
 def partial_answer_note(plan: RetryPlan) -> str:
-    dropped = "; ".join(f"“{clause}”" for clause in plan.dropped_clauses)
-    return f"Lưu ý: hệ thống chỉ trả lời phần “{plan.answer_query}”; phần {dropped} không được trả lời."
+    return clause_drop_note(plan.answer_query, plan.dropped_clauses)
 
 
-__all__ = ["INTESTATE_TERMS", "RETRY_VERSION", "RetryPlan", "WILL_TERMS", "drop_clauses", "expansion_terms",
-           "partial_answer_note", "plan_retry"]
+__all__ = ["INTESTATE_TERMS", "RETRY_VERSION", "RetryPlan", "WILL_TERMS", "clause_drop_note", "drop_clauses",
+           "expansion_terms", "partial_answer_note", "plan_retry"]

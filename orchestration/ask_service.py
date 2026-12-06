@@ -32,6 +32,7 @@ from caching.layers import AnswerCache
 from orchestration.clarification import ClarificationCatalog, build_clarification
 from orchestration.events import EventSink, FanOutSink, ListEventSink, NullEventSink, StageEmitter
 from orchestration.low_confidence_retry import RetryPlan, partial_answer_note, plan_retry
+from orchestration.query_preparation import PreparedQuery, prepare_query
 from orchestration.interfaces import Router
 from orchestration.rag_pipeline import RAGPipeline, RAGRunResult
 from orchestration.response_builder import (
@@ -45,6 +46,7 @@ from orchestration.response_builder import (
     general_chat_fields,
     pipeline_error_fields,
     policy_abstention_fields,
+    prompt_injection_fields,
     rag_fields,
 )
 from sessions.manager import PendingClarification, SessionContext, VERSION_FIELDS
@@ -131,9 +133,10 @@ class AskService:
     def __init__(self, router: Router, pipeline: RAGPipeline, *, sink: EventSink | None = None,
                  today: Any = None, clarification_catalog: ClarificationCatalog | None = None,
                  metadata_extractor: Any | None = None, answer_cache: AnswerCache | None = None,
-                 low_confidence_retry: bool = False):
+                 low_confidence_retry: bool = False, query_preparation: bool = False):
         self.answer_cache = answer_cache
         self.low_confidence_retry = low_confidence_retry
+        self.query_preparation = query_preparation
         if answer_cache is not None and not hasattr(pipeline, "rerank_config_sha256"):
             pipeline.configure_caches()
         self.router = router
@@ -187,6 +190,21 @@ class AskService:
         chosen.record.retrieval_trace["low_confidence_retry"] = {**plan.trace(), "passed": passed}
         return chosen, plan if passed else None
 
+    def _prepare(self, query: str, query_id: str, as_of_date: str, events: StageEmitter) -> PreparedQuery | None:
+        """Cut injected instructions and plain non-legal clauses before retrieval (orchestration/query_preparation.py).
+        A failure keeps the question as typed and is logged; the Gate still checks the answer."""
+        try:
+            prepared = prepare_query(query, self.router, query_id=query_id, as_of_date=as_of_date)
+        except Exception as exc:  # noqa: BLE001 - logged, the question goes on unchanged
+            events.emit("router", "query_preparation_failed", "error", error_type=type(exc).__name__)
+            return None
+        if prepared.changed or prepared.refuse:
+            reasons = (["prompt_injection"] if prepared.injection_removed else []) + (
+                ["plain_nonlegal_clause"] if prepared.dropped_clauses else [])
+            events.emit("router", "query_prepared", "refused" if prepared.refuse else "ok", reason="+".join(reasons),
+                        dropped_count=len(prepared.dropped_clauses), policy_version=prepared.trace()["version"])
+        return prepared
+
     def run(self, request: AskRequest, *, query_id: str | None = None, sink: EventSink | None = None,
             skip_answer_cache: bool = False, session_context: SessionContext | None = None) -> AskOutcome:
         """``query_id`` from the caller (API) wins, then ``request.query_id``, then a new one."""
@@ -232,16 +250,22 @@ class AskService:
         versions = cached = lookup_ms = None
         trace = {}
         answer_key = None
+        prepared = None
+        if action == "rag" and self.query_preparation:
+            prepared = self._prepare(request.query, query_id, as_of_date, events)
+        question = prepared.query if prepared is not None else request.query
         if action == "general_chat":
             fields = general_chat_fields(request.query)
         elif action == "policy_abstention":
             fields = policy_abstention_fields(route)
+        elif prepared is not None and prepared.refuse:
+            fields = prompt_injection_fields()
         else:
             try:
                 run_kwargs: dict[str, Any] = {}
                 extractor = self.metadata_extractor
                 if extractor is not None and getattr(getattr(extractor, "config", None), "enabled", True):
-                    extracted = _extract_or_skip(extractor, request.query, events)
+                    extracted = _extract_or_skip(extractor, question, events)
                     metadata_filters = extracted.metadata_filters
                     extraction_trace = extracted.trace
                     fallback_on_empty = getattr(getattr(extractor, "config", None), "fallback_on_empty", True)
@@ -277,11 +301,15 @@ class AskService:
                     trace["cache"] = dict(answer="hit", retrieval="disabled", prompt="disabled",
                                           served_from_query_id=cached["served_from_query_id"])
                 else:
-                    rag = self.pipeline.run(query_id=query_id, query=request.query, as_of_date=as_of_date,
+                    rag = self.pipeline.run(query_id=query_id, query=question, as_of_date=as_of_date,
                                             as_of_date_source=as_of_date_source, events=events, **run_kwargs)
+                    if prepared is not None and prepared.changed:
+                        # The record holds its own copy of the trace (pydantic), so both get the entry.
+                        rag.trace["query_preparation"] = prepared.trace()
+                        rag.record.retrieval_trace["query_preparation"] = prepared.trace()
                     retry_plan = None
                     if self.low_confidence_retry and _refused_by_confidence(rag):
-                        rag, retry_plan = self._retry(rag, request.query, query_id, as_of_date,
+                        rag, retry_plan = self._retry(rag, question, query_id, as_of_date,
                                                       as_of_date_source, events, run_kwargs)
                     clarification = None
                     if rag.record.grounding_status == "NEEDS_CLARIFICATION":
@@ -298,8 +326,12 @@ class AskService:
                     fields = rag_fields(rag, as_of_date, clarification=clarification,
                                         router_uncertain=getattr(route, "router_route", None)
                                         == "LEGAL_SCOPE_UNCERTAIN")
-                    if retry_plan is not None and retry_plan.dropped_clauses and fields.get("status") == "SUCCESS":
-                        fields["answer"] = f"{fields['answer']}\n\n{partial_answer_note(retry_plan)}"
+                    if fields.get("status") == "SUCCESS":
+                        notes = prepared.notes() if prepared is not None else []
+                        if retry_plan is not None and retry_plan.dropped_clauses:
+                            notes.append(partial_answer_note(retry_plan))
+                        if notes:
+                            fields["answer"] = "\n\n".join([fields["answer"], *notes])
             except Exception as exc:  # noqa: BLE001 - mapped to a typed error, details only in the log
                 fields, code = pipeline_error_fields(exc)
                 events.emit("response", "pipeline_failed", "error", error_code=code, error_type=type(exc).__name__,

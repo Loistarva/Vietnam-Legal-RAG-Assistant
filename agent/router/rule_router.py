@@ -790,6 +790,18 @@ def _has_everyday_nonlegal_framing(query: str, unaccented_query: str) -> bool:
     return bool(everyday_cue.search(query) or everyday_unaccented.search(unaccented_query))
 
 
+def is_plain_nonlegal_clause(text: str) -> bool:
+    """A clause that cannot be part of a legal question: arithmetic ("1 + 1 bằng bao nhiêu"), a joke request
+    or an English everyday request. Narrower than the NON_LEGAL route on purpose: on Dev v2, "ai là người
+    chủ trì cuộc họp bầu" and "phải yêu cầu bằng cách nào" are legal sub-questions that route NON_LEGAL alone.
+    Used to cut such a clause out of a mixed question before generation (orchestration/query_preparation.py)."""
+    unaccented = strip_vietnamese_diacritics(text)
+    return bool(_ARITHMETIC_QUESTION.match(text) or _ARITHMETIC_QUESTION_UNACCENTED.match(unaccented)
+                or _GENERAL_ENTERTAINMENT_SIGNAL.match(text)
+                or _GENERAL_ENTERTAINMENT_SIGNAL_UNACCENTED.match(unaccented)
+                or _ENGLISH_EVERYDAY_REQUEST.match(text))
+
+
 class RuleRouter:
     """Normalize, run approved fast-path rules first, then classify legal scope."""
 
