@@ -1,8 +1,6 @@
 """Authenticated, bounded multipart upload; all business logic lives in the service."""
-import threading
 import time
 import asyncio
-from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request
 from starlette.concurrency import run_in_threadpool
@@ -10,7 +8,9 @@ from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 
 from api.errors import ApiError, SummaryApiError, error_response
+from api.rate_limit import enforce_summarize_rate_limit
 from api.security.api_key_guard import require_api_key
+from api.slots import FairSlots
 from orchestration.summarization_service import build_summarization_service
 from schemas.models import SummarizationResponse
 from summarization.config import load_config
@@ -21,7 +21,7 @@ SUMMARY_DIAGNOSTIC_KEYS = ("failed_task", "failed_batch_id", "aligned_offset_cou
                            "ledger_issue_types")
 
 
-def get_summary_slots(request: Request) -> threading.BoundedSemaphore:
+def get_summary_slots(request: Request) -> FairSlots:
     return request.app.state.summary_slots
 BODY = {"required": True, "content": {"multipart/form-data": {"schema": {"type": "object",
         "required": ["file"], "properties": {"file": {"type": "string", "format": "binary"},
@@ -31,13 +31,12 @@ BODY = {"required": True, "content": {"multipart/form-data": {"schema": {"type":
 
 
 @router.post("/summarize", response_model=SummarizationResponse,
-             dependencies=[Depends(require_api_key)], tags=["summarization"],
-             responses={401: {"model": ApiError}, 500: {"model": ApiError},
+             dependencies=[Depends(require_api_key), Depends(enforce_summarize_rate_limit)], tags=["summarization"],
+             responses={401: {"model": ApiError}, 429: {"model": ApiError}, 500: {"model": ApiError},
                         **{code: {"model": SummaryApiError} for code in (408, 413, 415, 422, 502, 503, 504)}},
              openapi_extra={"requestBody": BODY})
-async def summarize(request: Request, slots: threading.BoundedSemaphore = Depends(get_summary_slots)):
-    request_id = "sum_" + uuid4().hex
-    request.state.query_id = request_id
+async def summarize(request: Request, slots: FairSlots = Depends(get_summary_slots)):
+    request_id = request.state.query_id
     cfg = getattr(request.app.state.summary_service, "config", None) or load_config()
     started = time.monotonic()
     # Multipart headers/fields have a separate small allowance. Stream cap covers
@@ -97,35 +96,36 @@ async def summarize(request: Request, slots: threading.BoundedSemaphore = Depend
             raise SummaryError("FILE_TOO_LARGE")
 
         def execute():
+            with request.app.state.summary_init_lock:
+                if request.app.state.summary_service is None:
+                    request.app.state.summary_service = build_summarization_service(cfg)
+            service = request.app.state.summary_service
+            # Include upload/queue/init time in the business deadline without
+            # mutating the singleton service's config under concurrent requests.
+            from orchestration.summarization_service import SummarizationService
             left = cfg.deadline_seconds - (time.monotonic() - started)
-            if left <= 0 or not slots.acquire(timeout=max(0, left)):
+            if left <= 0:
                 raise SummaryError("LLM_TIMEOUT")
-            try:
-                with request.app.state.summary_init_lock:
-                    if request.app.state.summary_service is None:
-                        request.app.state.summary_service = build_summarization_service(cfg)
-                service = request.app.state.summary_service
-                # Include upload/queue/init time in the business deadline without
-                # mutating the singleton service's config under concurrent requests.
-                from orchestration.summarization_service import SummarizationService
-                left = cfg.deadline_seconds - (time.monotonic() - started)
-                if left <= 0:
-                    raise SummaryError("LLM_TIMEOUT")
-                local = SummarizationService(service.gateway, cfg.model_copy(update={"deadline_seconds": left}))
-                from orchestration.events import StageEmitter
-                ask_service = getattr(request.app.state, "ask_service", None)
-                emitter = StageEmitter(request_id, getattr(ask_service, "sink", None))
-                def log_stage(event):
-                    failed = event.get("status") == "error"
-                    diagnostics = {key: event[key] for key in SUMMARY_DIAGNOSTIC_KEYS if key in event}
-                    emitter.emit(event["stage"], "stage_failed" if failed else "stage_completed",
-                                 "error" if failed else "complete", duration_ms=event["duration_ms"],
-                                 error_code=event.get("error_code"), request_id=request_id, **diagnostics)
-                return local.run(data, upload.content_type or "", include_sources=include == "true", request_id=request_id,
-                                 sink=log_stage)
-            finally:
-                slots.release()
-        return await run_in_threadpool(execute)
+            local = SummarizationService(service.gateway, cfg.model_copy(update={"deadline_seconds": left}))
+            from orchestration.events import StageEmitter
+            ask_service = getattr(request.app.state, "ask_service", None)
+            emitter = StageEmitter(request_id, getattr(ask_service, "sink", None))
+            def log_stage(event):
+                failed = event.get("status") == "error"
+                diagnostics = {key: event[key] for key in SUMMARY_DIAGNOSTIC_KEYS if key in event}
+                emitter.emit(event["stage"], "stage_failed" if failed else "stage_completed",
+                             "error" if failed else "complete", duration_ms=event["duration_ms"],
+                             error_code=event.get("error_code"), request_id=request_id, **diagnostics)
+            return local.run(data, upload.content_type or "", include_sources=include == "true", request_id=request_id,
+                             sink=log_stage)
+
+        left = cfg.deadline_seconds - (time.monotonic() - started)
+        if left <= 0 or not await slots.acquire_async(timeout=left):
+            raise SummaryError("LLM_TIMEOUT")
+        try:
+            return await run_in_threadpool(execute)
+        finally:
+            slots.release()
     except SummaryError as exc:
         from orchestration.events import StageEmitter
         service = getattr(request.app.state, "ask_service", None)

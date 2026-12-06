@@ -54,6 +54,20 @@ def test_api_error_renders_safe_code_and_explanation():
     assert "PRIVATE_PROVIDER" not in str(app)
 
 
+@pytest.mark.req("NFR3.2")
+@pytest.mark.parametrize("retry_after,wait", [("17", "17 giây"), (None, "ít phút"), ("invalid", "ít phút")])
+def test_summary_rate_limit_displays_safe_wait(retry_after, wait):
+    app = AppTest.from_string(
+        "from frontend.components.summary_panel import render_api_error\n"
+        "payload = {'error_code': 'RATE_LIMITED', 'message': 'PRIVATE_PROVIDER', 'details': ['PRIVATE_DETAIL']}\n"
+        f"render_api_error(payload, 429, {retry_after!r})"
+    ).run(timeout=10)
+    assert not app.exception
+    assert app.error[0].value == f"RATE_LIMITED: Bạn gửi quá nhiều yêu cầu tóm tắt. Vui lòng thử lại sau {wait}. (HTTP 429)"
+    assert "PRIVATE_PROVIDER" not in str(app)
+    assert "PRIVATE_DETAIL" not in str(app)
+
+
 class _SessionState(dict):
     def __getattr__(self, name):
         try:

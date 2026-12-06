@@ -1,11 +1,18 @@
 """Dev 2 runs after installing API/multipart dependencies; not silently skipped."""
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import AsyncMock
+
 import pytest
 from fastapi.testclient import TestClient
+from starlette.concurrency import run_in_threadpool
 
 from api.main import create_app
 from api.settings import ApiSettings
 from orchestration.summarization_service import SummarizationService
 from orchestration.wiring import ServiceSettings, build_ask_service
+from summarization.config import SummaryConfig
 from test.summarization.fakes import FakeJsonGateway
 from test.summarization.test_pipeline import FIXTURE
 
@@ -13,10 +20,10 @@ KEY = "summary-test-key-not-a-production-secret"
 pytestmark = pytest.mark.req("FR10.8")
 
 
-def client(defect=None):
-    return TestClient(create_app(settings=ApiSettings(api_keys=KEY),
+def client(defect=None, config=None):
+    return TestClient(create_app(settings=ApiSettings(api_keys=KEY, summary_max_concurrency=1),
         service=build_ask_service(ServiceSettings(mode="mock")),
-        summary_service=SummarizationService(FakeJsonGateway(defect=defect))))
+        summary_service=SummarizationService(FakeJsonGateway(defect=defect), config)))
 
 
 def test_auth_happens_before_summary_model():
@@ -55,8 +62,6 @@ def test_summary_openapi_declares_multipart_and_auth():
 
 
 def test_summary_does_not_hold_question_answer_slot():
-    import threading
-    from concurrent.futures import ThreadPoolExecutor
     entered, release = threading.Event(), threading.Event()
     class WaitingGateway(FakeJsonGateway):
         def generate_json(self, prompt, schema, *, before_attempt):
@@ -80,10 +85,59 @@ def test_summary_does_not_hold_question_answer_slot():
         assert summary.result(timeout=5).status_code == 200
 
 
+@pytest.fixture
+def summary_worker(monkeypatch):
+    worker = AsyncMock(wraps=run_in_threadpool)
+    monkeypatch.setattr("api.routes.summarize.run_in_threadpool", worker)
+    return worker
+
+
+def test_summary_waits_for_slot_before_using_worker(summary_worker, monkeypatch):
+    with client() as http, ThreadPoolExecutor(max_workers=1) as pool:
+        slots = http.app.state.summary_slots
+        acquire = slots.acquire
+        waiting = threading.Event()
+
+        def record_acquire(*args, **kwargs):
+            waiting.set()
+            return acquire(*args, **kwargs)
+
+        assert acquire(blocking=False)
+        try:
+            monkeypatch.setattr(slots, "acquire", record_acquire)
+            upload = pool.submit(http.post, "/api/v1/summarize", headers={"X-API-Key": KEY},
+                                 files={"file": ("a.txt", FIXTURE.read_bytes(), "text/plain")})
+            assert waiting.wait(5)
+            time.sleep(0.3)
+            summary_worker.assert_not_called()
+            assert not upload.done()
+        finally:
+            slots.release()
+        assert upload.result(timeout=5).status_code == 200
+        summary_worker.assert_awaited_once()
+
+
+def test_summary_slot_wait_timeout_preserves_capacity(summary_worker):
+    with client(config=SummaryConfig(deadline_seconds=0.5)) as http:
+        slots = http.app.state.summary_slots
+        assert slots.acquire(blocking=False)
+        try:
+            response = http.post("/api/v1/summarize", headers={"X-API-Key": KEY},
+                                 files={"file": ("a.txt", FIXTURE.read_bytes(), "text/plain")})
+            assert response.status_code == 504
+            assert response.json()["error_code"] == "LLM_TIMEOUT"
+            assert response.json()["retryable"] is True
+            summary_worker.assert_not_called()
+        finally:
+            slots.release()
+        assert slots.acquire(blocking=False)
+        assert not slots.acquire(blocking=False)
+        slots.release()
+
+
 def test_upload_timeout_is_distinct_from_model_timeout():
     import asyncio
     import httpx
-    from summarization.config import SummaryConfig
     app = create_app(settings=ApiSettings(api_keys=KEY), service=build_ask_service(ServiceSettings(mode="mock")),
         summary_service=SummarizationService(FakeJsonGateway(), SummaryConfig(deadline_seconds=0.03)))
     async def run():
