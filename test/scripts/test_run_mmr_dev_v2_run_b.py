@@ -157,6 +157,7 @@ def test_paired_run_with_errors_resume_and_missing_id(files, monkeypatch):
     assert manifest["query_ids_sha256"] == job._canonical_sha256(IDS)
     assert manifest["git_dirty_paths"] == ["agent/router/rule_router.py"]
     assert manifest["measurement_script_sha256"] == job._normalized_file_sha256(job.Path(job.__file__))
+    assert manifest["corpus_sha256"] == job.chunk_file_sha256(files / "chunks.jsonl")
 
     # A run limited to two IDs is a different locked population.
     with pytest.raises(ValueError, match="locked query_ids"):
@@ -173,22 +174,29 @@ def test_paired_run_with_errors_resume_and_missing_id(files, monkeypatch):
         assert report["acceptance"][side] == {"missing_ids": [], "error_ids": [IDS[1]]}
         assert report[side]["errors"] == 1
     assert report["provenance"]["git_dirty_paths"] == ["agent/router/rule_router.py"]
+    assert report["provenance"]["corpus_sha256"] == manifest["corpus_sha256"]
+    assert report["provenance"]["corpus_sha256_source"] == "manifest"
     assert report["candidate"]["citation_precision"] == 1 and report["baseline"]["citation_precision"] == 0
 
 
-def compare(p, candidate="l08"):
+def compare(p, candidate="l08", *options):
     job.main(["compare", "--baseline", str(p / "l10"), "--candidate", str(p / candidate),
               "--output", str(p / "comparison.json"), "--dev-pos", str(p / "gold.jsonl"),
-              "--retrieval-config", str(p / "retrieval.yaml")])
+              "--retrieval-config", str(p / "retrieval.yaml"), *options])
     return job.read_json(p / "comparison.json")
 
 
-def write_runs(p, hits=50, ids=IDS[:1], candidate_ids=None):
-    """Stored runs whose manifests match the fixture Gold and retrieval config."""
+def write_runs(p, hits=50, ids=IDS[:1], candidate_ids=None, corpus_sha256=True):
+    """Stored runs whose manifests match the fixture Gold, retrieval config and corpus.
+
+    ``corpus_sha256=False`` writes manifests from before that field existed.
+    """
     manifest = dict.fromkeys(("git_commit", "artifact_sha256", "rerank_config_sha256", "model", "model_digest",
                               "confidence"), "fixture")
     manifest.update(dev_pos_sha256=job._normalized_file_sha256(p / "gold.jsonl"),
                     retrieval_config_sha256=job._normalized_file_sha256(p / "retrieval.yaml"))
+    if corpus_sha256:
+        manifest["corpus_sha256"] = job.chunk_file_sha256(p / "chunks.jsonl")
     for mode, lam, cited, present in [("l10", 1., 50, ids), ("l08", .8, hits, candidate_ids or ids)]:
         job.write_json(p / mode / "manifest.json", dict(manifest, effective_lambda=lam, query_ids=ids))
         citations = [{"article_id": "legal_art_2"}] if mode == "l10" else []
@@ -236,3 +244,56 @@ def test_compare_missing_rows_leave_acceptance_incomplete(files):
     assert report["acceptance"]["status"] == "incomplete" and report["pass"] is False
     assert report["acceptance"]["candidate"] == {"missing_ids": IDS[1:], "error_ids": []}
     assert report["acceptance"]["baseline"] == {"missing_ids": [], "error_ids": []}
+
+
+def rebuild_corpus_with_new_ids(p):
+    """Same path and doc_key, new canonical document_id: the mapping the article Gold depends on."""
+    chunks = list(job.jsonl(p / "chunks.jsonl"))
+    write_lines(p / "chunks.jsonl", [{**chunk, "document_id": "legal_rebuilt"} for chunk in chunks])
+
+
+@pytest.mark.req("FR3.2")
+def test_compare_refuses_a_corpus_rebuilt_at_the_same_path(files):
+    """Review of PR #89: same Gold and YAML, rebuilt corpus at the same path must not pass."""
+    write_runs(files)
+    rebuild_corpus_with_new_ids(files)
+    with pytest.raises(ValueError, match="corpus_sha256; rerun both lambdas"):
+        compare(files)
+    assert not (files / "comparison.json").exists()
+
+
+@pytest.mark.req("FR3.2")
+def test_compare_refuses_runs_on_different_corpora(files):
+    write_runs(files)
+    manifest = job.read_json(files / "l08/manifest.json")
+    job.write_json(files / "l08/manifest.json", dict(manifest, corpus_sha256="other"))
+    with pytest.raises(ValueError, match="different corpus_sha256"):
+        compare(files)
+
+
+@pytest.mark.req("FR3.2")
+def test_manifests_without_corpus_sha256_use_only_their_own_artifact(files):
+    build(files)
+    artifact = files / "artifact.json"
+    write_runs(files, corpus_sha256=False)
+    for mode in ("l10", "l08"):
+        manifest = job.read_json(files / mode / "manifest.json")
+        job.write_json(files / mode / "manifest.json",
+                       dict(manifest, artifact_sha256=job._normalized_file_sha256(artifact)))
+
+    with pytest.raises(ValueError, match="lack corpus_sha256"):
+        compare(files, "l08", "--artifact", str(files / "missing.json"))
+    other = files / "other_artifact.json"
+    job.write_json(other, job.read_json(artifact)[:1])
+    with pytest.raises(ValueError, match="artifact_sha256 differs"):
+        compare(files, "l08", "--artifact", str(other))
+
+    report = compare(files, "l08", "--artifact", str(artifact))
+    assert report["provenance"]["corpus_sha256"] == job.chunk_file_sha256(files / "chunks.jsonl")
+    assert report["provenance"]["corpus_sha256_source"] == "artifact"
+
+    (files / "comparison.json").unlink()
+    rebuild_corpus_with_new_ids(files)
+    with pytest.raises(ValueError, match="corpus_sha256; rerun both lambdas"):
+        compare(files, "l08", "--artifact", str(artifact))
+    assert not (files / "comparison.json").exists()

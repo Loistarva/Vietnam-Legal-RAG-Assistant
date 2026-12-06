@@ -19,7 +19,9 @@
     "measurement_script_sha256": null,
     "dev_pos_sha256": "502ccea88d9bcba1eb285af0cd21cd45e7bfc182b562735bd6a87ef882649132",
     "retrieval_config_sha256": "5876b514794f969825e125d8877ad789584bcd9c60c5ade3f466d8249d6610fd",
-    "artifact_sha256": "f5046ac3bc7ff943e46d83befa2122b4095ccd78d43c0091bf03019fb833f6e7"
+    "artifact_sha256": "f5046ac3bc7ff943e46d83befa2122b4095ccd78d43c0091bf03019fb833f6e7",
+    "corpus_sha256": "4ae872b21b54761678e0331a15a3e6625ef9be7c8a60a7420162a1029da46827",
+    "corpus_sha256_source": "artifact"
   },
   "baseline": {
     "citation_scored": 62,
