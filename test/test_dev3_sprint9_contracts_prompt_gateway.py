@@ -411,7 +411,7 @@ class TestPromptBuilder:
             evidence_items=[item1],
         )
 
-        prompt = build_controlled_rag_prompt(payload)
+        prompt = build_controlled_rag_prompt(payload, prompt_version=PROMPT_B_VERSION)
         assert PROMPT_B_VERSION in prompt
         assert STANDARD_DISCLAIMER in prompt
         assert "Chỉ tư vấn trong phạm vi pháp luật Hôn nhân và Gia đình Việt Nam" in prompt
