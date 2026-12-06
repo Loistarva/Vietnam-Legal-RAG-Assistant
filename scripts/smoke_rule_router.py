@@ -22,6 +22,8 @@ REGRESSION_HOLDOUT_PATHS = {
     (ROOT / "evaluation/router_holdout/router_holdout_week10_v5.jsonl").resolve(),
 }
 INDEPENDENT_HOLDOUT_MIN_ACCURACY = 0.90
+# Reviewed D-21 (SRS 2.4.0) relabels of consumed router data; the data files keep their original labels.
+D21_RELABELS_PATH = ROOT / "evaluation/router_holdout/d21_scope_relabels.json"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
@@ -34,7 +36,28 @@ def read_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
-def read_router_holdout(path: Path) -> tuple[list[dict], str | None]:
+def load_d21_relabels(path: Path = D21_RELABELS_PATH) -> dict[str, dict]:
+    """Return {row id: relabel}; a malformed file is an error, never an empty mapping."""
+    rows = read_json(path)["rows"]
+    for row_id, row in rows.items():
+        try:
+            Route(row["expected_route"])
+            Action(row["expected_action"])
+        except (KeyError, ValueError) as exc:
+            raise ValueError(f"{path.name}: relabel {row_id} has no valid route/action") from exc
+    return rows
+
+
+def apply_d21_relabel(row: dict, relabels: dict[str, dict]) -> dict:
+    relabel = relabels.get(row["id"])
+    if relabel is None:
+        return row
+    return {**row, "label_before_d21": row["expected_route"],
+            "expected_route": relabel["expected_route"], "expected_action": relabel["expected_action"]}
+
+
+def read_router_holdout(path: Path, relabels: dict[str, dict] | None = None) -> tuple[list[dict], str | None]:
+    relabels = load_d21_relabels() if relabels is None else relabels
     if not path.is_file():
         return [], f"Không tìm thấy holdout candidate: {path.name}"
     rows: list[dict] = []
@@ -53,7 +76,7 @@ def read_router_holdout(path: Path) -> tuple[list[dict], str | None]:
                 Action(row["expected_action"])
             except ValueError:
                 return [], f"Holdout dòng {line_number} có route/action không hợp lệ"
-            rows.append(row)
+            rows.append(apply_d21_relabel(row, relabels))
     except (OSError, json.JSONDecodeError) as exc:
         return [], f"Không đọc được holdout {path.name}: {type(exc).__name__}"
     ids = [row["id"] for row in rows]
@@ -117,6 +140,7 @@ def run() -> tuple[str, bool]:
     if len(official_ids) != 30 or len(set(official_ids)) != 30 or missing:
         raise ValueError(f"Official ID contract failed: count={len(official_ids)}, missing={missing}")
 
+    relabels = load_d21_relabels()
     router = RuleRouter()
     official = [(query_id, router.route(benchmark_by_id[query_id]["question"], query_id=query_id))
                 for query_id in official_ids]
@@ -153,6 +177,8 @@ def run() -> tuple[str, bool]:
     confusion: collections.Counter[tuple[str, str]] = collections.Counter()
     for row, decision in negative_rows:
         expected = str(row.get("expected_route", "unknown")).upper()
+        if row.get("id") in relabels:
+            expected = f"{relabels[row['id']]['expected_route']} (D-21)"
         confusion[(expected, decision.route.value)] += 1
 
     official_pass = len(official) == 30 and all(
@@ -186,9 +212,16 @@ def run() -> tuple[str, bool]:
             Route.NON_LEGAL.value: Action.GENERAL_CHAT.value,
             Route.LEGAL_OUT_OF_SCOPE.value: Action.POLICY_ABSTENTION.value,
         }.get(expected_route, Action.LEGAL_RETRIEVAL.value)
+        if row.get("id") in relabels:
+            expected_route = relabels[row["id"]]["expected_route"]
+            expected_action = relabels[row["id"]]["expected_action"]
         if decision.route.value != expected_route or decision.action.value != expected_action:
             negative_route_action_mismatches.append(row["id"])
     negative_route_action_pass = len(negative_rows) == 26 and not negative_route_action_mismatches
+    applied_relabels = sorted(
+        [row["id"] for row in negatives if row.get("id") in relabels]
+        + [row["id"] for row in holdout if "label_before_d21" in row]
+    )
     holdout_min_accuracy = (
         1.0
         if holdout_path is not None and holdout_path.resolve() in REGRESSION_HOLDOUT_PATHS
@@ -253,6 +286,8 @@ def run() -> tuple[str, bool]:
         f"- Router source SHA-256: `{router_sha}`; holdout file SHA-256: `{holdout_sha}`",
         f"- Corpus SHA chuẩn hóa: `{corpus_sha}`",
         f"- Official IDs: {len(official)}; Dev queries: {len(dev)}; negative v2: {len(negatives)}",
+        f"- D-21 relabels applied (`{D21_RELABELS_PATH.relative_to(ROOT).as_posix()}`): "
+        f"{len(applied_relabels)}; IDs: `{applied_relabels}`",
         f"- Router holdout candidate: {holdout_summary}",
         *( [] if holdout_evaluation is None else [
             f"- Holdout validation error: `{holdout_error or 'none'}`",
