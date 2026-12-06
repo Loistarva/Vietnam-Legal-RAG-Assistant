@@ -28,7 +28,7 @@ def _evidence_by_index(payload: dict[str, Any]) -> dict[int, dict[str, Any]]:
 
 
 def render_answer_with_citations(answer: str, payload: dict[str, Any]) -> None:
-    """Render answer text and actionable citation markers tied to evidence."""
+    """Highlight cited provisions inline in the answer."""
     evidence_by_index = _evidence_by_index(payload)
     citations = payload.get("citations")
     cited_indices = {
@@ -37,20 +37,16 @@ def render_answer_with_citations(answer: str, payload: dict[str, Any]) -> None:
         if isinstance(item, dict) and isinstance(item.get("evidence_index"), int)
     }
     cited_indices.intersection_update(evidence_by_index)
-    query_id = payload.get("query_id") or "response"
 
-    pieces = _CITATION_MARKER.split(answer)
-    for index, piece in enumerate(pieces):
-        if index % 2 == 0:
-            if piece:
-                st.markdown(piece)
-            continue
-        evidence_index = int(piece)
-        if evidence_index in cited_indices:
-            evidence = evidence_by_index[evidence_index]
-            _render_citation_button(evidence, query_id, evidence_index, str(index))
-        else:
-            st.markdown(f"[{evidence_index}]")
+    def highlight(match: re.Match[str]) -> str:
+        index = int(match[1])
+        if index not in cited_indices:
+            return match[0]
+        label = _citation_label(evidence_by_index[index], index)
+        safe_label = re.sub(r"([\\`*_{}\[\]<>])", r"\\\1", label)
+        return f"**{safe_label}**"
+
+    st.markdown(_CITATION_MARKER.sub(highlight, answer))
 
 
 def render_citation_sources(payload: dict[str, Any]) -> None:
@@ -76,16 +72,20 @@ def render_citation_sources(payload: dict[str, Any]) -> None:
             with st.container(horizontal=True, vertical_alignment="center", gap="xsmall"):
                 st.markdown(f"- *{title}*", width="content")
                 for index, evidence in provisions.items():
-                    _render_citation_button(evidence, query_id, index, "source")
+                    _render_citation_button(evidence, query_id, index)
 
 
-def _render_citation_button(evidence: dict[str, Any], query_id: str, index: int, location: str) -> None:
-    title = evidence.get("document_title") or "Văn bản pháp luật"
+def _citation_label(evidence: dict[str, Any], index: int) -> str:
     article = str(evidence.get("article_number") or "").strip()
     label = f"Điều {article}" if article and article[0].isdigit() else article
+    return label or f"Căn cứ [{index}]"
+
+
+def _render_citation_button(evidence: dict[str, Any], query_id: str, index: int) -> None:
+    title = evidence.get("document_title") or "Văn bản pháp luật"
     st.button(
-        label or f"Căn cứ [{index}]",
-        key=f"citation_{query_id}_{index}_{location}",
+        _citation_label(evidence, index),
+        key=f"citation_{query_id}_{index}_source",
         on_click=_select_evidence,
         args=(query_id, index),
         help=f"[{index}] {title}",

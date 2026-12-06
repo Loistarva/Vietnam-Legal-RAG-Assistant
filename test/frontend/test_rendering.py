@@ -52,29 +52,22 @@ def _patch_streamlit(monkeypatch):
     return markdown, button, writes, captions, containers
 
 
-def test_citation_markers_link_to_matching_evidence(monkeypatch):
-    _, button, _, _, _ = _patch_streamlit(monkeypatch)
+def test_answer_highlights_citations_inline_without_buttons(monkeypatch):
+    markdown, button, _, _, _ = _patch_streamlit(monkeypatch)
     payload = {
         "query_id": "q-vietnamese",
         "citations": [{"evidence_index": 1}, {"evidence_index": 2}],
-        "evidence": [_evidence(1), _evidence(2)],
+        "evidence": [_evidence(1), {**_evidence(2), "article_number": "12"}],
     }
 
     evidence_panel.render_answer_with_citations(
-        "**Câu trả lời tiếng Việt** [1], đồng thời căn cứ [2] và [1].", payload
+        "Theo quy định tại [1], đồng thời căn cứ [2] và [1].\n\nGiữ [3].", payload
     )
 
-    assert [call.args[0] for call in button.call_args_list] == [
-        "Điều 8",
-        "Điều 8",
-        "Điều 8",
-    ]
-    assert [call.kwargs["args"] for call in button.call_args_list] == [
-        ("q-vietnamese", 1),
-        ("q-vietnamese", 2),
-        ("q-vietnamese", 1),
-    ]
-    assert len({call.kwargs["key"] for call in button.call_args_list}) == 3
+    markdown.assert_called_once_with(
+        "Theo quy định tại **Điều 8**, đồng thời căn cứ **Điều 12** và **Điều 8**.\n\nGiữ [3]."
+    )
+    button.assert_not_called()
 
 
 @pytest.mark.parametrize("point_ref", ["Điểm a", None])
