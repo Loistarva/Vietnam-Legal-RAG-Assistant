@@ -568,14 +568,19 @@ class RAGPipeline:
             events: StageEmitter | None = None,
             metadata_filters: MetadataFilters | Mapping[str, Any] | None = None,
             extraction_trace: Mapping[str, Any] | None = None,
-            fallback_on_empty: bool = True) -> RAGRunResult:
+            fallback_on_empty: bool = True, retrieval_query: str | None = None) -> RAGRunResult:
         """``events`` receives one LogEvent per stage (retrieval, rerank, confidence, context,
-        llm, citation, gate) with the same ``query_id``; it never gets query, prompt or answer text."""
+        llm, citation, gate) with the same ``query_id``; it never gets query, prompt or answer text.
+
+        ``retrieval_query`` (low-confidence retry) replaces ``query`` for BM25, Dense and the reranker
+        only; the prompt and the Gate keep ``query``."""
         if not isinstance(query_id, str) or not query_id.strip():
             raise ValueError("query_id không được rỗng")
         if not isinstance(query, str) or not query.strip():
             raise ValueError("query không được rỗng")
         query_id, query = query_id.strip(), query.strip()
+        search_query = (retrieval_query.strip()
+                        if isinstance(retrieval_query, str) and retrieval_query.strip() else query)
         as_of_date = normalize_as_of_date(as_of_date)
         applied_filters = _to_metadata_filters(metadata_filters)
         track_metadata_trace = applied_filters is not None or extraction_trace is not None
@@ -587,7 +592,7 @@ class RAGPipeline:
 
         events.emit("retrieval", "retrieval_started", "started", candidate_source=self.source.name,
                     as_of_date=as_of_date, as_of_date_source=as_of_date_source)
-        envelope = self._fetch(query_id=query_id, query=query, as_of_date=as_of_date,
+        envelope = self._fetch(query_id=query_id, query=search_query, as_of_date=as_of_date,
                                metadata_filters=applied_filters, events=events, cache_trace=cache_trace)
         rows = self._rows(envelope, query_id)
         metadata_filter_fallback: str | None = None
@@ -596,7 +601,7 @@ class RAGPipeline:
             metadata_filter_fallback = "no_match"
             effective_filters = None
             events.emit("retrieval", "metadata_filter_dropped", "fallback", reason="no_match")
-            envelope = self._fetch(query_id=query_id, query=query, as_of_date=as_of_date,
+            envelope = self._fetch(query_id=query_id, query=search_query, as_of_date=as_of_date,
                                    metadata_filters=None, events=events, cache_trace=cache_trace)
             rows = self._rows(envelope, query_id)
         retrieval_ms = (round((time.perf_counter() - started) * 1000.0, 2)
@@ -615,6 +620,7 @@ class RAGPipeline:
                     threshold_config_version=self.versions.threshold_config_version)
         trace: dict[str, Any] = {
             "cache": cache_trace,
+            "retrieval_query_rewritten": search_query != query,
             "candidate_source": self.source.name,
             "retriever": envelope.get("retriever"),
             "corpus_version": self.versions.corpus_version,

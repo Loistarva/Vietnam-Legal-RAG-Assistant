@@ -50,6 +50,7 @@ class ServiceSettings:
     litellm_client_config: str | None = None
     cache_enabled: bool | None = None
     cache_config: str | None = None
+    low_confidence_retry: bool = True
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "ServiceSettings":
@@ -68,7 +69,10 @@ class ServiceSettings:
         cache = get("LEGAL_RAG_CACHE")
         if cache not in (None, "on", "off"):
             raise ValueError("LEGAL_RAG_CACHE must be on or off")
-        return cls(mode=mode, regeneration_enabled=regeneration == "on",
+        retry = (get("LEGAL_RAG_LOW_CONFIDENCE_RETRY") or "on").lower()
+        if retry not in ("on", "off"):
+            raise ValueError("LEGAL_RAG_LOW_CONFIDENCE_RETRY must be on or off")
+        return cls(mode=mode, regeneration_enabled=regeneration == "on", low_confidence_retry=retry == "on",
                    cache_config=get("LEGAL_RAG_CACHE_CONFIG"), cache_enabled=None if cache is None else cache == "on",
                    precomputed=get("RAG_PRECOMPUTED"), elasticsearch_url=get("ELASTICSEARCH_URL"),
                    qdrant_url=get("QDRANT_URL"), qdrant_path=get("QDRANT_PATH"), event_log=get("LEGAL_RAG_EVENT_LOG"),
@@ -141,7 +145,8 @@ def build_ask_service(settings: ServiceSettings | None = None, *, sink: EventSin
     if sink is None:
         sink = build_event_sink(settings, secret_values=secret_values)
     return AskService(router, pipeline, sink=sink, clarification_catalog=catalog,
-                      metadata_extractor=metadata_extractor, answer_cache=answer_cache)
+                      metadata_extractor=metadata_extractor, answer_cache=answer_cache,
+                      low_confidence_retry=settings.low_confidence_retry)
 
 
 __all__ = ["PRODUCTION_RUN_MODE", "ServiceSettings", "build_ask_service", "build_event_sink", "parse_api_keys"]

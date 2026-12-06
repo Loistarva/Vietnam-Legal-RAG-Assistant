@@ -9,7 +9,8 @@ from typing import Any
 
 import yaml
 
-from agent.config import GENERAL_CHAT_MESSAGE
+from agent.config import GENERAL_CHAT_MESSAGE  # noqa: F401  (re-exported default sentence)
+from agent.general_chat import general_chat_reply
 from agent.router.rule_router import CLASSIFIER_VERSION
 from generation.prompt_builder import STANDARD_DISCLAIMER
 from orchestration.clarification import Clarification
@@ -73,6 +74,14 @@ MIXED_SCOPE_MESSAGE = (
     "Câu hỏi có phần nằm ngoài phạm vi hỗ trợ. Hệ thống không trả lời phần đó; vui lòng tách riêng phần "
     "câu hỏi thuộc phạm vi để được tra cứu. " + REFUSAL_SCOPE_TEXT
 )
+# Demo fix 07/12: the router found no legal signal (LEGAL_SCOPE_UNCERTAIN) and retrieval found nothing
+# relevant either, so the question is most likely small talk or outside the supported fields. On Dev v2
+# none of the 36 legal questions routed as uncertain scored below the Confidence Filter threshold.
+UNCERTAIN_NO_MATCH_MESSAGE = (
+    "Mình chưa tìm thấy quy định pháp luật nào liên quan đến câu này trong cơ sở dữ liệu của hệ thống. "
+    "Nếu đây là câu hỏi pháp lý, bạn thử mô tả rõ hơn tình huống (ai, việc gì, giấy tờ nào); nếu là câu "
+    "hỏi ngoài pháp luật thì mình xin phép không trả lời để tránh đưa thông tin sai. " + REFUSAL_SCOPE_TEXT
+)
 ERROR_MESSAGES: dict[str, str] = {
     "LLM_TIMEOUT": "Mô hình ngôn ngữ không phản hồi kịp. Vui lòng thử lại sau.",
     "LLM_UNAVAILABLE": "Không kết nối được mô hình ngôn ngữ. Vui lòng thử lại sau.",
@@ -102,8 +111,8 @@ def gate_fail_error_code(reason: str) -> ErrorCode:
     return "GROUNDING_FAIL"
 
 
-def general_chat_fields() -> dict[str, Any]:
-    return {"status": "SUCCESS", "grounding_status": "NOT_RUN", "answer": GENERAL_CHAT_MESSAGE}
+def general_chat_fields(query: str) -> dict[str, Any]:
+    return {"status": "SUCCESS", "grounding_status": "NOT_RUN", "answer": general_chat_reply(query)}
 
 
 def policy_abstention_fields(route: RouteDecision) -> dict[str, Any]:
@@ -120,8 +129,12 @@ def pipeline_error_fields(exc: BaseException) -> tuple[dict[str, Any], ErrorCode
     return {"status": "ERROR", "grounding_status": "NOT_RUN", "error_code": code, "error": error}, code
 
 
-def rag_fields(rag: RAGRunResult, as_of_date: str, *, clarification: Clarification | None = None) -> dict[str, Any]:
-    """AskResponse fields for a RAG run; the model text is only used after Gate PASS."""
+def rag_fields(rag: RAGRunResult, as_of_date: str, *, clarification: Clarification | None = None,
+               router_uncertain: bool = False) -> dict[str, Any]:
+    """AskResponse fields for a RAG run; the model text is only used after Gate PASS.
+
+    ``router_uncertain``: the router saw no legal signal; a Confidence Filter refusal then gets
+    ``UNCERTAIN_NO_MATCH_MESSAGE`` (status, reason and error code stay the same)."""
     record, grounding = rag.record, rag.grounding
     status = record.grounding_status
     if status == "PASS":
@@ -136,10 +149,13 @@ def rag_fields(rag: RAGRunResult, as_of_date: str, *, clarification: Clarificati
     if status == "ABSTAIN":
         code: ErrorCode | None = {"EMPTY_RETRIEVAL": "RETRIEVAL_EMPTY",
                                   "LOW_CONFIDENCE": "LOW_CONFIDENCE"}.get(reason)
+        if code and router_uncertain:
+            message = UNCERTAIN_NO_MATCH_MESSAGE
+        else:
+            # Confidence Filter abstentions also cover out-of-corpus questions (FR1.5, FR1.4-AC3).
+            message = ABSTAIN_MESSAGE.format(as_of_date=as_of_date) + (" " + REFUSAL_SCOPE_TEXT if code else "")
         return {"status": "ABSTAIN", "grounding_status": "NOT_RUN" if code else "ABSTAIN",
-                # Confidence Filter abstentions also cover out-of-corpus questions (FR1.5, FR1.4-AC3).
-                "abstention_message": ABSTAIN_MESSAGE.format(as_of_date=as_of_date)
-                + (" " + REFUSAL_SCOPE_TEXT if code else ""),
+                "abstention_message": message,
                 "abstention_reason": reason, "error_code": code}
     # Gate FAIL: the draft stays in the record trace, the user gets the no-conclusion message.
     return {"status": "ABSTAIN", "grounding_status": "FAIL", "abstention_message": FAIL_MESSAGE,

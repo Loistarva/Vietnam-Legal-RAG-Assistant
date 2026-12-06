@@ -31,6 +31,7 @@ from caching.keys import answer_cache_key
 from caching.layers import AnswerCache
 from orchestration.clarification import ClarificationCatalog, build_clarification
 from orchestration.events import EventSink, FanOutSink, ListEventSink, NullEventSink, StageEmitter
+from orchestration.low_confidence_retry import RetryPlan, partial_answer_note, plan_retry
 from orchestration.interfaces import Router
 from orchestration.rag_pipeline import RAGPipeline, RAGRunResult
 from orchestration.response_builder import (
@@ -87,6 +88,11 @@ def next_action(decision: RouteDecision) -> str:
     raise ValueError(f"Router trả action không hỗ trợ: {decision.action!r}")
 
 
+def _refused_by_confidence(rag: RAGRunResult) -> bool:
+    reason = rag.record.abstention_reason or (rag.grounding.reason if rag.grounding else None)
+    return rag.record.grounding_status == "ABSTAIN" and reason == "LOW_CONFIDENCE"
+
+
 def new_query_id(now: datetime | None = None) -> str:
     now = now or datetime.now(UTC)
     return f"q_{now:%Y%m%dT%H%M%S}_{uuid.uuid4().hex}"
@@ -124,8 +130,10 @@ class AskService:
 
     def __init__(self, router: Router, pipeline: RAGPipeline, *, sink: EventSink | None = None,
                  today: Any = None, clarification_catalog: ClarificationCatalog | None = None,
-                 metadata_extractor: Any | None = None, answer_cache: AnswerCache | None = None):
+                 metadata_extractor: Any | None = None, answer_cache: AnswerCache | None = None,
+                 low_confidence_retry: bool = False):
         self.answer_cache = answer_cache
+        self.low_confidence_retry = low_confidence_retry
         if answer_cache is not None and not hasattr(pipeline, "rerank_config_sha256"):
             pipeline.configure_caches()
         self.router = router
@@ -157,6 +165,27 @@ class AskService:
         if pending.as_of_date_source == "user_input":
             return pending.as_of_date, "user_input"
         return today.isoformat(), "system_today"
+
+    def _retry(self, first: RAGRunResult, query: str, query_id: str, as_of_date: str, as_of_date_source: str,
+               events: StageEmitter, run_kwargs: dict[str, Any]) -> tuple[RAGRunResult, RetryPlan | None]:
+        """One more retrieval after a Confidence Filter refusal (orchestration/low_confidence_retry.py).
+        The second run is kept only if it passes the Confidence Filter; the Gate still checks it."""
+        plan = plan_retry(query, self.router, query_id=query_id, as_of_date=as_of_date)
+        if plan is None:
+            events.emit("confidence", "low_confidence_retry", "skipped", reason="no_plan")
+            return first, None
+        logged = dict(reason="+".join(plan.kinds), dropped_count=len(plan.dropped_clauses), attempt=2)
+        events.emit("confidence", "low_confidence_retry", "started", **logged)
+        second = self.pipeline.run(query_id=query_id, query=plan.answer_query, as_of_date=as_of_date,
+                                   as_of_date_source=as_of_date_source, events=events,
+                                   retrieval_query=plan.retrieval_query, **run_kwargs)
+        passed = not _refused_by_confidence(second)
+        events.emit("confidence", "low_confidence_retry", "passed" if passed else "still_low", **logged)
+        chosen = second if passed else first
+        # The record holds its own copy of the trace (pydantic), so both get the entry.
+        chosen.trace["low_confidence_retry"] = {**plan.trace(), "passed": passed}
+        chosen.record.retrieval_trace["low_confidence_retry"] = {**plan.trace(), "passed": passed}
+        return chosen, plan if passed else None
 
     def run(self, request: AskRequest, *, query_id: str | None = None, sink: EventSink | None = None,
             skip_answer_cache: bool = False, session_context: SessionContext | None = None) -> AskOutcome:
@@ -204,7 +233,7 @@ class AskService:
         trace = {}
         answer_key = None
         if action == "general_chat":
-            fields = general_chat_fields()
+            fields = general_chat_fields(request.query)
         elif action == "policy_abstention":
             fields = policy_abstention_fields(route)
         else:
@@ -250,6 +279,10 @@ class AskService:
                 else:
                     rag = self.pipeline.run(query_id=query_id, query=request.query, as_of_date=as_of_date,
                                             as_of_date_source=as_of_date_source, events=events, **run_kwargs)
+                    retry_plan = None
+                    if self.low_confidence_retry and _refused_by_confidence(rag):
+                        rag, retry_plan = self._retry(rag, request.query, query_id, as_of_date,
+                                                      as_of_date_source, events, run_kwargs)
                     clarification = None
                     if rag.record.grounding_status == "NEEDS_CLARIFICATION":
                         missing_facts = rag.llm_response.missing_facts if rag.llm_response is not None else []
@@ -262,7 +295,11 @@ class AskService:
                                     dropped_count=clarification.dropped_count + gateway_dropped_count,
                                     catalog_version=clarification.catalog_version,
                                     generic_clarification=clarification.generic)
-                    fields = rag_fields(rag, as_of_date, clarification=clarification)
+                    fields = rag_fields(rag, as_of_date, clarification=clarification,
+                                        router_uncertain=getattr(route, "router_route", None)
+                                        == "LEGAL_SCOPE_UNCERTAIN")
+                    if retry_plan is not None and retry_plan.dropped_clauses and fields.get("status") == "SUCCESS":
+                        fields["answer"] = f"{fields['answer']}\n\n{partial_answer_note(retry_plan)}"
             except Exception as exc:  # noqa: BLE001 - mapped to a typed error, details only in the log
                 fields, code = pipeline_error_fields(exc)
                 events.emit("response", "pipeline_failed", "error", error_code=code, error_type=type(exc).__name__,
