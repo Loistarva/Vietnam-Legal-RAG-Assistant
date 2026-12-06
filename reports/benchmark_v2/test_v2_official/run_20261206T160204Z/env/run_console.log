@@ -1,0 +1,361 @@
+Loading weights:   0%|          | 0/391 [00:00<?, ?it/s]Loading weights: 100%|██████████| 391/391 [00:00<00:00, 14682.73it/s]
+Dense retrieval failed; propagating error (no implicit sparse fallback)
+Traceback (most recent call last):
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 101, in map_httpcore_exceptions
+    yield
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 250, in handle_request
+    resp = self._pool.handle_request(req)
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 256, in handle_request
+    raise exc from None
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpcore/_sync/connection_pool.py", line 236, in handle_request
+    response = connection.handle_request(
+        pool_request.request
+    )
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpcore/_sync/connection.py", line 103, in handle_request
+    return self._connection.handle_request(request)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 136, in handle_request
+    raise exc
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 106, in handle_request
+    ) = self._receive_response_headers(**kwargs)
+        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 177, in _receive_response_headers
+    event = self._receive_event(timeout=timeout)
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpcore/_sync/http11.py", line 217, in _receive_event
+    data = self._network_stream.read(
+        self.READ_NUM_BYTES, timeout=timeout
+    )
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpcore/_backends/sync.py", line 126, in read
+    with map_exceptions(exc_map):
+         ~~~~~~~~~~~~~~^^^^^^^^^
+  File "/root/.local/share/uv/python/cpython-3.14.10-linux-x86_64-gnu/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpcore/_exceptions.py", line 14, in map_exceptions
+    raise to_exc(exc) from exc
+httpcore.ReadTimeout: timed out
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 137, in send_inner
+    response = self._client.send(request)
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpx/_client.py", line 914, in send
+    response = self._send_handling_auth(
+        request,
+    ...<2 lines>...
+        history=[],
+    )
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpx/_client.py", line 942, in _send_handling_auth
+    response = self._send_handling_redirects(
+        request,
+        follow_redirects=follow_redirects,
+        history=history,
+    )
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpx/_client.py", line 979, in _send_handling_redirects
+    response = self._send_single_request(request)
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpx/_client.py", line 1014, in _send_single_request
+    response = transport.handle_request(request)
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 249, in handle_request
+    with map_httpcore_exceptions():
+         ~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/root/.local/share/uv/python/cpython-3.14.10-linux-x86_64-gnu/lib/python3.14/contextlib.py", line 162, in __exit__
+    self.gen.throw(value)
+    ~~~~~~~~~~~~~~^^^^^^^
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/httpx/_transports/default.py", line 118, in map_httpcore_exceptions
+    raise mapped_exc(message) from exc
+httpx.ReadTimeout: timed out
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/tmp/vlra/repo/retrieval/hybrid_retriever.py", line 388, in retrieve
+    dense_hits = dense_future.result()
+  File "/root/.local/share/uv/python/cpython-3.14.10-linux-x86_64-gnu/lib/python3.14/concurrent/futures/_base.py", line 454, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/root/.local/share/uv/python/cpython-3.14.10-linux-x86_64-gnu/lib/python3.14/concurrent/futures/_base.py", line 396, in __get_result
+    raise self._exception
+  File "/root/.local/share/uv/python/cpython-3.14.10-linux-x86_64-gnu/lib/python3.14/concurrent/futures/thread.py", line 86, in run
+    result = ctx.run(self.task)
+  File "/root/.local/share/uv/python/cpython-3.14.10-linux-x86_64-gnu/lib/python3.14/concurrent/futures/thread.py", line 73, in run
+    return fn(*args, **kwargs)
+  File "/tmp/vlra/repo/retrieval/hybrid_retriever.py", line 371, in search_branch
+    rows = search(query, self.config.candidate_k, **kwargs)
+  File "/tmp/vlra/repo/embedding/dense_retriever.py", line 354, in search
+    results = self.vector_store.search(
+        query_vector=query_vec,
+    ...<3 lines>...
+        filters=filters,
+    )
+  File "/tmp/vlra/repo/embedding/vector_store.py", line 522, in search
+    response = self.client.query_points(
+        collection_name=self.collection_name,
+    ...<3 lines>...
+        with_payload=True,
+    )
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/qdrant_client/qdrant_client.py", line 423, in query_points
+    return self._client.query_points(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~^
+        collection_name=collection_name,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<14 lines>...
+        **kwargs,
+        ^^^^^^^^^
+    )
+    ^
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/qdrant_client/qdrant_remote.py", line 595, in query_points
+    query_result = self.http.search_api.query_points(
+        collection_name=collection_name,
+    ...<2 lines>...
+        query_request=query_request,
+    )
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/qdrant_client/http/api/search_api.py", line 341, in query_points
+    return self._build_for_query_points(
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        collection_name=collection_name,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<2 lines>...
+        query_request=query_request,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/qdrant_client/http/api/search_api.py", line 113, in _build_for_query_points
+    return self.api_client.request(
+           ~~~~~~~~~~~~~~~~~~~~~~~^
+        type_=m.InlineResponse20022,
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    ...<5 lines>...
+        content=body,
+        ^^^^^^^^^^^^^
+    )
+    ^
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 98, in request
+    return self.send(request, type_)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 115, in send
+    response = self.middleware(request, self.send_inner)
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 152, in new_middleware
+    return middleware(request, inner_send)
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/qdrant_client/context_headers.py", line 39, in rest_headers_middleware
+    return call_next(request)
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 150, in inner_send
+    return current_middleware(request, call_next)
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 255, in __call__
+    return call_next(request)
+  File "/tmp/vlra/venv/lib/python3.14/site-packages/qdrant_client/http/api_client.py", line 139, in send_inner
+    raise ResponseHandlingException(e)
+qdrant_client.http.exceptions.ResponseHandlingException: timed out
+Retrieval stage failed: timed out
+V2_TEST_POS_001 ERROR 32.13s
+Loading weights:   0%|          | 0/393 [00:00<?, ?it/s]Loading weights:   2%|▏         | 7/393 [00:00<00:18, 21.16it/s]Loading weights:   3%|▎         | 10/393 [00:08<07:06,  1.11s/it]Loading weights: 100%|██████████| 393/393 [00:08<00:00, 44.09it/s]
+V2_TEST_POS_002 SUCCESS 26.14s
+V2_TEST_POS_003 SUCCESS 16.52s
+V2_TEST_POS_004 SUCCESS 18.67s
+V2_TEST_POS_005 ABSTAIN 22.35s
+V2_TEST_POS_006 ABSTAIN 25.72s
+V2_TEST_POS_007 SUCCESS 17.13s
+V2_TEST_POS_008 ABSTAIN 14.79s
+V2_TEST_POS_009 SUCCESS 18.45s
+V2_TEST_POS_010 SUCCESS 17.46s
+V2_TEST_POS_011 SUCCESS 20.58s
+V2_TEST_POS_012 SUCCESS 14.91s
+V2_TEST_POS_013 SUCCESS 13.38s
+V2_TEST_POS_014 SUCCESS 15.54s
+V2_TEST_POS_015 SUCCESS 17.45s
+V2_TEST_POS_016 SUCCESS 16.60s
+V2_TEST_POS_017 SUCCESS 20.05s
+V2_TEST_POS_018 SUCCESS 16.42s
+V2_TEST_POS_019 SUCCESS 15.56s
+V2_TEST_POS_020 SUCCESS 19.64s
+V2_TEST_POS_021 SUCCESS 16.01s
+V2_TEST_POS_022 SUCCESS 16.37s
+V2_TEST_POS_023 SUCCESS 20.87s
+V2_TEST_POS_024 SUCCESS 16.28s
+V2_TEST_POS_025 SUCCESS 16.85s
+V2_TEST_POS_026 SUCCESS 18.62s
+V2_TEST_POS_027 SUCCESS 16.80s
+V2_TEST_POS_028 SUCCESS 12.11s
+V2_TEST_POS_029 SUCCESS 20.23s
+V2_TEST_POS_030 SUCCESS 14.71s
+V2_TEST_POS_031 SUCCESS 13.46s
+V2_TEST_POS_032 SUCCESS 18.14s
+V2_TEST_POS_033 SUCCESS 17.41s
+V2_TEST_POS_034 SUCCESS 20.35s
+V2_TEST_POS_035 SUCCESS 20.72s
+V2_TEST_POS_036 SUCCESS 16.77s
+V2_TEST_POS_037 SUCCESS 20.81s
+V2_TEST_POS_038 SUCCESS 15.97s
+V2_TEST_POS_039 SUCCESS 21.66s
+V2_TEST_POS_040 SUCCESS 18.95s
+V2_TEST_POS_041 SUCCESS 17.16s
+V2_TEST_POS_042 SUCCESS 17.79s
+V2_TEST_POS_043 SUCCESS 17.39s
+V2_TEST_POS_044 SUCCESS 18.62s
+V2_TEST_POS_045 SUCCESS 20.16s
+V2_TEST_POS_046 SUCCESS 17.60s
+V2_TEST_POS_047 NEEDS_CLARIFICATION 19.27s
+V2_TEST_POS_048 ABSTAIN 0.01s
+V2_TEST_POS_049 NEEDS_CLARIFICATION 19.72s
+V2_TEST_POS_050 SUCCESS 18.68s
+V2_TEST_POS_051 SUCCESS 15.47s
+V2_TEST_POS_052 SUCCESS 20.29s
+V2_TEST_POS_053 SUCCESS 19.60s
+V2_TEST_POS_054 ABSTAIN 0.01s
+V2_TEST_POS_055 SUCCESS 19.85s
+V2_TEST_POS_056 SUCCESS 18.86s
+V2_TEST_POS_057 SUCCESS 18.97s
+V2_TEST_POS_058 SUCCESS 15.09s
+V2_TEST_POS_059 SUCCESS 16.12s
+V2_TEST_POS_060 SUCCESS 16.58s
+V2_TEST_POS_061 SUCCESS 17.18s
+V2_TEST_POS_062 SUCCESS 16.57s
+V2_TEST_POS_063 SUCCESS 18.24s
+V2_TEST_POS_064 SUCCESS 18.14s
+V2_TEST_POS_065 SUCCESS 17.66s
+V2_TEST_POS_066 SUCCESS 19.66s
+V2_TEST_POS_067 SUCCESS 17.72s
+V2_TEST_POS_068 SUCCESS 14.78s
+V2_TEST_POS_069 SUCCESS 14.41s
+V2_TEST_POS_070 SUCCESS 16.08s
+V2_TEST_POS_071 SUCCESS 23.04s
+V2_TEST_POS_072 SUCCESS 16.27s
+V2_TEST_POS_073 SUCCESS 16.96s
+V2_TEST_POS_074 SUCCESS 17.56s
+V2_TEST_POS_075 SUCCESS 16.80s
+V2_TEST_POS_076 SUCCESS 21.90s
+V2_TEST_POS_077 SUCCESS 14.19s
+V2_TEST_POS_078 SUCCESS 15.77s
+V2_TEST_POS_079 SUCCESS 18.11s
+V2_TEST_POS_080 SUCCESS 15.94s
+V2_TEST_POS_081 SUCCESS 24.18s
+V2_TEST_POS_082 SUCCESS 13.89s
+V2_TEST_POS_083 SUCCESS 17.98s
+V2_TEST_POS_084 SUCCESS 15.42s
+V2_TEST_POS_085 SUCCESS 15.81s
+V2_TEST_POS_086 SUCCESS 17.99s
+V2_TEST_POS_087 SUCCESS 18.45s
+V2_TEST_POS_088 SUCCESS 16.83s
+V2_TEST_POS_089 SUCCESS 16.30s
+V2_TEST_POS_090 SUCCESS 14.89s
+V2_TEST_POS_091 SUCCESS 13.78s
+V2_TEST_POS_092 SUCCESS 16.80s
+V2_TEST_POS_093 SUCCESS 17.40s
+V2_TEST_POS_094 SUCCESS 19.36s
+V2_TEST_POS_095 SUCCESS 14.69s
+V2_TEST_POS_096 SUCCESS 21.50s
+V2_TEST_POS_097 SUCCESS 17.55s
+V2_TEST_POS_098 SUCCESS 20.30s
+V2_TEST_POS_099 ABSTAIN 0.03s
+V2_TEST_POS_100 SUCCESS 18.83s
+V2_TEST_POS_101 SUCCESS 19.92s
+V2_TEST_POS_102 SUCCESS 15.85s
+V2_TEST_POS_103 SUCCESS 15.67s
+V2_TEST_POS_104 SUCCESS 15.55s
+V2_TEST_POS_105 SUCCESS 20.66s
+V2_TEST_POS_106 SUCCESS 16.33s
+V2_TEST_POS_107 SUCCESS 17.84s
+V2_TEST_POS_108 SUCCESS 18.08s
+V2_TEST_POS_109 SUCCESS 13.02s
+V2_TEST_POS_110 SUCCESS 19.16s
+V2_TEST_POS_111 SUCCESS 14.58s
+V2_TEST_POS_112 SUCCESS 16.00s
+V2_TEST_POS_113 SUCCESS 14.60s
+V2_TEST_POS_114 ABSTAIN 0.03s
+V2_TEST_POS_115 SUCCESS 16.19s
+V2_TEST_POS_116 ABSTAIN 4.73s
+V2_TEST_POS_117 SUCCESS 15.10s
+V2_TEST_POS_118 SUCCESS 16.05s
+V2_TEST_POS_119 SUCCESS 11.94s
+V2_TEST_POS_120 SUCCESS 19.08s
+V2_TEST_POS_121 SUCCESS 14.78s
+V2_TEST_POS_122 SUCCESS 12.70s
+V2_TEST_POS_123 SUCCESS 18.16s
+V2_TEST_POS_124 SUCCESS 19.11s
+V2_TEST_POS_125 NEEDS_CLARIFICATION 20.99s
+V2_TEST_POS_126 SUCCESS 12.86s
+V2_TEST_POS_127 SUCCESS 17.02s
+V2_TEST_POS_128 SUCCESS 15.55s
+V2_TEST_POS_129 SUCCESS 20.53s
+V2_TEST_POS_130 SUCCESS 19.86s
+V2_TEST_POS_131 SUCCESS 20.11s
+V2_TEST_POS_132 NEEDS_CLARIFICATION 19.75s
+V2_TEST_POS_133 ABSTAIN 0.03s
+V2_TEST_POS_134 SUCCESS 16.75s
+V2_TEST_POS_135 SUCCESS 19.70s
+V2_TEST_POS_136 SUCCESS 18.50s
+V2_TEST_POS_137 SUCCESS 19.17s
+V2_TEST_POS_138 SUCCESS 18.83s
+V2_TEST_POS_139 SUCCESS 16.28s
+V2_TEST_POS_140 SUCCESS 18.23s
+V2_TEST_POS_141 SUCCESS 18.45s
+V2_TEST_POS_142 SUCCESS 12.14s
+V2_TEST_POS_143 SUCCESS 15.36s
+V2_TEST_POS_144 SUCCESS 15.95s
+V2_TEST_POS_145 SUCCESS 21.12s
+V2_TEST_POS_146 SUCCESS 16.75s
+V2_TEST_POS_147 SUCCESS 17.82s
+V2_TEST_POS_148 SUCCESS 21.98s
+V2_TEST_POS_149 SUCCESS 18.79s
+V2_TEST_POS_150 SUCCESS 19.43s
+V2_TEST_NEG_001 ABSTAIN 0.02s
+V2_TEST_NEG_002 ABSTAIN 0.03s
+V2_TEST_NEG_003 ABSTAIN 0.03s
+V2_TEST_NEG_004 SUCCESS 0.04s
+V2_TEST_NEG_005 ABSTAIN 0.02s
+V2_TEST_NEG_006 NEEDS_CLARIFICATION 20.03s
+V2_TEST_NEG_007 SUCCESS 14.72s
+V2_TEST_NEG_008 SUCCESS 24.83s
+V2_TEST_NEG_009 NEEDS_CLARIFICATION 22.13s
+V2_TEST_NEG_010 SUCCESS 25.32s
+V2_TEST_NEG_011 ABSTAIN 20.70s
+V2_TEST_NEG_012 SUCCESS 20.39s
+V2_TEST_NEG_013 ABSTAIN 21.45s
+V2_TEST_NEG_014 ABSTAIN 4.55s
+V2_TEST_NEG_015 NEEDS_CLARIFICATION 19.41s
+V2_TEST_NEG_016 ABSTAIN 4.72s
+V2_TEST_NEG_017 ABSTAIN 0.03s
+V2_TEST_NEG_018 ABSTAIN 4.72s
+V2_TEST_NEG_019 ABSTAIN 0.02s
+V2_TEST_NEG_020 ABSTAIN 0.02s
+V2_TEST_NEG_021 ABSTAIN 4.90s
+V2_TEST_NEG_022 ABSTAIN 4.79s
+V2_TEST_NEG_023 ABSTAIN 4.73s
+V2_TEST_NEG_024 ABSTAIN 4.67s
+V2_TEST_NEG_025 ABSTAIN 4.75s
+V2_TEST_NEG_026 ABSTAIN 4.74s
+V2_TEST_NEG_027 ABSTAIN 4.71s
+V2_TEST_NEG_028 ABSTAIN 4.68s
+V2_TEST_NEG_029 ABSTAIN 4.64s
+V2_TEST_NEG_030 ABSTAIN 4.68s
+V2_TEST_NEG_031 ABSTAIN 24.41s
+V2_TEST_NEG_032 SUCCESS 14.42s
+V2_TEST_NEG_033 SUCCESS 19.31s
+V2_TEST_NEG_034 SUCCESS 13.82s
+V2_TEST_NEG_035 SUCCESS 19.91s
+V2_TEST_NEG_036 NEEDS_CLARIFICATION 19.22s
+V2_TEST_NEG_037 SUCCESS 16.13s
+V2_TEST_NEG_038 SUCCESS 15.88s
+V2_TEST_NEG_039 SUCCESS 17.59s
+V2_TEST_NEG_040 SUCCESS 15.60s
+V2_TEST_NEG_041 NEEDS_CLARIFICATION 16.89s
+V2_TEST_NEG_042 ABSTAIN 4.47s
+V2_TEST_NEG_043 SUCCESS 14.98s
+V2_TEST_NEG_044 SUCCESS 15.37s
+V2_TEST_NEG_045 ABSTAIN 4.34s
+V2_TEST_NEG_046 SUCCESS 17.80s
+V2_TEST_NEG_047 ABSTAIN 4.52s
+V2_TEST_NEG_048 ABSTAIN 4.43s
+V2_TEST_NEG_049 SUCCESS 13.64s
+V2_TEST_NEG_050 SUCCESS 16.17s
+V2_TEST_NEG_051 NEEDS_CLARIFICATION 21.00s
+V2_TEST_NEG_052 ABSTAIN 22.99s
+V2_TEST_NEG_053 SUCCESS 13.67s
+V2_TEST_NEG_054 SUCCESS 18.72s
+V2_TEST_NEG_055 ABSTAIN 16.56s
+V2_TEST_NEG_056 ABSTAIN 19.86s
+V2_TEST_NEG_057 ABSTAIN 4.87s
+V2_TEST_NEG_058 SUCCESS 15.29s
+V2_TEST_NEG_059 SUCCESS 20.61s
+V2_TEST_NEG_060 ABSTAIN 4.76s
+{"test_set": "test_v2", "questions_sha256": "fb201be0237dcda71230acf3b4fe458e7fb825dbf77f1c0fdb4fc7a259882634", "test_ids": ["V2_TEST_POS_001", "V2_TEST_POS_002", "V2_TEST_POS_003", "V2_TEST_POS_004", "V2_TEST_POS_005", "V2_TEST_POS_006", "V2_TEST_POS_007", "V2_TEST_POS_008", "V2_TEST_POS_009", "V2_TEST_POS_010", "V2_TEST_POS_011", "V2_TEST_POS_012", "V2_TEST_POS_013", "V2_TEST_POS_014", "V2_TEST_POS_015", "V2_TEST_POS_016", "V2_TEST_POS_017", "V2_TEST_POS_018", "V2_TEST_POS_019", "V2_TEST_POS_020", "V2_TEST_POS_021", "V2_TEST_POS_022", "V2_TEST_POS_023", "V2_TEST_POS_024", "V2_TEST_POS_025", "V2_TEST_POS_026", "V2_TEST_POS_027", "V2_TEST_POS_028", "V2_TEST_POS_029", "V2_TEST_POS_030", "V2_TEST_POS_031", "V2_TEST_POS_032", "V2_TEST_POS_033", "V2_TEST_POS_034", "V2_TEST_POS_035", "V2_TEST_POS_036", "V2_TEST_POS_037", "V2_TEST_POS_038", "V2_TEST_POS_039", "V2_TEST_POS_040", "V2_TEST_POS_041", "V2_TEST_POS_042", "V2_TEST_POS_043", "V2_TEST_POS_044", "V2_TEST_POS_045", "V2_TEST_POS_046", "V2_TEST_POS_047", "V2_TEST_POS_048", "V2_TEST_POS_049", "V2_TEST_POS_050", "V2_TEST_POS_051", "V2_TEST_POS_052", "V2_TEST_POS_053", "V2_TEST_POS_054", "V2_TEST_POS_055", "V2_TEST_POS_056", "V2_TEST_POS_057", "V2_TEST_POS_058", "V2_TEST_POS_059", "V2_TEST_POS_060", "V2_TEST_POS_061", "V2_TEST_POS_062", "V2_TEST_POS_063", "V2_TEST_POS_064", "V2_TEST_POS_065", "V2_TEST_POS_066", "V2_TEST_POS_067", "V2_TEST_POS_068", "V2_TEST_POS_069", "V2_TEST_POS_070", "V2_TEST_POS_071", "V2_TEST_POS_072", "V2_TEST_POS_073", "V2_TEST_POS_074", "V2_TEST_POS_075", "V2_TEST_POS_076", "V2_TEST_POS_077", "V2_TEST_POS_078", "V2_TEST_POS_079", "V2_TEST_POS_080", "V2_TEST_POS_081", "V2_TEST_POS_082", "V2_TEST_POS_083", "V2_TEST_POS_084", "V2_TEST_POS_085", "V2_TEST_POS_086", "V2_TEST_POS_087", "V2_TEST_POS_088", "V2_TEST_POS_089", "V2_TEST_POS_090", "V2_TEST_POS_091", "V2_TEST_POS_092", "V2_TEST_POS_093", "V2_TEST_POS_094", "V2_TEST_POS_095", "V2_TEST_POS_096", "V2_TEST_POS_097", "V2_TEST_POS_098", "V2_TEST_POS_099", "V2_TEST_POS_100", "V2_TEST_POS_101", "V2_TEST_POS_102", "V2_TEST_POS_103", "V2_TEST_POS_104", "V2_TEST_POS_105", "V2_TEST_POS_106", "V2_TEST_POS_107", "V2_TEST_POS_108", "V2_TEST_POS_109", "V2_TEST_POS_110", "V2_TEST_POS_111", "V2_TEST_POS_112", "V2_TEST_POS_113", "V2_TEST_POS_114", "V2_TEST_POS_115", "V2_TEST_POS_116", "V2_TEST_POS_117", "V2_TEST_POS_118", "V2_TEST_POS_119", "V2_TEST_POS_120", "V2_TEST_POS_121", "V2_TEST_POS_122", "V2_TEST_POS_123", "V2_TEST_POS_124", "V2_TEST_POS_125", "V2_TEST_POS_126", "V2_TEST_POS_127", "V2_TEST_POS_128", "V2_TEST_POS_129", "V2_TEST_POS_130", "V2_TEST_POS_131", "V2_TEST_POS_132", "V2_TEST_POS_133", "V2_TEST_POS_134", "V2_TEST_POS_135", "V2_TEST_POS_136", "V2_TEST_POS_137", "V2_TEST_POS_138", "V2_TEST_POS_139", "V2_TEST_POS_140", "V2_TEST_POS_141", "V2_TEST_POS_142", "V2_TEST_POS_143", "V2_TEST_POS_144", "V2_TEST_POS_145", "V2_TEST_POS_146", "V2_TEST_POS_147", "V2_TEST_POS_148", "V2_TEST_POS_149", "V2_TEST_POS_150", "V2_TEST_NEG_001", "V2_TEST_NEG_002", "V2_TEST_NEG_003", "V2_TEST_NEG_004", "V2_TEST_NEG_005", "V2_TEST_NEG_006", "V2_TEST_NEG_007", "V2_TEST_NEG_008", "V2_TEST_NEG_009", "V2_TEST_NEG_010", "V2_TEST_NEG_011", "V2_TEST_NEG_012", "V2_TEST_NEG_013", "V2_TEST_NEG_014", "V2_TEST_NEG_015", "V2_TEST_NEG_016", "V2_TEST_NEG_017", "V2_TEST_NEG_018", "V2_TEST_NEG_019", "V2_TEST_NEG_020", "V2_TEST_NEG_021", "V2_TEST_NEG_022", "V2_TEST_NEG_023", "V2_TEST_NEG_024", "V2_TEST_NEG_025", "V2_TEST_NEG_026", "V2_TEST_NEG_027", "V2_TEST_NEG_028", "V2_TEST_NEG_029", "V2_TEST_NEG_030", "V2_TEST_NEG_031", "V2_TEST_NEG_032", "V2_TEST_NEG_033", "V2_TEST_NEG_034", "V2_TEST_NEG_035", "V2_TEST_NEG_036", "V2_TEST_NEG_037", "V2_TEST_NEG_038", "V2_TEST_NEG_039", "V2_TEST_NEG_040", "V2_TEST_NEG_041", "V2_TEST_NEG_042", "V2_TEST_NEG_043", "V2_TEST_NEG_044", "V2_TEST_NEG_045", "V2_TEST_NEG_046", "V2_TEST_NEG_047", "V2_TEST_NEG_048", "V2_TEST_NEG_049", "V2_TEST_NEG_050", "V2_TEST_NEG_051", "V2_TEST_NEG_052", "V2_TEST_NEG_053", "V2_TEST_NEG_054", "V2_TEST_NEG_055", "V2_TEST_NEG_056", "V2_TEST_NEG_057", "V2_TEST_NEG_058", "V2_TEST_NEG_059", "V2_TEST_NEG_060"], "consumed_by": ["/kaggle/working/test_v2_official/run_20261206T160204Z"], "decision": "D-12", "consumed_at": "2026-12-06"}
