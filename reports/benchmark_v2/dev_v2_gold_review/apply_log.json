@@ -1,0 +1,57 @@
+{
+  "summary": {
+    "rows": 360,
+    "rows_with_content_change": 136,
+    "field_changes": {
+      "reference_answer": 67,
+      "gold_citations": 87,
+      "question": 9,
+      "as_of_date": 4,
+      "domain_group": 1,
+      "reasoning_type": 2,
+      "rationale": 4
+    },
+    "source_counts": {
+      "suggestion": 49,
+      "clause_refine": 105,
+      "fix": 52
+    },
+    "log_counts": {
+      "refine_skipped_clause_missing": 8,
+      "final_citation_clause_missing": 2,
+      "add_citation_skipped": 1,
+      "suggestion_no_change": 10
+    }
+  },
+  "log": {
+    "refine_skipped_clause_missing": [
+      "V2_DEV_POS_022 753vbhnbtp Đ2 K2",
+      "V2_DEV_POS_047 401vbhnbtp Đ24 K2",
+      "V2_DEV_POS_049 401vbhnbtp Đ39 K2",
+      "V2_DEV_POS_050 401vbhnbtp Đ45 K2",
+      "V2_DEV_POS_100 410vbhnbtp Đ8 K2",
+      "V2_DEV_POS_101 3845vbhnbtp Đ4 K4",
+      "V2_DEV_POS_116 410vbhnbtp Đ30 K2",
+      "V2_DEV_POS_152 6545vbhnbtp Đ61 K2"
+    ],
+    "final_citation_clause_missing": [
+      "V2_DEV_POS_035 44lctn Đ420 K2",
+      "V2_DEV_POS_273 44lcthdnn8 Đ22 K3"
+    ],
+    "add_citation_skipped": [
+      "V2_DEV_POS_047 401vbhnbtp Đ24 K3 (clause_missing)"
+    ],
+    "suggestion_no_change": [
+      "V2_DEV_POS_053",
+      "V2_DEV_POS_054",
+      "V2_DEV_POS_055",
+      "V2_DEV_POS_056",
+      "V2_DEV_POS_057",
+      "V2_DEV_POS_058",
+      "V2_DEV_POS_063",
+      "V2_DEV_POS_075",
+      "V2_DEV_POS_076",
+      "V2_DEV_POS_135"
+    ]
+  }
+}
