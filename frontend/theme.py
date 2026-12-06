@@ -9,9 +9,13 @@ from frontend.config import APP_NAME
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 ASSISTANT_LOGO = ASSETS_DIR / "legal-assistant-logo.png"
+ASSISTANT_THEME_LOGOS = {
+    "Spring": ASSETS_DIR / "legal-assistant-logo-rose.png",
+    "Dark": ASSETS_DIR / "legal-assistant-logo-gold.png",
+}
 SPRING_HEADER_ART = ASSETS_DIR / "spring-panorama.png"
 WINTER_HEADER_ART = ASSETS_DIR / "winter-panorama.png"
-WINTER_BACKGROUND_ART = ASSETS_DIR / "winter-background.jpg"
+WINTER_BACKGROUND_ART = ASSETS_DIR / "glacier-background.png"
 WINTER_BACKGROUND_COLOR = "#373F6B"
 THEME_LABELS = {
     "Light": "Azure Daylight",
@@ -63,7 +67,8 @@ def render_theme_picker(*, landing: bool = False) -> str:
                 gap="xsmall",
                 key="landing_brand",
             ):
-                st.image(ASSISTANT_LOGO, width=44)
+                active_theme = st.session_state.get("season_theme", "Light")
+                st.image(ASSISTANT_THEME_LOGOS.get(active_theme, ASSISTANT_LOGO), width=44)
                 st.markdown(f"**{APP_NAME}**", width="content")
         else:
             st.markdown("Theme")
@@ -127,9 +132,17 @@ def apply_theme(theme: str) -> None:
         background_image = b64encode(WINTER_BACKGROUND_ART.read_bytes()).decode("ascii")
         st.html(f"""
             <style>
+                [data-testid="stApp"] [data-testid="stMain"] {{
+                    background-color: {WINTER_BACKGROUND_COLOR};
+                    background-image: url("data:image/png;base64,{background_image}");
+                    background-position: center bottom;
+                    background-size: cover;
+                    background-repeat: no-repeat;
+                }}
                 [data-testid="stApp"] {{
                     --legalrag-panel-bg: #FCFDFF;
                     --legalrag-panel-border: #C5C5FC;
+                    --legalrag-composer-bg: transparent;
                     --season-button-bg: #E8EFF9;
                     --season-button-text: #252C50;
                 }}
@@ -142,12 +155,54 @@ def apply_theme(theme: str) -> None:
                     background-color: var(--season-control-mark);
                     border-color: var(--season-control-bg);
                 }}
-                [data-testid="stApp"] [data-testid="stMain"] {{
+                .st-key-qa_intro h1 {{
+                    color: #FCFDFF;
+                }}
+                .st-key-qa_content [data-testid="stChatMessage"]:has(
+                    [data-testid="stChatMessageAvatarUser"]
+                ) {{
+                    background-color: #424F7C;
+                    color: #FCFDFF;
+                }}
+                .st-key-qa_content [data-testid="stChatMessage"]:has(
+                    [data-testid="stChatMessageAvatarUser"]
+                ) :is([data-testid="stText"], [data-testid="stText"] *) {{
+                    color: #FCFDFF;
+                }}
+                .st-key-qa_composer [data-testid="stChatInput"] {{
+                    background-color: transparent;
+                }}
+                .st-key-qa_composer [data-testid="stCaptionContainer"] p {{
+                    display: inline-block;
+                    padding: .15rem .45rem;
+                    border-radius: .4rem;
                     background-color: {WINTER_BACKGROUND_COLOR};
-                    background-image: url("data:image/jpeg;base64,{background_image}");
-                    background-position: center bottom;
-                    background-size: cover;
-                    background-repeat: no-repeat;
+                    color: #FCFDFF;
+                }}
+                .st-key-qa_content [data-testid="stChatMessage"]:has(
+                    [data-testid="stChatMessageAvatarImage"]
+                ) :is(
+                    [data-testid="stMarkdownContainer"], [data-testid="stMarkdownContainer"] :is(strong, em),
+                    [data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] :is(p, li, em),
+                    .qa-response-meta
+                ):not([data-testid="stExpander"] *, [data-testid="stAlert"] *, button *) {{
+                    color: #FCFDFF;
+                    text-shadow: 0 1px 3px #151B36;
+                }}
+                .st-key-qa_content [class*="st-key-citation_"] button:not(:disabled) {{
+                    border-color: #8193C1;
+                    background-color: #424F7C;
+                    color: #FCFDFF;
+                }}
+                .st-key-qa_content [class*="st-key-citation_"] button:not(:disabled):hover {{
+                    background-color: #52638E;
+                }}
+                .st-key-qa_content [data-testid="stChatMessage"] [data-testid="stExpander"] {{
+                    background-color: var(--legalrag-panel-bg);
+                    border-radius: .75rem;
+                }}
+                .st-key-qa_content [data-testid="stExpander"] [data-testid="stCaptionContainer"] p {{
+                    color: #4C5570;
                 }}
                 [data-testid="stHeader"],
                 [data-testid="stSidebar"] {{

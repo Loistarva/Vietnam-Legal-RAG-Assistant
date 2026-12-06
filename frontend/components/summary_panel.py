@@ -1,11 +1,13 @@
 """HTTP-only summary tab. No provider, parser, or business QA in frontend."""
-import hashlib
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit, urlunsplit
 
 import requests
 import streamlit as st
+
+_SUMMARY_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="summary")
 
 LABELS = {"facts": "Tình tiết", "legal_issues": "Vấn đề pháp lý", "arguments": "Lập luận các bên",
           "court_reasoning": "Nhận định của Tòa", "decision": "Quyết định"}
@@ -107,42 +109,108 @@ def _resolve_upload_file_spec(upload) -> tuple[str, str]:
     return ("judgment.txt", "text/plain; charset=utf-8")
 
 
+def _clear_summary_document() -> None:
+    st.session_state.pop("summary_document", None)
+    _reset_summary()
+
+
+def _reset_summary() -> None:
+    job = st.session_state.pop("summary_job", None)
+    if job is not None:
+        job.cancel()
+    st.session_state.pop("summary_result", None)
+    st.session_state.pop("summary_failure", None)
+
+
+def _summary_upload_changed() -> None:
+    if st.session_state.get("summary_upload") is None:
+        _clear_summary_document()
+
+
+def _start_summary(config, api_url, request_file) -> None:
+    if st.session_state.get("summary_job") is not None:
+        return
+    _reset_summary()
+    try:
+        timeout = float(os.getenv("LEGAL_RAG_SUMMARY_TIMEOUT_SECONDS", "960"))
+    except ValueError:
+        st.session_state.summary_failure = "Không nhận được phản hồi hợp lệ từ API."
+        return
+    st.session_state.summary_job = _SUMMARY_EXECUTOR.submit(
+        requests.post, _resolve_summary_api_url(config, api_url=api_url),
+        files={"file": request_file}, data={"include_sources": "true"},
+        headers={"X-API-Key": config.api_key}, timeout=timeout,
+    )
+
+
+def _collect_summary_response(job) -> None:
+    try:
+        response = job.result()
+        if response.status_code != 200:
+            try:
+                error = response.json()
+            except ValueError:
+                error = {}
+            code = error.get("error_code") if isinstance(error, dict) else None
+            st.session_state.summary_failure = ({"error_code": code}, response.status_code)
+        else:
+            payload = response.json()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid response")
+            st.session_state.summary_result = payload
+    except requests.Timeout:
+        st.session_state.summary_failure = "Hết thời gian chờ. Backend có thể vẫn đang xử lý; không tự động gửi lại."
+    except (requests.RequestException, ValueError, TypeError):
+        st.session_state.summary_failure = "Không nhận được phản hồi hợp lệ từ API."
+
+
+@st.fragment(run_every=1)
+def _poll_summary_response() -> None:
+    job = st.session_state.get("summary_job")
+    if job is not None and job.done():
+        st.session_state.pop("summary_job")
+        _collect_summary_response(job)
+        st.rerun()
+    st.info("Đang tóm tắt và kiểm chứng bản án…")
+
+
 def render_summary_tab(config, api_url: str | None = None):
     st.write("Tải lên một bản án PDF có văn bản hoặc TXT UTF-8. PDF scan chưa được hỗ trợ.")
     st.caption("Không tải dữ liệu chưa được phép xử lý. Mỗi lần bấm sẽ tạo một yêu cầu mới.")
-    upload = st.file_uploader("Bản án", type=["pdf", "txt"], key="summary_upload")
-    if upload is None:
-        st.session_state.pop("summary_result", None)
-        st.session_state.pop("summary_file_hash", None)
-        return
-    data = upload.getvalue()
-    digest = hashlib.sha256(data).hexdigest()
-    if st.session_state.get("summary_file_hash") != digest:
-        st.session_state.pop("summary_result", None)
-        st.session_state.summary_file_hash = digest
-    if st.button("Tóm tắt bản án", key="summary_submit"):
-        st.session_state.pop("summary_result", None)
-        url = _resolve_summary_api_url(config, api_url=api_url)
+    upload = st.file_uploader(
+        "Bản án", type=["pdf", "txt"], key="summary_upload", on_change=_summary_upload_changed
+    )
+    if upload is not None:
         filename, content_type = _resolve_upload_file_spec(upload)
-        try:
-            with st.spinner("Đang tóm tắt và kiểm chứng bản án…"):
-                response = requests.post(url, files={"file": (filename, data, content_type)},
-                                         data={"include_sources": "true"}, headers={"X-API-Key": config.api_key},
-                                         timeout=float(os.getenv("LEGAL_RAG_SUMMARY_TIMEOUT_SECONDS", "960")))
-                if response.status_code != 200:
-                    try:
-                        error = response.json()
-                    except ValueError:
-                        error = {}
-                    render_api_error(error, response.status_code)
-                else:
-                    payload = response.json()
-                    if not isinstance(payload, dict):
-                        raise ValueError("Invalid response")
-                    st.session_state.summary_result = payload
-        except requests.Timeout:
-            st.error("Hết thời gian chờ. Backend có thể vẫn đang xử lý; không tự động gửi lại.")
-        except (requests.RequestException, ValueError, TypeError):
-            st.error("Không nhận được phản hồi hợp lệ từ API.")
+        document = (upload.name, (filename, upload.getvalue(), content_type))
+        if st.session_state.get("summary_document") != document:
+            _reset_summary()
+            st.session_state.summary_document = document
+
+    document = st.session_state.get("summary_document")
+    if document is None:
+        return
+    original_name, request_file = document
+    if upload is None:
+        st.caption(f"Tệp đang dùng: {original_name}")
+        st.button("Bỏ tệp đang dùng", key="summary_remove", on_click=_clear_summary_document)
+
+    job = st.session_state.get("summary_job")
+    if job is not None and job.done():
+        st.session_state.pop("summary_job")
+        _collect_summary_response(job)
+        job = None
+
+    st.button(
+        "Tóm tắt bản án", key="summary_submit", disabled=job is not None,
+        on_click=_start_summary, args=(config, api_url, request_file),
+    )
+    if job is not None:
+        _poll_summary_response()
+    failure = st.session_state.get("summary_failure")
+    if isinstance(failure, tuple):
+        render_api_error(*failure)
+    elif failure:
+        st.error(failure)
     if st.session_state.get("summary_result"):
         render_summary(st.session_state.summary_result)

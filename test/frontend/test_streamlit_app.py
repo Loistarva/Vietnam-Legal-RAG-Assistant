@@ -1,4 +1,6 @@
+from datetime import date
 from pathlib import Path
+from threading import Event
 from unittest.mock import Mock
 
 import pytest
@@ -6,6 +8,7 @@ import requests
 from streamlit.testing.v1 import AppTest
 
 from frontend import api_client
+from frontend.components import summary_panel
 from frontend.streamlit_app import FALLBACK_DISCLAIMER
 
 
@@ -72,9 +75,13 @@ def test_landing_round_trip_preserves_cloud_conversation(monkeypatch):
     app = open_workspace()
     app.radio[0].set_value("API").run()
     app.radio[1].set_value("Cloud").run()
+    day = date(2020, 1, 1)
+    app.sidebar.checkbox[0].check().run()
+    app.sidebar.date_input[0].set_value(day).run()
     app.chat_input[0].set_value("First question").run()
     assert not app.exception
     assert app.session_state["session_id"] == "cloud-session"
+    assert api_ask.call_args.kwargs["as_of_date"] == day.isoformat()
 
     app.sidebar.button(key="return_to_legal_landing").click().run()
     assert not app.radio
@@ -83,6 +90,8 @@ def test_landing_round_trip_preserves_cloud_conversation(monkeypatch):
     assert not app.exception
     assert [radio.value for radio in app.radio] == ["API", "Cloud"]
     assert app.session_state["session_id"] == "cloud-session"
+    assert app.sidebar.checkbox[0].value
+    assert app.sidebar.date_input[0].value == day
     assert len(app.chat_message) == 2
     app.chat_input[0].set_value("Follow-up question").run()
 
@@ -91,6 +100,86 @@ def test_landing_round_trip_preserves_cloud_conversation(monkeypatch):
     assert api_ask.call_args.args == ("Follow-up question",)
     assert api_ask.call_args.kwargs["api_url"] == cloud_url
     assert api_ask.call_args.kwargs["session_id"] == "cloud-session"
+    assert api_ask.call_args.kwargs["as_of_date"] == day.isoformat()
+
+
+def test_summary_document_and_result_survive_switching_workspace_modes(monkeypatch):
+    response = Mock(status_code=200)
+    response.json.return_value = {"status": "PASS", "request_id": "summary-1", "summary": {}}
+    post = Mock(return_value=response)
+    monkeypatch.setattr(summary_panel.requests, "post", post)
+    app = open_workspace()
+    mode_key = "workspace_mode"
+    app.sidebar.selectbox(key=mode_key).select("Tóm tắt bản án").run()
+    app.file_uploader[0].set_value(("case.txt", b"Judgment", "text/plain")).run()
+    submit_summary(app)
+    assert not app.exception
+    assert "Mã yêu cầu: summary-1" in [caption.value for caption in app.caption]
+
+    app.sidebar.selectbox(key=mode_key).select("Hỏi đáp pháp luật").run()
+    assert not app.file_uploader
+    app.sidebar.selectbox(key=mode_key).select("Tóm tắt bản án").run()
+
+    assert not app.exception
+    assert any("case.txt" in caption.value for caption in app.caption)
+    assert "Mã yêu cầu: summary-1" in [caption.value for caption in app.caption]
+    post.assert_called_once()
+
+    submit_summary(app)
+    assert post.call_count == 2
+    assert post.call_args.kwargs["files"]["file"] == ("judgment.txt", b"Judgment", "text/plain; charset=utf-8")
+
+    app.file_uploader[0].set_value(("other.txt", b"Other judgment", "text/plain")).run()
+    assert "summary_result" not in app.session_state
+    submit_summary(app)
+    assert post.call_args.kwargs["files"]["file"][1] == b"Other judgment"
+    app.file_uploader[0].clear().run()
+    assert not app.exception
+    assert "summary_result" not in app.session_state
+    assert not any(button.key == "summary_submit" for button in app.button)
+
+
+def submit_summary(app):
+    app.button(key="summary_submit").click().run()
+    if "summary_job" in app.session_state:
+        app.session_state["summary_job"].result(timeout=5)
+        app.run()
+
+
+def test_summary_finishes_after_theme_change(monkeypatch):
+    started, release = Event(), Event()
+    response = Mock(status_code=200)
+    response.json.return_value = {"status": "PASS", "request_id": "theme-summary", "summary": {}}
+
+    def delayed_post(*args, **kwargs):
+        started.set()
+        assert release.wait(timeout=10)
+        return response
+
+    post = Mock(side_effect=delayed_post)
+    monkeypatch.setattr(summary_panel.requests, "post", post)
+    app = open_workspace()
+    app.sidebar.selectbox(key="workspace_mode").select("Tóm tắt bản án").run()
+    app.file_uploader[0].set_value(("case.txt", b"Judgment", "text/plain")).run()
+
+    try:
+        app.button(key="summary_submit").click().run()
+        assert started.wait(timeout=5)
+        job = app.session_state["summary_job"]
+        app.selectbox(key="season_theme").select("Dark").run()
+        assert not app.exception
+        assert app.session_state["summary_job"] is job
+        assert app.button(key="summary_submit").proto.disabled
+        assert any("Đang tóm tắt" in item.value for item in app.info)
+    finally:
+        release.set()
+
+    job.result(timeout=5)
+    app.run()
+    assert not app.exception
+    assert not app.button(key="summary_submit").proto.disabled
+    assert "Mã yêu cầu: theme-summary" in [caption.value for caption in app.caption]
+    post.assert_called_once()
 
 
 @pytest.mark.req("IR1.7-AC1")

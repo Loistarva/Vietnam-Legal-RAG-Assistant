@@ -27,7 +27,7 @@ from frontend.components.evidence_panel import (  # noqa: E402
 from frontend.config import APP_NAME, MAX_AS_OF_DATE, MIN_AS_OF_DATE, load_config  # noqa: E402
 from frontend.landing import render_landing, render_page_transition, render_return_button  # noqa: E402
 from frontend.mock_api import ask as mock_ask  # noqa: E402
-from frontend.theme import ASSISTANT_LOGO, apply_theme, render_theme_picker  # noqa: E402
+from frontend.theme import ASSISTANT_LOGO, ASSISTANT_THEME_LOGOS, apply_theme, render_theme_picker  # noqa: E402
 
 
 STATUS_LABELS = {
@@ -132,37 +132,53 @@ def _save_conversation() -> None:
     if conversation_id is None:
         conversation_id = _new_id("chat")
         st.session_state.conversation_id = conversation_id
+    connection = st.session_state.session_connection
+    st.session_state.setdefault("active_conversations", {})[connection] = conversation_id
     previous = conversations.get(conversation_id)
     if previous and len(previous["messages"]) == len(messages):
         return
     title = " ".join(messages[0]["content"].split())
     conversations[conversation_id] = {
-        "title": f"{title[:67]}…" if len(title) > 68 else title,
+        "title": title,
         "messages": messages.copy(),
         "session_id": st.session_state.get("session_id"),
-        "connection": st.session_state.get("session_connection"),
-        "api_environment": st.session_state.get("saved_api_environment", "Local"),
+        "connection": connection,
     }
 
 
-def _open_conversation(conversation_id: str) -> None:
+def _history_connection(conversation: dict) -> tuple:
+    connection = conversation["connection"]
+    if len(connection) == 2:
+        mode, url = connection
+        environment = conversation.get("api_environment", "Local") if mode == "API" else None
+        return mode, url, environment
+    return connection
+
+
+def _restore_conversation(conversation_id: str) -> None:
     conversation = st.session_state.conversations[conversation_id]
     st.session_state.conversation_id = conversation_id
     st.session_state.messages = conversation["messages"].copy()
-    st.session_state.session_connection = conversation["connection"]
-    st.session_state.saved_response_source = conversation["connection"][0]
-    st.session_state.saved_api_environment = conversation["api_environment"]
     session_id = conversation["session_id"]
     if session_id:
         st.session_state.session_id = session_id
     else:
         st.session_state.pop("session_id", None)
+
+
+def _open_conversation(conversation_id: str) -> None:
+    _restore_conversation(conversation_id)
     st.session_state.workspace_mode = "Hỏi đáp pháp luật"
 
 
 def _render_conversation_history() -> None:
     st.subheader("Lịch sử hỏi đáp")
-    conversations = st.session_state.get("conversations", {})
+    connection = st.session_state.session_connection
+    conversations = {
+        conversation_id: conversation
+        for conversation_id, conversation in st.session_state.get("conversations", {}).items()
+        if _history_connection(conversation) == connection
+    }
     if not conversations:
         st.caption("Chưa có cuộc trò chuyện nào.")
         return
@@ -313,7 +329,7 @@ def main() -> None:
                     z-index: 2;
                     margin-top: auto;
                     padding-block: 0.5rem;
-                    background-color: var(--legalrag-panel-bg, var(--background-color));
+                    background-color: var(--legalrag-composer-bg, var(--legalrag-panel-bg, var(--background-color)));
                 }
                 .st-key-qa_composer [data-testid="stChatInput"] > div {
                     --composer-accent: var(--season-accent, #08658b);
@@ -405,10 +421,35 @@ def main() -> None:
                 .st-key-return_to_legal_landing button:active {
                     color: #a32233;
                 }
+                .st-key-sidebar_brand {
+                    padding-block: .35rem .6rem;
+                }
+                .st-key-sidebar_brand [data-testid="stMarkdownContainer"] {
+                    max-width: 10rem;
+                    font-size: 1rem;
+                    line-height: 1.2;
+                    letter-spacing: .025em;
+                    text-transform: uppercase;
+                }
                 .st-key-conversation_history [data-testid="stButton"] button {
                     justify-content: flex-start;
                     text-align: start;
+                    min-width: 0;
+                    padding-inline-start: .25rem;
                     color: var(--season-button-bg, var(--season-text-color, currentColor));
+                }
+                .st-key-conversation_history button > :has([data-testid="stMarkdownContainer"]),
+                .st-key-conversation_history button [data-testid="stMarkdownContainer"] {
+                    flex: 1 1 auto;
+                    min-width: 0;
+                    overflow: hidden;
+                    text-align: start;
+                }
+                .st-key-conversation_history button [data-testid="stMarkdownContainer"] p {
+                    overflow: hidden;
+                    text-align: start;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
                 }
                 .st-key-conversation_history [data-testid="stButton"] button:hover {
                     background-color: color-mix(in srgb, currentColor 10%, transparent);
@@ -429,9 +470,21 @@ def main() -> None:
         </style>
     """)
     apply_theme(theme)
+    assistant_logo = ASSISTANT_THEME_LOGOS.get(theme, ASSISTANT_LOGO)
     with st.sidebar:
         render_return_button()
+        with st.container(
+            horizontal=True,
+            horizontal_alignment="center",
+            vertical_alignment="center",
+            gap="xsmall",
+            key="sidebar_brand",
+        ):
+            st.image(assistant_logo, width=64)
+            st.markdown(f"**{APP_NAME}**", width="content")
         if st.button("Cuộc trò chuyện mới", type="primary", width="stretch"):
+            active_conversations = st.session_state.get("active_conversations", {})
+            active_conversations.pop(st.session_state.get("session_connection"), None)
             st.session_state.pop("session_id", None)
             st.session_state.pop("conversation_id", None)
             st.session_state.messages = []
@@ -448,7 +501,7 @@ def main() -> None:
     with st.container(key="workspace_panel"):
         if workspace_mode == "Hỏi đáp pháp luật":
             with st.container(key="qa_content"):
-                render_qa(config, mode, api_url, missing_cloud_url, selected_date)
+                render_qa(config, mode, api_url, missing_cloud_url, selected_date, assistant_logo)
         else:
             from frontend.components.summary_panel import render_summary_tab
 
@@ -459,7 +512,7 @@ def main() -> None:
         _render_conversation_history()
 
 
-def _save_connection_selection(key: str) -> None:
+def _save_widget_selection(key: str) -> None:
     st.session_state[f"saved_{key}"] = st.session_state[key]
 
 
@@ -471,7 +524,7 @@ def render_connection_settings(config):
         "Nguồn phản hồi",
         ["Demo (mock)", "API"],
         key="response_source",
-        on_change=_save_connection_selection,
+        on_change=_save_widget_selection,
         args=("response_source",),
     )
     api_environment = "Local"
@@ -481,17 +534,13 @@ def render_connection_settings(config):
             "Môi trường API",
             ["Local", "Cloud"],
             key="api_environment",
-            on_change=_save_connection_selection,
+            on_change=_save_widget_selection,
             args=("api_environment",),
         )
-    else:
-        st.session_state.pop("saved_api_environment", None)
     api_url = config.cloud_api_url if api_environment == "Cloud" else config.local_api_url
     missing_cloud_url = mode == "API" and api_environment == "Cloud" and not api_url
-    connection = (mode, api_url if mode == "API" else config.mock_url)
-    if st.session_state.get("session_connection") != connection:
-        st.session_state.pop("session_id", None)
-        st.session_state.session_connection = connection
+    connection = (mode, api_url, api_environment) if mode == "API" else (mode, config.mock_url, None)
+    _switch_chat_connection(connection)
     if missing_cloud_url:
         st.warning("Chưa cấu hình LEGAL_RAG_CLOUD_API_URL cho API Cloud.")
     if mode == "Demo (mock)":
@@ -499,30 +548,59 @@ def render_connection_settings(config):
     return mode, api_url, missing_cloud_url
 
 
+def _switch_chat_connection(connection: tuple) -> None:
+    previous = st.session_state.get("session_connection")
+    if previous == connection:
+        return
+    active_conversations = st.session_state.setdefault("active_conversations", {})
+    current = st.session_state.get("conversation_id")
+    conversations = st.session_state.get("conversations", {})
+    # Preserve the open conversation from sessions created before histories were split.
+    if current in conversations:
+        active_conversations[_history_connection(conversations[current])] = current
+    st.session_state.session_connection = connection
+    target = active_conversations.get(connection)
+    if target in conversations:
+        _restore_conversation(target)
+    else:
+        st.session_state.pop("session_id", None)
+        st.session_state.pop("conversation_id", None)
+        st.session_state.messages = []
+
+
 def render_date_settings() -> date | None:
     st.markdown("**Thời điểm áp dụng pháp luật**")
-    use_selected_date = st.checkbox("Tự chọn ngày tra cứu", value=False)
+    st.session_state.use_selected_date = st.session_state.get("saved_use_selected_date", False)
+    use_selected_date = st.checkbox(
+        "Tự chọn ngày tra cứu",
+        key="use_selected_date",
+        on_change=_save_widget_selection,
+        args=("use_selected_date",),
+    )
     if use_selected_date:
+        st.session_state.selected_date = st.session_state.get("saved_selected_date", date.today())
         return st.date_input(
             "Chọn ngày áp dụng pháp luật",
-            value=date.today(),
             min_value=MIN_AS_OF_DATE,
             max_value=MAX_AS_OF_DATE,
+            key="selected_date",
+            on_change=_save_widget_selection,
+            args=("selected_date",),
         )
     st.caption("API sẽ xác định ngày áp dụng và trả về nguồn ngày.")
     return None
 
 
-def render_qa(config, mode, api_url, missing_cloud_url, selected_date) -> None:
+def render_qa(config, mode, api_url, missing_cloud_url, selected_date, assistant_logo) -> None:
     with st.container(key="qa_intro"):
-        st.image(ASSISTANT_LOGO, width=360)
+        st.image(assistant_logo, width=360)
         st.html("<h1>Bạn muốn hỏi gì về pháp luật?</h1>")
 
     if "messages" not in st.session_state:
         st.session_state.messages = []
     history = st.container()
     for message in st.session_state.messages:
-        avatar = ASSISTANT_LOGO if message["role"] == "assistant" else None
+        avatar = assistant_logo if message["role"] == "assistant" else None
         with history, st.chat_message(message["role"], avatar=avatar):
             if message["role"] == "assistant" and isinstance(
                 message.get("payload"), dict
@@ -551,7 +629,7 @@ def render_qa(config, mode, api_url, missing_cloud_url, selected_date) -> None:
     request_id = _new_id("req")
     session_args = {"session_id": st.session_state["session_id"]} if st.session_state.get("session_id") else {}
     selected_date_text = selected_date.isoformat() if selected_date else None
-    with history, st.chat_message("assistant", avatar=ASSISTANT_LOGO):
+    with history, st.chat_message("assistant", avatar=assistant_logo):
         status_box = st.status("Đang tra cứu pháp luật…", expanded=False)
         try:
             if mode == "Demo (mock)":
