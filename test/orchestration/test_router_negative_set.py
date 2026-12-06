@@ -21,8 +21,12 @@ NEGATIVE_SET = ROOT / "evaluation" / "negative_set" / "dev_negative_queries_v2.j
 ROWS = [json.loads(line) for line in NEGATIVE_SET.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+# D-21 (SRS 2.4.0) moved these rows into scope; the data file keeps its original labels.
+D21_RELABELS = json.loads((ROOT / "evaluation/router_holdout/d21_scope_relabels.json").read_text(encoding="utf-8"))["rows"]
+
+
 def by_label(label: str) -> list[dict]:
-    return [row for row in ROWS if row["label"] == label]
+    return [row for row in ROWS if row["label"] == label and row["id"] not in D21_RELABELS]
 
 
 def run(query: str):
@@ -39,8 +43,19 @@ def assert_disclaimer_once(response) -> None:
 
 
 def test_negative_set_groups_have_the_sizes_the_srs_counts():
-    assert {label: len(by_label(label)) for label in ("non_legal", "legal_out_of_scope")} == {
-        "non_legal": 6, "legal_out_of_scope": 8}
+    counts = {label: sum(row["label"] == label for row in ROWS) for label in ("non_legal", "legal_out_of_scope")}
+    assert counts == {"non_legal": 6, "legal_out_of_scope": 8}
+    assert [row["id"] for row in ROWS if row["id"] in D21_RELABELS] == ["NEG_DEV_025"]
+
+
+@pytest.mark.req("FR1.4-AC1")
+def test_inheritance_question_relabeled_by_d21_goes_to_retrieval():
+    """NEG_DEV_025 (chia di sản theo hàng thừa kế) is G3 under D-21, so the router must not refuse it."""
+    row = next(row for row in ROWS if row["id"] == "NEG_DEV_025")
+    outcome, source, generator = run(row["question"])
+    assert outcome.route.router_route == "LEGAL_HNGD"
+    assert outcome.response.error_code != "ROUTE_POLICY"
+    assert source.calls == 1
 
 
 @pytest.mark.req("FR1.1-AC2")

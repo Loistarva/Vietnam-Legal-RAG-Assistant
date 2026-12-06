@@ -1,0 +1,15 @@
+{
+  "description": "Corpus v3 staging snapshot (raw texts, appendices, precedents, manifests) kept out of git (D-23, TL review of PR #88). Fetch with scripts/fetch_corpus_v3_staging.py before scripts/build_corpus_v3_chunks.py.",
+  "asset_name": "corpus_v3_staging_20261130.zip",
+  "url": "https://github.com/Loistarva/Vietnam-Legal-RAG-Assistant/releases/download/corpus-v3-staging-20261130/corpus_v3_staging_20261130.zip",
+  "sha256": "3be377a3e0eb909b8b9151531ba8f45ce3b789b4e762c718f8b8c608160840c6",
+  "size_bytes": 6666022,
+  "file_count": 702,
+  "keep_in_git": [
+    "README.md",
+    "corpus_final_manifest.csv",
+    "staging_asset.json",
+    "text_versions.json"
+  ],
+  "source_commit": "edfade9"
+}
