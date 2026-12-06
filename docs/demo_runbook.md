@@ -1,7 +1,9 @@
 # Runbook demo cho giảng viên (13/12/2026)
 
 Người chạy: Dev 5. Máy: 16 GB RAM, GPU 4 GB. Kho: Corpus v3 `corpus_20261204_4ae872b21b54` sau khi activate;
-Router v6 (D-21, phạm vi G1–G3); Prompt B `v1.4_controlled_rag`; danh mục hỏi lại `missing_facts_v1.1`.
+Router v6.1 (D-21, phạm vi G1–G3, thêm luật câu hỏi kiến thức chung); thử lại khi điểm thấp (bỏ vế General Chat
+của câu ghép, `LEGAL_RAG_LOW_CONFIDENCE_RETRY=on`); Prompt B `v1.4_controlled_rag`; danh mục hỏi lại
+`missing_facts_v1.1`. Số liệu Test v2 chính thức đo trên Router v6, không có luồng thử lại (mục 6).
 
 Câu demo lấy từ Dev v2. **Không dùng câu Test v2 hoặc Test 30 khi demo** (D-12: tập Test chỉ chạy một lần).
 
@@ -50,6 +52,7 @@ $env:EMBEDDING_DEVICE = "cpu"   # GPU 4 GB không chứa nổi Qwen + BGE-M3 + r
 $env:LEGAL_RAG_CLARIFICATION_CATALOG = "configs/missing_facts_taxonomy_v1_1.yaml"
 $env:LEGAL_RAG_API_KEYS = "<key demo>"   # mỗi key ≥ 16 ký tự
 $env:LEGAL_RAG_SESSION_HASH_KEY = "<chuỗi ngẫu nhiên ≥ 32 ký tự>"   # bắt buộc ở chế độ live, thiếu thì API không khởi động
+$env:LEGAL_RAG_LOW_CONFIDENCE_RETRY = "on"   # thử lại theo vế khi điểm thấp (mặc định on)
 # Tóm tắt bản án dùng mặc định trong repo (configs/summarization.yaml, cấu hình Qwen mặc định của gateway):
 # không đặt LEGAL_RAG_SUMMARIZATION_CONFIG / LEGAL_RAG_SUMMARIZATION_MODEL_CONFIG trên máy demo.
 python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
@@ -136,6 +139,39 @@ Trình bày câu 8 trước câu 7. Nếu câu 7 trả SUCCESS thì nói thật:
 hỏi lại; BO-04 nhóm thiếu dữ kiện chưa đạt ([BO-04 Dev v2](../reports/sprint14/bo04_dev_v2_prompt_v1_4.md),
 [Test v2 official](../reports/benchmark_v2/test_v2_official/README.md)). Nhóm thiếu dữ kiện của Dev v2 không có câu
 nào khác hỏi lại ổn định để thay.
+
+### Câu lắt léo (Router v6.1 và thử lại khi điểm thấp)
+
+Đo ngày 07/12 trên máy demo (ES + Qdrant server + Qwen 2.5 7B, cache tắt):
+
+| Câu hỏi | Kết quả | Ghi chú |
+|---|---|---|
+| Chủ tịch nước Việt Nam hiện nay là ai? | General Chat, 0 s | Trước đây mất 35 s retrieval rồi mới từ chối |
+| Thủ tục ly hôn thuận tình thế nào, còn Sơn Tùng là ai? | SUCCESS, trích Luật HNGĐ Điều 55, kèm dòng báo phần bị bỏ | Điểm top-1 từ 0,27 lên 0,95 sau khi bỏ vế "Sơn Tùng là ai" |
+| Câu chia thừa kế theo di chúc kể bằng lời thường | ABSTAIN (Confidence Filter) | Cố ý: khi ép tìm thấy BLDS Điều 644, Qwen 7B tính sai 2/3 suất mà Gate vẫn cho qua |
+
+Không dùng câu "Nam bao nhiêu tuổi được kết hôn và tổng thống Mỹ là ai" khi demo: ngày 07/12 Qwen thêm một câu sai
+("không bắt buộc đủ 20 tuổi") dù trích đúng Điều 8.
+
+### Trò chuyện thông thường (general_chat_v3)
+
+Câu chỉ gồm lời chào, cảm ơn, "ok/dạ/vâng", tạm biệt, hoặc hỏi về trợ lý ("bạn là ai", "bạn làm được gì") được trả lời
+ngay bằng kịch bản riêng cho từng loại (`agent/config.py`, `agent/general_chat.py`), không tra luật, không gọi LLM.
+Câu kiến thức chung ("… là ai", "… là người nào", dân số, thủ đô) nhận câu báo nằm ngoài lĩnh vực. Câu mở đầu bằng lời
+chào nhưng có nội dung pháp lý ("Chào bạn, cho hỏi tuổi kết hôn…") vẫn đi tra luật.
+
+Câu router không nhận ra ("anh có yêu Lý không?", "tung tung tung sahur") vẫn đi tra luật; khi không tìm thấy điều luật
+liên quan, người dùng nhận câu gợi ý mô tả rõ tình huống hoặc báo câu hỏi ngoài pháp luật, thay cho "Không tìm thấy đủ
+căn cứ…". Trên Dev v2, 36 câu pháp luật bị router xếp "không chắc" đều có điểm ≥ 0,3 nên không câu nào nhận lời nhắn này.
+
+### Giới hạn đã biết khi demo
+
+- Câu hỏi về bản thân văn bản (năm ban hành, số hiệu), ví dụ "luật nuôi con ra vào năm nào": hệ thống tìm đúng văn bản
+  nhưng Qwen từ chối (`MODEL_ABSTAINED`) vì nội dung điều luật không nêu năm ban hành. Hệ thống trả lời theo nội dung
+  điều luật, chưa trả lời thông tin văn bản.
+- Khi một API khác cùng gọi Ollama với cấu hình ngữ cảnh khác (ví dụ 32k), Ollama nạp lại Qwen mỗi lần đổi qua lại và
+  câu trả lời có thể vượt 180 s. Khi demo chỉ chạy một API.
+- Thanh bên Streamlit mặc định "Demo (mock)": chọn **Nguồn phản hồi = API**, **Môi trường API = Local** trước câu đầu.
 
 ## 5. Khi gặp sự cố
 
