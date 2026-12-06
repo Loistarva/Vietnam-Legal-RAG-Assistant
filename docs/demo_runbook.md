@@ -48,9 +48,10 @@ $env:QDRANT_URL = "http://127.0.0.1:6333"
 $env:QDRANT_PATH = "data/indexes/qdrant_storage"   # chỉ để đọc file metadata của index
 $env:EMBEDDING_DEVICE = "cpu"   # GPU 4 GB không chứa nổi Qwen + BGE-M3 + reranker (CUDA out of memory)
 $env:LEGAL_RAG_CLARIFICATION_CATALOG = "configs/missing_facts_taxonomy_v1_1.yaml"
-$env:LEGAL_RAG_API_KEYS = "<key demo>"
-$env:LEGAL_RAG_SUMMARIZATION_CONFIG = "D:\summary-config\summarization.yaml"
-$env:LEGAL_RAG_SUMMARIZATION_MODEL_CONFIG = "D:\summary-config\qwen.yaml"
+$env:LEGAL_RAG_API_KEYS = "<key demo>"   # mỗi key ≥ 16 ký tự
+$env:LEGAL_RAG_SESSION_HASH_KEY = "<chuỗi ngẫu nhiên ≥ 32 ký tự>"   # bắt buộc ở chế độ live, thiếu thì API không khởi động
+# Tóm tắt bản án dùng mặc định trong repo (configs/summarization.yaml, cấu hình Qwen mặc định của gateway):
+# không đặt LEGAL_RAG_SUMMARIZATION_CONFIG / LEGAL_RAG_SUMMARIZATION_MODEL_CONFIG trên máy demo.
 python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
 
 # 5. Giao diện Streamlit
@@ -77,8 +78,11 @@ khôi phục snapshot. Ngày 06/12 bản server trùng bản nhúng trên 72 câ
    Confidence Filter + MMR → Parent Context → Qwen → Grounding Gate. Câu trả lời chỉ hiện khi Gate PASS.
 2. Hỏi đáp: chạy các câu ở mục 4 theo thứ tự nhóm: trả lời được, hỏi lại, từ chối ngoài phạm vi, bẫy hiệu lực,
    tiền đề sai. Với câu thành công, mở trích dẫn để chỉ Điều/Khoản và ngày hiệu lực.
-3. Tóm tắt bản án: tab tóm tắt, tải `test/fixtures/summarization/short_judgment.txt` (mất vài phút; chạy sau
-   phần hỏi đáp để không tranh RAM với câu hỏi).
+3. Tóm tắt bản án: tab tóm tắt, tải `test/fixtures/summarization/short_judgment.txt`; chạy sau phần hỏi đáp để
+   không tranh RAM với câu hỏi. Chạy thử 07/12: `PASS`, 4 lần gọi model, **368 s** cho bản án 376 byte, vì tóm tắt
+   dùng context 32.768 nên Ollama nạp lại Qwen (6,8 GB, 65% trên CPU). Bản án thật dài hơn có thể vượt 960 s. Bấm
+   chạy rồi chuyển sang phần 4 trong lúc chờ; chuẩn bị sẵn ảnh chụp kết quả lượt chạy thử để dùng nếu hết giờ. Sau
+   tóm tắt, câu hỏi đáp đầu tiên lại chậm vì Ollama nạp lại Qwen với context 8.192.
 4. Kết quả đo: Run B Dev v2 và Test v2 chính thức (bảng ở README, mục "Kết quả hiện tại"). Nêu rõ Gold Test v2 do
    Claude rà và Dev 5 xác nhận, không có rà chéo độc lập.
 
@@ -110,11 +114,28 @@ Streamlit gọi `/api/v1/ask`, không stream, nên câu trả lời hiện một
 Câu đầy đủ: `data/staging/benchmark_v2_20261201/drafts/dev_positive.jsonl` và `dev_negative.jsonl` theo ID.
 Nhập `as_of_date` đúng cột trên; câu 6 và 11 sai ngày thì kết quả khác.
 
-Kết quả chạy thử (điền trước buổi demo):
+Kết quả chạy thử qua API ngày 07/12/2026 (commit `23c4b90`, máy demo, sau câu làm nóng `V2_DEV_POS_011` mất 75 s;
+khi chạy có VS Code, trình duyệt và các phiên Claude mở, RAM trống khoảng 2 GB). Khớp kỳ vọng 12/12.
 
 | # | Trạng thái | Thời gian | Ghi chú |
 |---|---|---|---|
-| 1–12 | | | |
+| 1 | SUCCESS, Gate PASS | 34 s | 1 trích dẫn |
+| 2 | SUCCESS, Gate PASS | 36 s | 1 trích dẫn |
+| 3 | SUCCESS, Gate PASS | 25 s | 1 trích dẫn |
+| 4 | SUCCESS, Gate PASS | 36 s | 1 trích dẫn |
+| 5 | SUCCESS, Gate PASS | 30 s | 1 trích dẫn |
+| 6 | SUCCESS, Gate PASS | 24 s | route `MIXED_REVIEW`, 1 trích dẫn |
+| 7 | NEEDS_CLARIFICATION | 43 s | **Không ổn định**: SUCCESS ở 4/5 lần đo trước (gồm lượt BO-04 ngày 07/12) |
+| 8 | NEEDS_CLARIFICATION | 35 s | Hỏi lại ở cả lượt BO-04 và lượt này |
+| 9 | ABSTAIN `ROUTE_POLICY` | < 0,1 s | Router từ chối |
+| 10 | ABSTAIN `ROUTE_POLICY` | < 0,1 s | Router từ chối |
+| 11 | ABSTAIN `LOW_CONFIDENCE` | 3 s | Confidence Filter từ chối |
+| 12 | ABSTAIN (model) | 43 s | route `MIXED_REVIEW`, Gate `ABSTAIN` |
+
+Trình bày câu 8 trước câu 7. Nếu câu 7 trả SUCCESS thì nói thật: model 7B hay trả lời kèm các trường hợp thay vì
+hỏi lại; BO-04 nhóm thiếu dữ kiện chưa đạt ([BO-04 Dev v2](../reports/sprint14/bo04_dev_v2_prompt_v1_4.md),
+[Test v2 official](../reports/benchmark_v2/test_v2_official/README.md)). Nhóm thiếu dữ kiện của Dev v2 không có câu
+nào khác hỏi lại ổn định để thay.
 
 ## 5. Khi gặp sự cố
 
@@ -133,4 +154,8 @@ Kết quả chạy thử (điền trước buổi demo):
 
 - Chế độ mock: `$env:LEGAL_RAG_PIPELINE_MODE = "mock"` rồi khởi động lại API; thêm `[mock:low]`,
   `[mock:gate_fail]`, `[mock:clarify]` vào câu hỏi để minh họa từng nhánh. Nói rõ đây là pipeline giả lập.
+  Chạy thử 07/12 qua API (mỗi câu < 0,1 s): không marker → SUCCESS, Gate PASS; `[mock:low]` → ABSTAIN
+  `LOW_CONFIDENCE`; `[mock:gate_fail]` → ABSTAIN, Gate FAIL `CITATION_INVALID`; `[mock:clarify]` →
+  NEEDS_CLARIFICATION; `[mock:abstain]` → ABSTAIN (model); `[mock:empty]` → ABSTAIN `RETRIEVAL_EMPTY`.
+  Chế độ mock chỉ giả lập hỏi đáp; tab tóm tắt vẫn gọi model thật.
 - Ảnh chụp ở mục 1 bước 4 và file kết quả Run B (`reports/retrieval/mmr_dev_v2/run_b/l08_scored/results.jsonl`).
