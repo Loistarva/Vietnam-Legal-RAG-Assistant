@@ -1,0 +1,46 @@
+# Production and demo route for the architecture's External Foundation Models block (FR6.3, D-19):
+# Gemini cloud primary -> local Qwen 2.5 7B -> local Qwen 2.5 3B.
+# Official runs never use this file; they call Qwen directly (FR6.3-AC5, FR6.7).
+# Pair with configs/litellm_client_cloud.yaml, which turns on PII masking before calls leave the machine.
+# The proxy reads GEMINI_API_KEY and OLLAMA_BASE_URL from its own environment
+# (docs/operations/litellm_proxy.md, "Tầng cloud"; measurement: reports/litellm_cloud_dev_v2/README.md).
+model_list:
+  - model_name: legal-rag-cloud
+    litellm_params:
+      model: gemini/gemini-3.5-flash-lite
+      api_key: os.environ/GEMINI_API_KEY
+      # Thinking tokens count against max_tokens; LiteLLM maps "disable" to the lowest Gemini 3 thinking level.
+      reasoning_effort: disable
+      # Gemini 3.x rejects temperature in LiteLLM (Google keeps it at the default 1.0), so this tier
+      # drops the client's temperature 0 and is not deterministic. The Qwen tiers keep temperature 0.
+      drop_params: true
+      timeout: 45
+  # Same local tiers as configs/litellm_config.yaml (parameters match model_gateway/config/local_qwen.yaml).
+  - model_name: legal-rag-primary
+    litellm_params:
+      model: ollama_chat/qwen2.5:7b
+      api_base: os.environ/OLLAMA_BASE_URL
+      num_ctx: 8192
+      num_predict: 1024
+      temperature: 0.0
+      repeat_penalty: 1.0
+      timeout: 150
+  - model_name: legal-rag-fallback
+    litellm_params:
+      model: ollama_chat/qwen2.5:3b
+      api_base: os.environ/OLLAMA_BASE_URL
+      num_ctx: 8192
+      num_predict: 1024
+      temperature: 0.0
+      repeat_penalty: 1.0
+      timeout: 90
+
+router_settings:
+  routing_strategy: simple-shuffle
+  num_retries: 0
+  allowed_fails: 2
+  cooldown_time: 60
+  fallbacks:
+    # A free-tier quota error (429) or a cloud timeout moves the request to the local tiers in order.
+    - legal-rag-cloud: ["legal-rag-primary", "legal-rag-fallback"]
+    - legal-rag-primary: ["legal-rag-fallback"]
