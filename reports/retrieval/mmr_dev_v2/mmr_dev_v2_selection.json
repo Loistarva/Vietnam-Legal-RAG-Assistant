@@ -1,8 +1,8 @@
 {
-  "created_at_utc": "2026-12-04T08:11:30.564912+00:00",
-  "git_commit": "6590249a389d32e95f8d86821dcfaba4e18b09ab",
+  "created_at_utc": "2026-12-06T03:17:57.622358+00:00",
+  "git_commit": "53fa5511f747d713399e8f41c1690814f61e860e",
   "dump_path": "reports/retrieval/mmr_dev_v2/dev_v2_rerank_top10.jsonl",
-  "dump_sha256": "f89ee146504f9ef43f4f04f8f053f22927c95061cbf49d01ddcc7ee19ed45b5c",
+  "dump_sha256": "0de248f05f178b9e1da70e89dc350b3a25277642d32dbd626bb87047cbb1acb6",
   "query_ids_sha256": "b43d2c8c572eb3e572befc216b0860fa53dc6e982bf182fdb5e4d9075396a564",
   "query_count": 300,
   "query_ids": [
@@ -318,8 +318,8 @@
     "threshold_config_version": "conf_v3_20261204"
   },
   "mmr_base": {
-    "enabled": false,
-    "lambda": 0.7,
+    "enabled": true,
+    "lambda": 0.8,
     "similarity": "struct_jaccard_v1",
     "same_parent_weight": 1.0,
     "same_article_weight": 0.6
@@ -327,23 +327,23 @@
   "grid": [
     {
       "lambda": 1.0,
-      "cit_recall@5": 0.8336111111111111,
-      "doc_recall@5": 0.89,
-      "avg_distinct_parents": 4.156666666666666,
+      "cit_recall@5": 0.8369444444444445,
+      "doc_recall@5": 0.8922222222222222,
+      "avg_distinct_parents": 4.153333333333333,
       "changed_queries": 0,
       "changed_query_ids": [],
       "abstained_queries": 3,
       "dropped_before_mmr_total": 106,
       "by_domain_group": {
-        "G1_hngd_hotich": 0.791025641025641,
-        "G2_hanh_chinh_tu_phap": 0.9259259259259259,
-        "G3_dan_su_lien_quan": 0.7989583333333333
+        "G1_hngd_hotich": 0.7919896640826873,
+        "G2_hanh_chinh_tu_phap": 0.9314814814814815,
+        "G3_dan_su_lien_quan": 0.8034979423868313
       }
     },
     {
       "lambda": 0.9,
-      "cit_recall@5": 0.8502777777777778,
-      "doc_recall@5": 0.9066666666666666,
+      "cit_recall@5": 0.8494444444444444,
+      "doc_recall@5": 0.9088888888888889,
       "avg_distinct_parents": 4.506666666666667,
       "changed_queries": 135,
       "changed_query_ids": [
@@ -486,15 +486,15 @@
       "abstained_queries": 3,
       "dropped_before_mmr_total": 106,
       "by_domain_group": {
-        "G1_hngd_hotich": 0.8141025641025641,
-        "G2_hanh_chinh_tu_phap": 0.9203703703703704,
-        "G3_dan_su_lien_quan": 0.8302083333333333
+        "G1_hngd_hotich": 0.8074935400516796,
+        "G2_hanh_chinh_tu_phap": 0.924074074074074,
+        "G3_dan_su_lien_quan": 0.8333333333333334
       }
     },
     {
       "lambda": 0.8,
-      "cit_recall@5": 0.8519444444444444,
-      "doc_recall@5": 0.9116666666666666,
+      "cit_recall@5": 0.8511111111111112,
+      "doc_recall@5": 0.9138888888888889,
       "avg_distinct_parents": 4.6466666666666665,
       "changed_queries": 196,
       "changed_query_ids": [
@@ -698,15 +698,15 @@
       "abstained_queries": 3,
       "dropped_before_mmr_total": 106,
       "by_domain_group": {
-        "G1_hngd_hotich": 0.8217948717948718,
-        "G2_hanh_chinh_tu_phap": 0.924074074074074,
-        "G3_dan_su_lien_quan": 0.8197916666666667
+        "G1_hngd_hotich": 0.8152454780361758,
+        "G2_hanh_chinh_tu_phap": 0.9277777777777778,
+        "G3_dan_su_lien_quan": 0.823045267489712
       }
     },
     {
       "lambda": 0.7,
-      "cit_recall@5": 0.8436111111111111,
-      "doc_recall@5": 0.91,
+      "cit_recall@5": 0.8427777777777777,
+      "doc_recall@5": 0.9122222222222223,
       "avg_distinct_parents": 4.74,
       "changed_queries": 228,
       "changed_query_ids": [
@@ -942,15 +942,15 @@
       "abstained_queries": 3,
       "dropped_before_mmr_total": 106,
       "by_domain_group": {
-        "G1_hngd_hotich": 0.8102564102564103,
-        "G2_hanh_chinh_tu_phap": 0.912962962962963,
-        "G3_dan_su_lien_quan": 0.8197916666666667
+        "G1_hngd_hotich": 0.8036175710594315,
+        "G2_hanh_chinh_tu_phap": 0.9166666666666666,
+        "G3_dan_su_lien_quan": 0.823045267489712
       }
     },
     {
       "lambda": 0.6,
-      "cit_recall@5": 0.8436111111111111,
-      "doc_recall@5": 0.9133333333333333,
+      "cit_recall@5": 0.8427777777777777,
+      "doc_recall@5": 0.9155555555555556,
       "avg_distinct_parents": 4.82,
       "changed_queries": 250,
       "changed_query_ids": [
@@ -1208,15 +1208,15 @@
       "abstained_queries": 3,
       "dropped_before_mmr_total": 106,
       "by_domain_group": {
-        "G1_hngd_hotich": 0.8179487179487179,
-        "G2_hanh_chinh_tu_phap": 0.912962962962963,
-        "G3_dan_su_lien_quan": 0.8072916666666666
+        "G1_hngd_hotich": 0.8113695090439277,
+        "G2_hanh_chinh_tu_phap": 0.9166666666666666,
+        "G3_dan_su_lien_quan": 0.8106995884773662
       }
     },
     {
       "lambda": 0.5,
-      "cit_recall@5": 0.8486111111111111,
-      "doc_recall@5": 0.9166666666666666,
+      "cit_recall@5": 0.8477777777777777,
+      "doc_recall@5": 0.9188888888888889,
       "avg_distinct_parents": 4.87,
       "changed_queries": 266,
       "changed_query_ids": [
@@ -1490,15 +1490,15 @@
       "abstained_queries": 3,
       "dropped_before_mmr_total": 106,
       "by_domain_group": {
-        "G1_hngd_hotich": 0.8217948717948718,
-        "G2_hanh_chinh_tu_phap": 0.9185185185185185,
-        "G3_dan_su_lien_quan": 0.8135416666666667
+        "G1_hngd_hotich": 0.8152454780361758,
+        "G2_hanh_chinh_tu_phap": 0.9222222222222223,
+        "G3_dan_su_lien_quan": 0.8168724279835391
       }
     }
   ],
   "selection": {
     "recommend_enable": true,
     "selected_lambda": 0.8,
-    "reason": "lambda=0.8 achieved strict_match_recall@5=0.8519444444444444 (baseline 0.8336111111111111) and avg_distinct_parents=4.6466666666666665 (baseline 4.156666666666666)."
+    "reason": "lambda=0.8 achieved strict_match_recall@5=0.8511111111111112 (baseline 0.8369444444444445) and avg_distinct_parents=4.6466666666666665 (baseline 4.153333333333333)."
   }
 }
