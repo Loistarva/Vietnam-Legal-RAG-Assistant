@@ -28,7 +28,7 @@ def _evidence_by_index(payload: dict[str, Any]) -> dict[int, dict[str, Any]]:
 
 
 def render_answer_with_citations(answer: str, payload: dict[str, Any]) -> None:
-    """Render answer text and actionable citation markers tied to evidence."""
+    """Highlight cited provisions inline in the answer."""
     evidence_by_index = _evidence_by_index(payload)
     citations = payload.get("citations")
     cited_indices = {
@@ -38,25 +38,58 @@ def render_answer_with_citations(answer: str, payload: dict[str, Any]) -> None:
     }
     cited_indices.intersection_update(evidence_by_index)
 
-    pieces = _CITATION_MARKER.split(answer)
-    for index, piece in enumerate(pieces):
-        if index % 2 == 0:
-            if piece:
-                st.markdown(piece)
+    def highlight(match: re.Match[str]) -> str:
+        index = int(match[1])
+        if index not in cited_indices:
+            return match[0]
+        label = _citation_label(evidence_by_index[index], index)
+        safe_label = re.sub(r"([\\`*_{}\[\]<>])", r"\\\1", label)
+        return f"**{safe_label}**"
+
+    st.markdown(_CITATION_MARKER.sub(highlight, answer))
+
+
+def render_citation_sources(payload: dict[str, Any]) -> None:
+    """Group cited provisions by document while retaining each evidence link."""
+    evidence_by_index = _evidence_by_index(payload)
+    citations = payload.get("citations")
+    if not isinstance(citations, list):
+        return
+    sources: dict[tuple[str, str], dict[int, dict[str, Any]]] = {}
+    for citation in citations:
+        index = citation.get("evidence_index") if isinstance(citation, dict) else None
+        if not isinstance(index, int) or index not in evidence_by_index:
             continue
-        evidence_index = int(piece)
-        if evidence_index in cited_indices:
-            evidence = evidence_by_index[evidence_index]
-            title = evidence.get("document_title") or f"Căn cứ [{evidence_index}]"
-            st.button(
-                f"[{evidence_index}] {title}",
-                key=f"citation_{payload.get('query_id', 'response')}_{evidence_index}",
-                on_click=_select_evidence,
-                args=(payload.get("query_id", "response"), evidence_index),
-                help="Mở căn cứ tương ứng trong Evidence Panel.",
-            )
-        else:
-            st.markdown(f"[{evidence_index}]")
+        evidence = evidence_by_index[index]
+        title = evidence.get("document_title") or "Văn bản pháp luật"
+        document = evidence.get("document_id") or evidence.get("document_number") or title
+        sources.setdefault((document, title), {})[index] = evidence
+
+    if sources:
+        st.markdown("**Nguồn trích dẫn**")
+        query_id = payload.get("query_id") or "response"
+        for (_, title), provisions in sources.items():
+            with st.container(horizontal=True, vertical_alignment="center", gap="xsmall"):
+                st.markdown(f"- *{title}*", width="content")
+                for index, evidence in provisions.items():
+                    _render_citation_button(evidence, query_id, index)
+
+
+def _citation_label(evidence: dict[str, Any], index: int) -> str:
+    article = str(evidence.get("article_number") or "").strip()
+    label = f"Điều {article}" if article and article[0].isdigit() else article
+    return label or f"Căn cứ [{index}]"
+
+
+def _render_citation_button(evidence: dict[str, Any], query_id: str, index: int) -> None:
+    title = evidence.get("document_title") or "Văn bản pháp luật"
+    st.button(
+        _citation_label(evidence, index),
+        key=f"citation_{query_id}_{index}_source",
+        on_click=_select_evidence,
+        args=(query_id, index),
+        help=f"[{index}] {title}",
+    )
 
 
 def _select_evidence(query_id: str, evidence_index: int | None) -> None:

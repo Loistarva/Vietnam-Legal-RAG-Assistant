@@ -1,11 +1,13 @@
 """HTTP-only summary tab. No provider, parser, or business QA in frontend."""
-import hashlib
 import os
 import re
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlsplit, urlunsplit
 
 import requests
 import streamlit as st
+
+_SUMMARY_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="summary")
 
 LABELS = {"facts": "Tình tiết", "legal_issues": "Vấn đề pháp lý", "arguments": "Lập luận các bên",
           "court_reasoning": "Nhận định của Tòa", "decision": "Quyết định"}
@@ -77,19 +79,23 @@ def render_summary(payload):
                         st.caption("Nội dung nguồn không được yêu cầu trả về.")
 
 
-def _resolve_summary_api_url(config, api_url: str | None = None) -> str:
-    env_url = os.getenv("LEGAL_RAG_SUMMARY_API_URL", "").strip()
-    if env_url:
-        parts = urlsplit(env_url)
-        if parts.path.rstrip("/") == "":
-            return urlunsplit((parts.scheme, parts.netloc, "/api/v1/summarize", "", ""))
-        return env_url
-    raw = (
-        api_url
-        or getattr(config, "api_url", None)
-        or getattr(config, "local_api_url", None)
-        or "http://127.0.0.1:8000"
-    ).strip()
+def _resolve_summary_api_url(config, api_url: str | None, api_environment: str) -> str | None:
+    # The generic override must not redirect a Cloud upload to a local server.
+    if api_environment == "Cloud":
+        raw = (api_url or "").strip()
+        if not raw:
+            return None
+    else:
+        env_url = os.getenv("LEGAL_RAG_SUMMARY_API_URL", "").strip()
+        if env_url and urlsplit(env_url).path.rstrip("/"):
+            return env_url
+        raw = (
+            env_url
+            or api_url
+            or getattr(config, "api_url", None)
+            or getattr(config, "local_api_url", None)
+            or "http://127.0.0.1:8000"
+        ).strip()
     parts = urlsplit(raw)
     return urlunsplit((parts.scheme, parts.netloc, "/api/v1/summarize", "", ""))
 
@@ -107,42 +113,114 @@ def _resolve_upload_file_spec(upload) -> tuple[str, str]:
     return ("judgment.txt", "text/plain; charset=utf-8")
 
 
-def render_summary_tab(config, api_url: str | None = None):
+def _clear_summary_document() -> None:
+    st.session_state.pop("summary_document", None)
+    _reset_summary()
+
+
+def _reset_summary() -> None:
+    for state in st.session_state.pop("summaries_by_endpoint", {}).values():
+        job = state.get("job")
+        if job is not None:
+            job.cancel()
+
+
+def _summary_upload_changed() -> None:
+    if st.session_state.get("summary_upload") is None:
+        _clear_summary_document()
+
+
+def _start_summary(config, endpoint, request_file) -> None:
+    if endpoint is None:
+        return
+    state = st.session_state.setdefault("summaries_by_endpoint", {}).setdefault(endpoint, {})
+    if state.get("job") is not None:
+        return
+    state.clear()
+    try:
+        timeout = float(os.getenv("LEGAL_RAG_SUMMARY_TIMEOUT_SECONDS", "960"))
+    except ValueError:
+        state["failure"] = "Không nhận được phản hồi hợp lệ từ API."
+        return
+    state["job"] = _SUMMARY_EXECUTOR.submit(
+        requests.post, endpoint[1],
+        files={"file": request_file}, data={"include_sources": "true"},
+        headers={"X-API-Key": config.api_key}, timeout=timeout,
+    )
+
+
+def _collect_summary_response(state) -> None:
+    job = state.pop("job")
+    try:
+        response = job.result()
+        if response.status_code != 200:
+            try:
+                error = response.json()
+            except ValueError:
+                error = {}
+            code = error.get("error_code") if isinstance(error, dict) else None
+            state["failure"] = ({"error_code": code}, response.status_code)
+        else:
+            payload = response.json()
+            if not isinstance(payload, dict):
+                raise ValueError("Invalid response")
+            state["result"] = payload
+    except requests.Timeout:
+        state["failure"] = "Hết thời gian chờ. Backend có thể vẫn đang xử lý; không tự động gửi lại."
+    except (requests.RequestException, ValueError, TypeError):
+        state["failure"] = "Không nhận được phản hồi hợp lệ từ API."
+
+
+@st.fragment(run_every=1)
+def _poll_summary_response(state) -> None:
+    job = state.get("job")
+    if job is None:
+        return
+    if job.done():
+        _collect_summary_response(state)
+        st.rerun()
+    st.info("Đang tóm tắt và kiểm chứng bản án…")
+
+
+def render_summary_tab(config, api_url: str | None = None, *, api_environment: str = "Local"):
     st.write("Tải lên một bản án PDF có văn bản hoặc TXT UTF-8. PDF scan chưa được hỗ trợ.")
     st.caption("Không tải dữ liệu chưa được phép xử lý. Mỗi lần bấm sẽ tạo một yêu cầu mới.")
-    upload = st.file_uploader("Bản án", type=["pdf", "txt"], key="summary_upload")
-    if upload is None:
-        st.session_state.pop("summary_result", None)
-        st.session_state.pop("summary_file_hash", None)
-        return
-    data = upload.getvalue()
-    digest = hashlib.sha256(data).hexdigest()
-    if st.session_state.get("summary_file_hash") != digest:
-        st.session_state.pop("summary_result", None)
-        st.session_state.summary_file_hash = digest
-    if st.button("Tóm tắt bản án", key="summary_submit"):
-        st.session_state.pop("summary_result", None)
-        url = _resolve_summary_api_url(config, api_url=api_url)
+    upload = st.file_uploader(
+        "Bản án", type=["pdf", "txt"], key="summary_upload", on_change=_summary_upload_changed
+    )
+    if upload is not None:
         filename, content_type = _resolve_upload_file_spec(upload)
-        try:
-            with st.spinner("Đang tóm tắt và kiểm chứng bản án…"):
-                response = requests.post(url, files={"file": (filename, data, content_type)},
-                                         data={"include_sources": "true"}, headers={"X-API-Key": config.api_key},
-                                         timeout=float(os.getenv("LEGAL_RAG_SUMMARY_TIMEOUT_SECONDS", "960")))
-                if response.status_code != 200:
-                    try:
-                        error = response.json()
-                    except ValueError:
-                        error = {}
-                    render_api_error(error, response.status_code)
-                else:
-                    payload = response.json()
-                    if not isinstance(payload, dict):
-                        raise ValueError("Invalid response")
-                    st.session_state.summary_result = payload
-        except requests.Timeout:
-            st.error("Hết thời gian chờ. Backend có thể vẫn đang xử lý; không tự động gửi lại.")
-        except (requests.RequestException, ValueError, TypeError):
-            st.error("Không nhận được phản hồi hợp lệ từ API.")
-    if st.session_state.get("summary_result"):
-        render_summary(st.session_state.summary_result)
+        document = (upload.name, (filename, upload.getvalue(), content_type))
+        if st.session_state.get("summary_document") != document:
+            _reset_summary()
+            st.session_state.summary_document = document
+
+    document = st.session_state.get("summary_document")
+    if document is None:
+        return
+    original_name, request_file = document
+    if upload is None:
+        st.caption(f"Tệp đang dùng: {original_name}")
+        st.button("Bỏ tệp đang dùng", key="summary_remove", on_click=_clear_summary_document)
+
+    summary_url = _resolve_summary_api_url(config, api_url, api_environment)
+    endpoint = (api_environment, summary_url) if summary_url else None
+    state = st.session_state.get("summaries_by_endpoint", {}).get(endpoint, {})
+    job = state.get("job")
+    if job is not None and job.done():
+        _collect_summary_response(state)
+        job = None
+
+    st.button(
+        "Tóm tắt bản án", key="summary_submit", disabled=endpoint is None or job is not None,
+        on_click=_start_summary, args=(config, endpoint, request_file),
+    )
+    if job is not None:
+        _poll_summary_response(state)
+    failure = state.get("failure")
+    if isinstance(failure, tuple):
+        render_api_error(*failure)
+    elif failure:
+        st.error(failure)
+    if state.get("result"):
+        render_summary(state["result"])
