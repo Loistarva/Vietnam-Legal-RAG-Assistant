@@ -21,7 +21,7 @@ import requests
 import yaml
 from pydantic import BaseModel, ConfigDict, field_validator
 
-from generation.prompt_builder import MISSING_FACTS_TAXONOMY, filter_missing_facts
+from generation.prompt_builder import filter_missing_facts, missing_facts_taxonomy_for
 from schemas.models import ErrorCode, LLMResponse, StructuredRAGOutput, TokenUsage
 
 DEFAULT_CONFIG_PATH = Path(__file__).resolve().parent / "config" / "local_qwen.yaml"
@@ -530,6 +530,8 @@ class QwenGateway:
                 model_digest=self.model_digest,
             )
 
+        if allowed_missing_facts is None:
+            allowed_missing_facts = missing_facts_taxonomy_for(prompt_version)
         return LLMResponse(
             query_id=query_id,
             run_mode=run_mode,
@@ -587,10 +589,9 @@ def parse_structured_rag_output(
 
         # Lọc mềm missing_facts theo danh mục đóng (FR3.4-AC4): giữ mã hợp lệ,
         # loại mã lạ mà không đánh lỗi JSON_INVALID để AskService fallback về thông báo chung.
-        allowed_taxonomy = allowed_missing_facts if allowed_missing_facts is not None else MISSING_FACTS_TAXONOMY
         filtered_missing_facts, dropped_missing_facts = filter_missing_facts(
             validated_struct.missing_facts,
-            allowed=allowed_taxonomy,
+            allowed=allowed_missing_facts,
         )
         dropped_missing_facts_count = len(dict.fromkeys(dropped_missing_facts))
 

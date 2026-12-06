@@ -395,7 +395,7 @@ def preflight_ollama() -> dict[str, Any]:
     """Fail before the batch if the configured local model gateway is unavailable."""
     import yaml
 
-    from generation.prompt_builder import PROMPT_B_VERSION
+    from generation.prompt_builder import OFFICIAL_PROMPT_B_VERSION
     from model_gateway.llm_gateway import OllamaPreflightError, preflight_ollama_model
     from reranking.confidence import load_confidence_config, load_mmr_config
     from reranking.reranker import load_reranker_config
@@ -432,7 +432,7 @@ def preflight_ollama() -> dict[str, Any]:
         "max_retries": gateway.get("max_retries", 1),
         "cache_enabled": gateway.get("cache_enabled", False),
         "fallback_locked": gateway.get("fallback_locked", True),
-        "prompt_version": PROMPT_B_VERSION,
+        "prompt_version": OFFICIAL_PROMPT_B_VERSION,
         "rerank_output_k": reranker_cfg.rerank_output_k,
         "max_evidence": reranker_cfg.max_evidence,
         "confidence_thresholds": confidence_cfg.describe(),
