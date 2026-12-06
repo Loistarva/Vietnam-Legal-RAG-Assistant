@@ -107,7 +107,7 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | FR3.1 | Một phần | `test/test_confidence.py`, `test/orchestration/test_grounding_gate.py` | Phần ngưỡng (GĐ1) có; LLM Judge (GĐ3) chưa. |
 | FR3.2 | Chưa | — | Chưa có MMR. |
 | FR3.3 | Có | `test/orchestration/test_record_abstention_latency.py` | Mã chi tiết `EMPTY_RETRIEVAL` → `error_code = RETRIEVAL_EMPTY` (SRS 5.3.5). Code đã từ chối như câu chữ 2.1.2. |
-| FR3.4 | Chưa | — | Hiện luôn từ chối, không hỏi lại. D-11 duyệt (phương án A); cần `missing_facts` ở `v1.1`, prompt mới và danh mục trong cấu hình. |
+| FR3.4 | Một phần | `test/orchestration/test_clarification.py`, `test/orchestration/test_ask_service.py`, `test/generation/test_missing_facts_config.py`, `test/generation/test_prompt_v1_4.py`, `test/model_gateway/test_structured_output.py`, `test/api/test_error_mapping.py` | AC3, AC4 có test. Prompt B `v1.4` (06/12/2026) dùng danh mục đóng `configs/missing_facts_taxonomy_v1_1.yaml` (14 mã, G1–G3); gateway lọc theo taxonomy của đúng phiên bản prompt. AC1, AC2 (BO-04) chờ đo lại trên Dev v2 Negative và Test v2 với `v1.4`; AC5 do runner Test v2 ghi `refusal_source` theo nhóm. |
 | FR3.5 | Chưa | — | |
 | FR3.6 | Có | `test/orchestration/test_grounding_gate.py` | Thông báo làm rõ cố định. |
 | FR3.7 | Có | `test/test_calibrate_confidence_threshold.py`; báo cáo calibration | |
@@ -119,7 +119,7 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 | FR4.1 | Một phần | `test/test_pipeline_context.py`, `test/orchestration/test_evidence_index_mapping.py` (`FR4.1-AC2`) | AC2 đã kiểm tra fallback chunk con, cảnh báo, đếm và ghi `missing_chunk_ids` trong `retrieval_trace.parent_context` cho cả đường upstream và trong RAG. |
 | FR4.2 | Có | `test/orchestration/test_evidence_index_mapping.py`, `test/schema_test.py` | |
 | FR4.3 | Một phần | `test/generation/test_prompt_builder.py`, `test/frontend/test_evidence_panel.py` (`FR4.3-AC2`) | AC2 dùng chung `classify_effectivity_at` giữa `prompt_builder` và `evidence_panel` (kèm hiển thị khoảng ngày hiệu lực); còn chờ chạy live. |
-| FR4.4 | Có | `test/test_p45_prompt_gateway.py`, `test/test_dev3_sprint9_contracts_prompt_gateway.py`, `test/generation/test_prompt_builder.py`, `test/schemas/test_contracts.py` | Prompt official `v1.2`; `v1.3` thêm `missing_facts` danh mục đóng. |
+| FR4.4 | Có | `test/test_p45_prompt_gateway.py`, `test/test_dev3_sprint9_contracts_prompt_gateway.py`, `test/generation/test_prompt_builder.py`, `test/generation/test_prompt_v1_4.py`, `test/schemas/test_contracts.py` | Prompt official `v1.4_controlled_rag` (06/12/2026, D-21 mục 4.2): bỏ quy tắc phạm vi chỉ HNGĐ, quy tắc hỏi lại mới, danh mục `missing_facts_v1.1`. `v1.2`, `v1.3` giữ nguyên hash để tái lập kết quả cũ. |
 | FR4.5 | Có | `test/orchestration/test_evidence_index_mapping.py`, `test/orchestration/test_grounding_gate.py`, `test/generation/test_prompt_builder.py` | |
 | FR4.6 | Có | `test/test_p45_prompt_gateway.py`, `test/generation/test_prompt_builder.py` | Hash ở `retrieval_trace.prompt_sha256`; thêm `verify_prompt_template_integrity` chặn sửa template không tăng version (`AC2`). |
 | FR4.7 | Có | `test/orchestration/test_evidence_index_mapping.py`, `test/schemas/test_contracts.py` | AC1 và `EvidenceItem.point_ref` (`week10_v1.1`, AC2) đã có trong contract; hiển thị trên UI chờ IR1.4. |
