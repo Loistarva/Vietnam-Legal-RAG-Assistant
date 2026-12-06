@@ -79,19 +79,23 @@ def render_summary(payload):
                         st.caption("Nội dung nguồn không được yêu cầu trả về.")
 
 
-def _resolve_summary_api_url(config, api_url: str | None = None) -> str:
-    env_url = os.getenv("LEGAL_RAG_SUMMARY_API_URL", "").strip()
-    if env_url:
-        parts = urlsplit(env_url)
-        if parts.path.rstrip("/") == "":
-            return urlunsplit((parts.scheme, parts.netloc, "/api/v1/summarize", "", ""))
-        return env_url
-    raw = (
-        api_url
-        or getattr(config, "api_url", None)
-        or getattr(config, "local_api_url", None)
-        or "http://127.0.0.1:8000"
-    ).strip()
+def _resolve_summary_api_url(config, api_url: str | None, api_environment: str) -> str | None:
+    # The generic override must not redirect a Cloud upload to a local server.
+    if api_environment == "Cloud":
+        raw = (api_url or "").strip()
+        if not raw:
+            return None
+    else:
+        env_url = os.getenv("LEGAL_RAG_SUMMARY_API_URL", "").strip()
+        if env_url and urlsplit(env_url).path.rstrip("/"):
+            return env_url
+        raw = (
+            env_url
+            or api_url
+            or getattr(config, "api_url", None)
+            or getattr(config, "local_api_url", None)
+            or "http://127.0.0.1:8000"
+        ).strip()
     parts = urlsplit(raw)
     return urlunsplit((parts.scheme, parts.netloc, "/api/v1/summarize", "", ""))
 
@@ -115,11 +119,10 @@ def _clear_summary_document() -> None:
 
 
 def _reset_summary() -> None:
-    job = st.session_state.pop("summary_job", None)
-    if job is not None:
-        job.cancel()
-    st.session_state.pop("summary_result", None)
-    st.session_state.pop("summary_failure", None)
+    for state in st.session_state.pop("summaries_by_endpoint", {}).values():
+        job = state.get("job")
+        if job is not None:
+            job.cancel()
 
 
 def _summary_upload_changed() -> None:
@@ -127,23 +130,27 @@ def _summary_upload_changed() -> None:
         _clear_summary_document()
 
 
-def _start_summary(config, api_url, request_file) -> None:
-    if st.session_state.get("summary_job") is not None:
+def _start_summary(config, endpoint, request_file) -> None:
+    if endpoint is None:
         return
-    _reset_summary()
+    state = st.session_state.setdefault("summaries_by_endpoint", {}).setdefault(endpoint, {})
+    if state.get("job") is not None:
+        return
+    state.clear()
     try:
         timeout = float(os.getenv("LEGAL_RAG_SUMMARY_TIMEOUT_SECONDS", "960"))
     except ValueError:
-        st.session_state.summary_failure = "Không nhận được phản hồi hợp lệ từ API."
+        state["failure"] = "Không nhận được phản hồi hợp lệ từ API."
         return
-    st.session_state.summary_job = _SUMMARY_EXECUTOR.submit(
-        requests.post, _resolve_summary_api_url(config, api_url=api_url),
+    state["job"] = _SUMMARY_EXECUTOR.submit(
+        requests.post, endpoint[1],
         files={"file": request_file}, data={"include_sources": "true"},
         headers={"X-API-Key": config.api_key}, timeout=timeout,
     )
 
 
-def _collect_summary_response(job) -> None:
+def _collect_summary_response(state) -> None:
+    job = state.pop("job")
     try:
         response = job.result()
         if response.status_code != 200:
@@ -152,29 +159,30 @@ def _collect_summary_response(job) -> None:
             except ValueError:
                 error = {}
             code = error.get("error_code") if isinstance(error, dict) else None
-            st.session_state.summary_failure = ({"error_code": code}, response.status_code)
+            state["failure"] = ({"error_code": code}, response.status_code)
         else:
             payload = response.json()
             if not isinstance(payload, dict):
                 raise ValueError("Invalid response")
-            st.session_state.summary_result = payload
+            state["result"] = payload
     except requests.Timeout:
-        st.session_state.summary_failure = "Hết thời gian chờ. Backend có thể vẫn đang xử lý; không tự động gửi lại."
+        state["failure"] = "Hết thời gian chờ. Backend có thể vẫn đang xử lý; không tự động gửi lại."
     except (requests.RequestException, ValueError, TypeError):
-        st.session_state.summary_failure = "Không nhận được phản hồi hợp lệ từ API."
+        state["failure"] = "Không nhận được phản hồi hợp lệ từ API."
 
 
 @st.fragment(run_every=1)
-def _poll_summary_response() -> None:
-    job = st.session_state.get("summary_job")
-    if job is not None and job.done():
-        st.session_state.pop("summary_job")
-        _collect_summary_response(job)
+def _poll_summary_response(state) -> None:
+    job = state.get("job")
+    if job is None:
+        return
+    if job.done():
+        _collect_summary_response(state)
         st.rerun()
     st.info("Đang tóm tắt và kiểm chứng bản án…")
 
 
-def render_summary_tab(config, api_url: str | None = None):
+def render_summary_tab(config, api_url: str | None = None, *, api_environment: str = "Local"):
     st.write("Tải lên một bản án PDF có văn bản hoặc TXT UTF-8. PDF scan chưa được hỗ trợ.")
     st.caption("Không tải dữ liệu chưa được phép xử lý. Mỗi lần bấm sẽ tạo một yêu cầu mới.")
     upload = st.file_uploader(
@@ -195,22 +203,24 @@ def render_summary_tab(config, api_url: str | None = None):
         st.caption(f"Tệp đang dùng: {original_name}")
         st.button("Bỏ tệp đang dùng", key="summary_remove", on_click=_clear_summary_document)
 
-    job = st.session_state.get("summary_job")
+    summary_url = _resolve_summary_api_url(config, api_url, api_environment)
+    endpoint = (api_environment, summary_url) if summary_url else None
+    state = st.session_state.get("summaries_by_endpoint", {}).get(endpoint, {})
+    job = state.get("job")
     if job is not None and job.done():
-        st.session_state.pop("summary_job")
-        _collect_summary_response(job)
+        _collect_summary_response(state)
         job = None
 
     st.button(
-        "Tóm tắt bản án", key="summary_submit", disabled=job is not None,
-        on_click=_start_summary, args=(config, api_url, request_file),
+        "Tóm tắt bản án", key="summary_submit", disabled=endpoint is None or job is not None,
+        on_click=_start_summary, args=(config, endpoint, request_file),
     )
     if job is not None:
-        _poll_summary_response()
-    failure = st.session_state.get("summary_failure")
+        _poll_summary_response(state)
+    failure = state.get("failure")
     if isinstance(failure, tuple):
         render_api_error(*failure)
     elif failure:
         st.error(failure)
-    if st.session_state.get("summary_result"):
-        render_summary(st.session_state.summary_result)
+    if state.get("result"):
+        render_summary(state["result"])

@@ -497,7 +497,7 @@ def main() -> None:
         )
         selected_date = render_date_settings()
         history_panel = st.container(key="conversation_history")
-        mode, api_url, missing_cloud_url = render_connection_settings(config)
+        mode, api_url, missing_cloud_url, api_environment = render_connection_settings(config)
 
     with st.container(key="workspace_panel"):
         if workspace_mode == "Hỏi đáp pháp luật":
@@ -506,8 +506,7 @@ def main() -> None:
         else:
             from frontend.components.summary_panel import render_summary_tab
 
-            summary_api_url = api_url if mode == "API" and api_url else config.local_api_url
-            render_summary_tab(config, api_url=summary_api_url)
+            render_summary_tab(config, api_url=api_url, api_environment=api_environment)
     _save_conversation()
     with history_panel:
         _render_conversation_history()
@@ -546,7 +545,7 @@ def render_connection_settings(config):
         st.warning("Chưa cấu hình LEGAL_RAG_CLOUD_API_URL cho API Cloud.")
     if mode == "Demo (mock)":
         st.info("Dữ liệu giả lập chỉ để xem giao diện, không phải tư vấn pháp lý.")
-    return mode, api_url, missing_cloud_url
+    return mode, api_url, missing_cloud_url, api_environment
 
 
 def _switch_chat_connection(connection: tuple) -> None:

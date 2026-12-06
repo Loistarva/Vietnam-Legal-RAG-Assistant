@@ -1,3 +1,4 @@
+from concurrent.futures import Future
 from datetime import date
 from pathlib import Path
 from threading import Event
@@ -130,20 +131,26 @@ def test_summary_document_and_result_survive_switching_workspace_modes(monkeypat
     assert post.call_args.kwargs["files"]["file"] == ("judgment.txt", b"Judgment", "text/plain; charset=utf-8")
 
     app.file_uploader[0].set_value(("other.txt", b"Other judgment", "text/plain")).run()
-    assert "summary_result" not in app.session_state
+    assert "Mã yêu cầu: summary-1" not in [caption.value for caption in app.caption]
     submit_summary(app)
     assert post.call_args.kwargs["files"]["file"][1] == b"Other judgment"
     app.file_uploader[0].clear().run()
     assert not app.exception
-    assert "summary_result" not in app.session_state
+    assert "summaries_by_endpoint" not in app.session_state
     assert not any(button.key == "summary_submit" for button in app.button)
 
 
 def submit_summary(app):
     app.button(key="summary_submit").click().run()
-    if "summary_job" in app.session_state:
-        app.session_state["summary_job"].result(timeout=5)
+    job = pending_summary(app)
+    if job is not None:
+        job.result(timeout=5)
         app.run()
+
+
+def pending_summary(app):
+    states = app.session_state["summaries_by_endpoint"].values()
+    return next((state["job"] for state in states if "job" in state), None)
 
 
 def test_summary_finishes_after_theme_change(monkeypatch):
@@ -165,10 +172,10 @@ def test_summary_finishes_after_theme_change(monkeypatch):
     try:
         app.button(key="summary_submit").click().run()
         assert started.wait(timeout=5)
-        job = app.session_state["summary_job"]
+        job = pending_summary(app)
         app.selectbox(key="season_theme").select("Dark").run()
         assert not app.exception
-        assert app.session_state["summary_job"] is job
+        assert pending_summary(app) is job
         assert app.button(key="summary_submit").proto.disabled
         assert any("Đang tóm tắt" in item.value for item in app.info)
     finally:
@@ -180,6 +187,57 @@ def test_summary_finishes_after_theme_change(monkeypatch):
     assert not app.button(key="summary_submit").proto.disabled
     assert "Mã yêu cầu: theme-summary" in [caption.value for caption in app.caption]
     post.assert_called_once()
+
+
+def test_pending_cloud_summary_stays_with_cloud_after_switching_to_local(monkeypatch):
+    monkeypatch.setenv("LEGAL_RAG_CLOUD_API_URL", "https://cloud.example/api/v1/ask")
+    monkeypatch.setenv("LEGAL_RAG_SUMMARY_API_URL", "http://localhost:8012")
+    cloud_job, local_job = Future(), Future()
+    submit = Mock(side_effect=[cloud_job, local_job])
+    monkeypatch.setattr(summary_panel._SUMMARY_EXECUTOR, "submit", submit)
+    app = open_workspace()
+    app.radio(key="response_source").set_value("API").run()
+    app.radio(key="api_environment").set_value("Cloud").run()
+    app.selectbox(key="workspace_mode").select("Tóm tắt bản án").run()
+    app.file_uploader[0].set_value(("case.txt", b"Judgment", "text/plain")).run()
+    app.button(key="summary_submit").click().run()
+    assert app.button(key="summary_submit").proto.disabled
+    assert submit.call_args.args[1] == "https://cloud.example/api/v1/summarize"
+
+    app.radio(key="api_environment").set_value("Local").run()
+    assert not app.button(key="summary_submit").proto.disabled
+    app.button(key="summary_submit").click().run()
+    assert submit.call_args.args[1] == "http://localhost:8012/api/v1/summarize"
+
+    for job, request_id in [(cloud_job, "cloud-summary"), (local_job, "local-summary")]:
+        response = Mock(status_code=200)
+        response.json.return_value = {"status": "PASS", "request_id": request_id, "summary": {}}
+        job.set_result(response)
+    app.run()
+    assert not app.exception
+    assert "Mã yêu cầu: local-summary" in [caption.value for caption in app.caption]
+    assert "Mã yêu cầu: cloud-summary" not in [caption.value for caption in app.caption]
+
+    app.radio(key="api_environment").set_value("Cloud").run()
+    assert not app.exception
+    assert "Mã yêu cầu: cloud-summary" in [caption.value for caption in app.caption]
+    assert "Mã yêu cầu: local-summary" not in [caption.value for caption in app.caption]
+
+
+def test_cloud_without_url_blocks_summary_submission(monkeypatch):
+    monkeypatch.delenv("LEGAL_RAG_CLOUD_API_URL", raising=False)
+    monkeypatch.setenv("LEGAL_RAG_SUMMARY_API_URL", "http://localhost:8012")
+    submit = Mock()
+    monkeypatch.setattr(summary_panel._SUMMARY_EXECUTOR, "submit", submit)
+    app = open_workspace()
+    app.radio(key="response_source").set_value("API").run()
+    app.radio(key="api_environment").set_value("Cloud").run()
+    app.selectbox(key="workspace_mode").select("Tóm tắt bản án").run()
+    app.file_uploader[0].set_value(("case.txt", b"Judgment", "text/plain")).run()
+    assert app.button(key="summary_submit").proto.disabled
+    assert any("LEGAL_RAG_CLOUD_API_URL" in warning.value for warning in app.warning)
+    assert not app.exception
+    submit.assert_not_called()
 
 
 @pytest.mark.req("IR1.7-AC1")
