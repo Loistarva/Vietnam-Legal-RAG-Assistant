@@ -141,7 +141,7 @@ def _save_conversation() -> None:
         "messages": messages.copy(),
         "session_id": st.session_state.get("session_id"),
         "connection": st.session_state.get("session_connection"),
-        "api_environment": st.session_state.get("api_environment", "Local"),
+        "api_environment": st.session_state.get("saved_api_environment", "Local"),
     }
 
 
@@ -150,8 +150,8 @@ def _open_conversation(conversation_id: str) -> None:
     st.session_state.conversation_id = conversation_id
     st.session_state.messages = conversation["messages"].copy()
     st.session_state.session_connection = conversation["connection"]
-    st.session_state.response_source = conversation["connection"][0]
-    st.session_state.api_environment = conversation["api_environment"]
+    st.session_state.saved_response_source = conversation["connection"][0]
+    st.session_state.saved_api_environment = conversation["api_environment"]
     session_id = conversation["session_id"]
     if session_id:
         st.session_state.session_id = session_id
@@ -459,12 +459,33 @@ def main() -> None:
         _render_conversation_history()
 
 
+def _save_connection_selection(key: str) -> None:
+    st.session_state[f"saved_{key}"] = st.session_state[key]
+
+
 def render_connection_settings(config):
     st.subheader("Kết nối")
-    mode = st.radio("Nguồn phản hồi", ["Demo (mock)", "API"], key="response_source")
+    # Widget keys are cleaned up on the landing page. Restore from session state.
+    st.session_state.response_source = st.session_state.get("saved_response_source", "Demo (mock)")
+    mode = st.radio(
+        "Nguồn phản hồi",
+        ["Demo (mock)", "API"],
+        key="response_source",
+        on_change=_save_connection_selection,
+        args=("response_source",),
+    )
     api_environment = "Local"
     if mode == "API":
-        api_environment = st.radio("Môi trường API", ["Local", "Cloud"], key="api_environment")
+        st.session_state.api_environment = st.session_state.get("saved_api_environment", "Local")
+        api_environment = st.radio(
+            "Môi trường API",
+            ["Local", "Cloud"],
+            key="api_environment",
+            on_change=_save_connection_selection,
+            args=("api_environment",),
+        )
+    else:
+        st.session_state.pop("saved_api_environment", None)
     api_url = config.cloud_api_url if api_environment == "Cloud" else config.local_api_url
     missing_cloud_url = mode == "API" and api_environment == "Cloud" and not api_url
     connection = (mode, api_url if mode == "API" else config.mock_url)
