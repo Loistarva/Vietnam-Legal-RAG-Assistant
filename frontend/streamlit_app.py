@@ -190,6 +190,7 @@ def _render_conversation_history() -> None:
             key=f"history_{conversation_id}",
             type="tertiary",
             width="stretch",
+            wrap=False,
             icon=":material/chat:" if conversation_id == current else None,
             on_click=_open_conversation,
             args=(conversation_id,),
@@ -438,11 +439,11 @@ def main() -> None:
                     padding-inline-start: .25rem;
                     color: var(--season-button-bg, var(--season-text-color, currentColor));
                 }
-                .st-key-conversation_history button > :has([data-testid="stMarkdownContainer"]),
-                .st-key-conversation_history button [data-testid="stMarkdownContainer"] {
-                    flex: 1 1 auto;
+                .st-key-conversation_history button > div,
+                .st-key-conversation_history button > div > span:has([data-testid="stMarkdownContainer"]) {
+                    justify-content: flex-start;
+                    width: 100%;
                     min-width: 0;
-                    overflow: hidden;
                     text-align: start;
                 }
                 .st-key-conversation_history button [data-testid="stMarkdownContainer"] p {
