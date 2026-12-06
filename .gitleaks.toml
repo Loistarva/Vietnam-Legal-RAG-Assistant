@@ -21,3 +21,9 @@ description = "Public git commit SHA recorded as api_sha provenance in SSE TTFB 
 condition = "AND"
 paths = ['''(?:^|[\\/])reports[\\/]week12[\\/]live[\\/]sse_ttfb_results\.json$''']
 regexes = ['''^7d3c1745f040b65eb1a856d39438ec1d2c3f4b1b$''']
+
+[[rules.allowlists]]
+description = "Public Vietnamese legal document slugs under JSON doc_key in Corpus v3, Benchmark v2 and corpus release Dev v2 regression artifacts"
+condition = "AND"
+paths = ['''(?:^|[\\/])(?:data[\\/](?:staging[\\/](?:benchmark_v2_20261201|corpus_v3_20261130)|chunking_output_v3)|reports[\\/]corpus_releases[\\/]corpus_[0-9]{8}_[0-9a-f]{12}_dev_v2)[\\/]''']
+regexes = ['''^[0-9]{1,4}(?:19|20)[0-9]{2}(?:ttlt|tt|nd|nq|nqlt|qd|pl|ubtvqh|vbhn)[0-9a-z]+$''']

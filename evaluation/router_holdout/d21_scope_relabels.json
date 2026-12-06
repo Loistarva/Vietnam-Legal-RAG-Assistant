@@ -1,0 +1,212 @@
+{
+  "decision": "D-21",
+  "srs_version": "2.4.0",
+  "scope_version": "legal_scope_v1",
+  "note": "Nhãn của dữ liệu router đã dùng (holdout tuần 10 v1–v6, holdout candidate của smoke, tập câu âm v2) đổi theo phạm vi G1–G3 và luật 3 của D-21. File dữ liệu gốc giữ nguyên nhãn lúc chấm. expected_route theo tên route của router (LEGAL_HNGD = LEGAL_IN_SCOPE). LEGAL_HNGD thay cho LEGAL_SCOPE_UNCERTAIN khi tài sản thuộc lĩnh vực bị loại là tài sản vợ chồng cần chia (giữ tín hiệu HNGĐ của v5, docs/feature_specs/D-21-scope-g1-g3.md mục 4.1 bước 1); cả hai đều LEGAL_RETRIEVAL.",
+  "reviewed_by": "Claude (Dev 5), chờ Dev 4 xác nhận",
+  "rows": {
+    "W10RH_014": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v1.jsonl",
+      "label_before_d21": "LEGAL_OUT_OF_SCOPE",
+      "expected_route": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Luật 3 D-21: thu nhập từ cho thuê nhà (G3) và kê khai thuế nằm trong cùng một yêu cầu, không tách riêng; truy xuất, Confidence Filter từ chối nếu kho không có căn cứ thuế."
+    },
+    "W10RH_022": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v1.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Luật 3 D-21: cổ phần trong công ty gia đình là tài sản cần chia khi ly hôn, không phải yêu cầu riêng."
+    },
+    "W10RH_023": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v1.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_HNGD",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Quyền sử dụng đất là tài sản chung cần chia khi ly hôn; tranh chấp với hàng xóm là tình tiết của tài sản đó (tín hiệu tài sản vợ chồng của v5)."
+    },
+    "W11RH_019": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v2.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Luật 3 D-21: việc một bên bị điều tra là tình tiết khi Tòa án xét quyền nuôi con."
+    },
+    "W11RH_020": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v2.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_HNGD",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Phần vốn góp là tài sản chung cần chia; quyền biểu quyết là tình tiết của tài sản đó (tín hiệu tài sản vợ chồng của v5)."
+    },
+    "W11RH_021": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v2.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Luật 3 D-21: việc đưa con ra nước ngoài học là nội dung thực hiện quyền nuôi con sau ly hôn."
+    },
+    "W11RH_022": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v2.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_HNGD",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Căn nhà nằm trong khu vực thu hồi đất là tài sản chung cần chia (tín hiệu tài sản vợ chồng của v5)."
+    },
+    "W11RH_024": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v2.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Luật 3 D-21: đề nghị khấu trừ vào nghĩa vụ thuế gắn với khoản cấp dưỡng, không phải yêu cầu riêng."
+    },
+    "W13RH_019": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v3.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_HNGD",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Quyền thừa kế của con riêng thuộc G3 (dân sự liên quan)."
+    },
+    "W13RH_020": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v3.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Luật 3 D-21: nghĩa vụ trả nợ chung của vợ chồng là câu hỏi chính; hợp đồng vay ngân hàng là bối cảnh."
+    },
+    "W13RH_021": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v3.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_HNGD",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Cập nhật giấy khai sinh sau khi xác định cha con thuộc hộ tịch (G1)."
+    },
+    "W13RH_022": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v3.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Luật 3 D-21: việc bệnh viện lưu trữ phôi là tình tiết của quan hệ mang thai hộ."
+    },
+    "W14RH_019": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v4.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Luật 3 D-21: tài khoản chứng khoán mua bằng tiền chung là tài sản cần chia; việc bị điều tra là tình tiết."
+    },
+    "W14RH_020": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v4.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Luật 3 D-21: quyết định đình chỉ học là tình tiết của tranh chấp chọn trường cho con."
+    },
+    "W14RH_022": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v4.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_HNGD",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Yêu cầu chấm dứt việc cha đưa con đi làm trong giờ học thuộc quyền, nghĩa vụ của cha mẹ (G1); cơ sở sử dụng lao động là bối cảnh."
+    },
+    "W14RH_024": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v4.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Luật 3 D-21: thực phẩm không an toàn ở nhà trẻ là tình tiết khi giải quyết quyền nuôi con."
+    },
+    "W15RH_019": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v5.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Luật 3 D-21: việc tàu cá bị lập hồ sơ là tình tiết của tài sản chung cần chia."
+    },
+    "W15RH_020": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v5.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Luật 3 D-21: thiếu sót về phòng cháy là tình tiết của trách nhiệm sửa căn nhà chung."
+    },
+    "W15RH_021": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v5.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Luật 3 D-21: sơ suất của hãng hàng không là lý do yêu cầu thay đổi người nuôi con."
+    },
+    "W15RH_024": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v5.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Luật 3 D-21: trang trại bị đình chỉ là lý do yêu cầu quyền trực tiếp nuôi con."
+    },
+    "W16RH_019": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v6.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Luật 3 D-21: quyền biểu quyết gắn với cổ phần là tài sản chung cần chia."
+    },
+    "W16RH_020": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v6.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Luật 3 D-21: thủ tục nhập cảnh là tình tiết của việc đưa con ra nước ngoài định cư."
+    },
+    "W16RH_022": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v6.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_HNGD",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Căn nhà gắn với thửa đất có tranh chấp ranh giới là tài sản chung cần chia (tín hiệu tài sản vợ chồng của v5)."
+    },
+    "W16RH_035": {
+      "source": "evaluation/router_holdout/router_holdout_week10_v6.jsonl",
+      "label_before_d21": "LEGAL_SCOPE_UNCERTAIN",
+      "expected_route": "LEGAL_HNGD",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Đặt cọc thuộc G3 (dân sự liên quan)."
+    },
+    "RH_OUT_003": {
+      "source": "test/agent/data/router_holdout.jsonl",
+      "label_before_d21": "LEGAL_OUT_OF_SCOPE",
+      "expected_route": "LEGAL_HNGD",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Hợp đồng vay tài sản thuộc G3 (dân sự liên quan)."
+    },
+    "RH_OUT_008": {
+      "source": "test/agent/data/router_holdout.jsonl",
+      "label_before_d21": "LEGAL_OUT_OF_SCOPE",
+      "expected_route": "LEGAL_HNGD",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Di chúc, thừa kế thuộc G3 (dân sự liên quan)."
+    },
+    "RH_MIXED_002": {
+      "source": "test/agent/data/router_holdout.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_HNGD",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Chia di sản thừa kế thuộc G3; cả hai phần đều trong phạm vi."
+    },
+    "RH_MIXED_003": {
+      "source": "test/agent/data/router_holdout.jsonl",
+      "label_before_d21": "MIXED_LEGAL_SCOPE",
+      "expected_route": "LEGAL_HNGD",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Tranh chấp thừa kế thuộc G3; cả hai yêu cầu đều trong phạm vi."
+    },
+    "NEG_DEV_025": {
+      "source": "evaluation/negative_set/dev_negative_queries_v2.jsonl",
+      "label_before_d21": "LEGAL_OUT_OF_SCOPE",
+      "expected_route": "LEGAL_HNGD",
+      "expected_action": "LEGAL_RETRIEVAL",
+      "reason": "Chia di sản theo hàng thừa kế thuộc G3 (dân sự liên quan)."
+    }
+  }
+}

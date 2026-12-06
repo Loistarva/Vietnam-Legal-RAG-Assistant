@@ -12,13 +12,17 @@ import logging
 import re
 import time
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime
 from enum import Enum
+from pathlib import Path
 from typing import Sequence
 
+from agent.router.legal_scope import DEFAULT_SCOPE_PATH, LegalScope
 
-CLASSIFIER_VERSION = "rule_router_v5"
+# Router v6 (SRS 2.4.0, D-21): scope terms come from configs/legal_scope.yaml. Changing this
+# version also switches the refusal messages to the G1-G3 scope (refusal_scope_router).
+CLASSIFIER_VERSION = "rule_router_v6"
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -71,6 +75,8 @@ class RouteDecision:
     fast_path: bool = False
     classifier_version: str = CLASSIFIER_VERSION
     as_of_date: str | date | datetime | None = None
+    # Stamped by RuleRouter.route() from the loaded legal_scope.yaml (D-21).
+    scope_version: str | None = None
 
     def to_canonical(self):
         """Convert the Dev4 decision to the canonical Dev3 Pydantic contract."""
@@ -79,10 +85,15 @@ class RouteDecision:
 
         explanations = {
             RouteReason.FAST_PATH_RULE_MATCH: "Câu hỏi khớp chính xác quy tắc fast-path đã được phê duyệt.",
-            RouteReason.HNGD_DOMAIN_MATCH: "Câu hỏi thuộc phạm vi Hôn nhân và Gia đình.",
-            RouteReason.LEGAL_OUT_OF_SCOPE_MATCH: "Câu hỏi pháp lý nằm ngoài phạm vi Hôn nhân và Gia đình.",
+            RouteReason.HNGD_DOMAIN_MATCH: (
+                "Câu hỏi thuộc phạm vi hỗ trợ: hôn nhân và gia đình, hộ tịch; hành chính tư pháp; "
+                "dân sự liên quan."
+            ),
+            RouteReason.LEGAL_OUT_OF_SCOPE_MATCH: "Câu hỏi pháp lý thuộc lĩnh vực không nằm trong phạm vi hỗ trợ.",
             RouteReason.LEGAL_SCOPE_UNCERTAIN: "Chưa đủ thông tin để xác định chính xác phạm vi pháp lý.",
-            RouteReason.MIXED_LEGAL_SCOPE: "Câu hỏi kết hợp phạm vi Hôn nhân và Gia đình với lĩnh vực pháp lý khác.",
+            RouteReason.MIXED_LEGAL_SCOPE: (
+                "Câu hỏi có một yêu cầu riêng thuộc lĩnh vực không nằm trong phạm vi hỗ trợ."
+            ),
             RouteReason.NON_LEGAL_NO_LEGAL_INTENT: "Câu hỏi không thể hiện ý định yêu cầu thông tin pháp lý.",
             RouteReason.INVALID_EMPTY_QUERY: "Câu hỏi rỗng.",
             RouteReason.INVALID_QUERY_TYPE: "Kiểu dữ liệu câu hỏi không hợp lệ.",
@@ -99,7 +110,9 @@ class RouteDecision:
                 f"{self.route.value} -> {self.action.value} ({self.route_reason.value}): "
                 f"{explanations[self.route_reason]}"
             ),
-            policy_version=self.classifier_version,
+            policy_version=(
+                f"{self.classifier_version}+{self.scope_version}" if self.scope_version else self.classifier_version
+            ),
             query_id=self.query_id,
             action=self.action.value,
             matched_rule_id=self.matched_rule_id,
@@ -194,6 +207,21 @@ def _has_any_term(query: str, unaccented_query: str, terms: Sequence[str]) -> bo
         or has_phrase(unaccented_query, strip_vietnamese_diacritics(term))
         for term in terms
     )
+
+
+def _starts_with_term(span: str, terms: Sequence[str], *, max_skip: int) -> bool:
+    """True if a term begins within the first ``max_skip`` words of ``span`` (accented or not)."""
+
+    def words(text: str) -> list[str]:
+        return re.sub(r"[^\w]+", " ", text, flags=re.UNICODE).split()
+
+    for fold in (str.casefold, strip_vietnamese_diacritics):
+        tokens = words(fold(span))
+        for skip in range(max_skip + 1):
+            head = " ".join(tokens[skip:]) + " "
+            if any(head.startswith(" ".join(words(fold(term))) + " ") for term in terms):
+                return True
+    return False
 
 
 _HNGD_FAMILY_RELATIONS = (
@@ -452,260 +480,6 @@ _HNGD_DOMESTIC_VIOLENCE_PROTECTIVE_SIGNAL_UNACCENTED = re.compile(
     re.IGNORECASE,
 )
 
-_OUT_OF_SCOPE_TERMS = (
-    "nợ lương",
-    "nợ tiền lương",
-    "hàng xóm xây nhà lấn",
-    "lấn sang đất",
-    "cho vay tiền",
-    "đòi nợ",
-    "mua hàng online bị lừa",
-    "báo công an",
-    "luật thuế",
-    "thuế thu nhập cá nhân",
-    "thuế doanh nghiệp",
-    "kê khai thuế",
-    "nghĩa vụ thuế",
-    "trốn thuế",
-    "cấp sổ đỏ",
-    "sổ đỏ",
-    "quyền sử dụng đất",
-    "chuyển nhượng đất",
-    "tội trộm cắp",
-    "tội phạm",
-    "hình sự",
-    "trách nhiệm hình sự",
-    "phạm tội",
-    "truy cứu trách nhiệm hình sự",
-    "trộm cắp",
-    "lừa đảo",
-    "gây thương tích",
-    "tiền cọc",
-    "thuê nhà",
-    "chủ nhà không trả tiền cọc",
-    "tranh chấp tiền đặt cọc",
-    "lừa chuyển khoản",
-    "bị lừa chuyển khoản",
-    "chiếm đoạt tiền",
-    "hợp đồng lao động",
-    "sa thải",
-    "bảo hiểm xã hội",
-    "vi phạm giao thông",
-    "giấy phép lái xe",
-    "xử phạt giao thông",
-    "thành lập công ty",
-    "đăng ký kinh doanh",
-    "phá sản doanh nghiệp",
-    "hợp đồng mua bán nhà đất",
-    "phạt vì đỗ xe",
-    "đỗ xe sai quy định",
-    "thửa đất",
-    "ranh giới đất",
-    "tranh chấp đất",
-    "đất đai",
-    "thừa kế",
-    "di chúc",
-    "di sản",
-    "tranh chấp bảo hành",
-    "từ chối bảo hành",
-    "bảo vệ quyền lợi người tiêu dùng",
-    "quyền lợi người tiêu dùng",
-    "tranh chấp tiêu dùng",
-    "thành lập doanh nghiệp",
-    "doanh nghiệp",
-    "vượt đèn đỏ",
-    "xử phạt hành chính",
-    "khung hình phạt",
-    "phạt tù bao nhiêu",
-    "đi tù mấy năm",
-    "hình phạt tù",
-    "mức án phạt tù",
-)
-
-# Topic groups use contextual legal phrases, not isolated words. Keeping these
-# grouped makes domain coverage reviewable and reduces accidental matches.
-_OUT_OF_SCOPE_TOPIC_GROUPS = {
-    "intellectual_property": (
-        "quyền tác giả", "bản quyền tác phẩm", "nhãn hiệu đã đăng ký",
-        "sở hữu trí tuệ", "sáng chế được bảo hộ", "xâm phạm nhãn hiệu",
-    ),
-    "immigration": (
-        "xin visa", "visa nhập cảnh", "thủ tục visa", "thủ tục xin visa",
-        "thủ tục xin cấp thị thực", "xin cấp thị thực", "thị thực nhập cảnh",
-        "người nước ngoài nhập cảnh", "nhập cảnh việt nam", "đăng ký cư trú",
-        "đưa trẻ ra nước ngoài", "đưa con ra nước ngoài", "du học ở nước ngoài",
-    ),
-    "labor": (
-        "thời giờ làm thêm", "giới hạn làm thêm giờ", "làm thêm giờ",
-        "tăng ca theo luật lao động", "hợp đồng lao động",
-    ),
-    "tax": (
-        "kê khai và nộp thuế", "nghĩa vụ kê khai thuế", "nộp thuế",
-        "thuế kinh doanh trực tuyến", "nghĩa vụ thuế",
-        "thuế chuyển nhượng", "thuế khi chuyển nhượng",
-        "thuế chuyển nhượng bất động sản", "thuế thu nhập từ chuyển nhượng",
-        "kê khai thuế chuyển nhượng", "nộp thuế chuyển nhượng",
-    ),
-    "traffic": (
-        "không đội mũ bảo hiểm", "xử phạt vi phạm giao thông",
-        "quyết định xử phạt", "giấy phép lái xe", "biên bản vi phạm giao thông",
-        "xử phạt nồng độ cồn", "vi phạm nồng độ cồn", "mức phạt nồng độ cồn",
-        "lái xe sau khi uống rượu bia", "điều khiển phương tiện sau khi uống rượu bia",
-        "điều khiển xe sau khi sử dụng rượu bia", "đã uống rượu bia khi lái xe",
-        "lái xe sau khi uống rượu",
-    ),
-    "environment": (
-        "quy chuẩn tiếng ồn", "tiếng ồn vượt quy chuẩn", "ô nhiễm môi trường",
-        "xả khí thải", "xả thải gây ô nhiễm", "xử phạt môi trường",
-    ),
-    "banking_and_credit": (
-        "phong tỏa tài khoản", "tài khoản thanh toán", "pháp luật ngân hàng",
-        "hoạt động ngân hàng", "vay vốn ngân hàng", "hợp đồng tín dụng",
-        "khoản vay ngân hàng", "nghĩa vụ trả nợ ngân hàng",
-    ),
-    "construction": (
-        "cơi nới ban công", "thay đổi kết cấu chịu lực", "giấy phép xây dựng",
-        "pháp luật xây dựng",
-    ),
-    "cybersecurity": (
-        "chiếm quyền truy cập tài khoản", "chiếm quyền tài khoản",
-        "xâm nhập trái phép tài khoản", "tài khoản mạng xã hội",
-    ),
-    "data_protection": (
-        "bảo vệ dữ liệu cá nhân", "dữ liệu cá nhân", "dữ liệu vị trí",
-        "chia sẻ dữ liệu cá nhân", "tiết lộ hồ sơ bệnh án",
-    ),
-    "education": (
-        "buộc thôi học", "quyết định kỷ luật sinh viên", "kỷ luật sinh viên",
-        "pháp luật giáo dục đại học", "đình chỉ học", "quyết định đình chỉ học",
-    ),
-    "healthcare": (
-        "trách nhiệm của cơ sở y tế", "trách nhiệm cơ sở y tế",
-        "cơ sở khám chữa bệnh",
-        "chấp thuận phẫu thuật", "đồng ý phẫu thuật", "lưu trữ phôi",
-        "quy trình chuyên môn của bệnh viện",
-    ),
-    "public_procurement": (
-        "pháp luật đấu thầu", "nhà thầu bị loại", "kiến nghị kết quả đánh giá",
-        "kết quả lựa chọn nhà thầu", "hồ sơ mời thầu",
-    ),
-    "civil_status": (
-        "pháp luật hộ tịch", "đăng ký hộ tịch",
-        "cập nhật thông tin trên giấy khai sinh", "từ chối cập nhật giấy khai sinh",
-        "cải chính hộ tịch",
-    ),
-    "aviation_and_transport": (
-        "hãng hàng không", "vận chuyển hành khách", "từ chối vận chuyển",
-        "chuyến bay", "vận tải hàng không", "vận tải đường sắt",
-        "vận tải đường bộ", "quyền lợi hành khách",
-    ),
-    "postal_and_logistics": (
-        "bưu gửi", "bưu phẩm", "đơn vị chuyển phát", "dịch vụ bưu chính",
-        "chuyển phát hàng hóa", "thất lạc hàng",
-    ),
-    "mining_and_geology": (
-        "khai thác khoáng sản", "khai thác đá", "giấy phép khai thác",
-        "luật khoáng sản", "mỏ khoáng sản",
-    ),
-    "fisheries_and_maritime": (
-        "tàu cá", "khai thác thủy sản", "pháp luật thủy sản",
-        "quy định thủy sản", "luật thủy sản", "thiết bị khai thác bị cấm",
-        "vùng biển không được phép",
-    ),
-    "fire_safety": (
-        "phòng cháy", "chữa cháy", "báo cháy", "hệ thống báo cháy",
-        "điều kiện phòng cháy", "an toàn phòng cháy", "hỏa hoạn",
-    ),
-    "civil_service_and_public_duty": (
-        "công chức", "viên chức", "cán bộ công chức",
-        "hồ sơ công vụ", "bí mật công vụ", "kỷ luật công chức",
-        "xử lý kỷ luật",
-    ),
-    "veterinary_and_quarantine": (
-        "kiểm dịch động vật", "giấy chứng nhận kiểm dịch",
-        "quy định thú y", "pháp luật thú y", "luật thú y",
-        "kiểm dịch thực vật", "vận chuyển gia súc",
-    ),
-    "sports_and_antidoping": (
-        "vận động viên", "giải thi đấu", "chất nằm trong danh mục cấm",
-        "dùng chất cấm", "quy định thể thao", "pháp luật thể thao",
-    ),
-    "maritime_telecom_commerce": (
-        "hàng hải", "tàu biển", "cảng vụ", "vận tải biển",
-        "viễn thông", "nhà mạng", "sim rác", "tần số vô tuyến",
-        "xuất khẩu", "nhập khẩu", "thương nhân", "cạnh tranh không lành mạnh",
-        "tập trung kinh tế", "kinh doanh xuất khẩu", "chống bán phá giá",
-    ),
-    "insolvency": (
-        "mất khả năng thanh toán", "thủ tục phá sản", "mở thủ tục phá sản",
-        "yêu cầu mở thủ tục phá sản", "chủ nợ nộp đơn phá sản",
-    ),
-    "securities_market": (
-        "công ty đại chúng", "công bố thông tin sai lệch", "ngày chốt quyền",
-        "nhận cổ tức", "giao dịch nội gián", "thị trường chứng khoán",
-    ),
-    "food_safety": (
-        "an toàn thực phẩm", "thực phẩm nhiễm khuẩn", "ngộ độc thực phẩm",
-        "cơ sở chế biến thực phẩm", "thực phẩm không bảo đảm an toàn",
-    ),
-    "pharmaceutical_regulation": (
-        "thuốc kê đơn", "đơn thuốc hợp lệ", "bán thuốc không có đơn",
-        "nhà thuốc bán thuốc", "quy định về dược",
-    ),
-    "water_resources": (
-        "khai thác nước ngầm", "lưu lượng được cấp phép", "giấy phép khai thác nước",
-        "khai thác nước vượt giấy phép", "tài nguyên nước",
-    ),
-    "occupational_safety": (
-        "tai nạn lao động", "an toàn lao động", "bồi thường tai nạn lao động",
-        "máy móc tại nơi làm việc", "tai nạn tại nơi làm việc",
-        "sử dụng lao động chưa đủ tuổi", "lao động chưa đủ tuổi",
-    ),
-    "secured_transactions": (
-        "tài sản bảo đảm", "xử lý tài sản bảo đảm", "dùng nhà làm tài sản bảo đảm",
-        "thế chấp nhà bảo đảm khoản vay", "ngân hàng xử lý tài sản",
-    ),
-    "corporate": (
-        "công ty trách nhiệm hữu hạn", "công ty tnhh", "thành viên công ty tnhh",
-        "chào bán phần vốn góp", "chào bán vốn góp", "tranh chấp phần vốn góp",
-        "tranh chấp vốn góp", "chuyển nhượng phần vốn góp", "chuyển nhượng vốn góp",
-        "mua lại phần vốn góp", "thành viên góp vốn", "góp vốn vào công ty",
-        "phần vốn góp trong công ty", "quyền biểu quyết thành viên",
-        "quyền biểu quyết của thành viên", "cổ phần doanh nghiệp",
-        "cổ phần trong công ty", "tranh chấp cổ phần", "chuyển nhượng cổ phần",
-        "quyền biểu quyết của cổ đông", "cổ đông công ty",
-    ),
-    "land_acquisition": (
-        "thu hồi đất", "quyết định thu hồi đất", "đất đang bị thu hồi",
-        "tranh chấp đất với hàng xóm", "tranh chấp ranh giới đất",
-        "hàng xóm lấn đất", "hàng xóm lấn sang đất", "ranh giới đất với hàng xóm",
-        "lấn chiếm đất của hàng xóm", "tranh chấp mốc giới đất",
-        "đất đang có tranh chấp với hàng xóm",
-    ),
-    "consumer_protection": (
-        "luật bảo vệ quyền lợi người tiêu dùng",
-        "theo luật bảo vệ quyền lợi người tiêu dùng",
-        "yêu cầu bồi thường theo luật bảo vệ quyền lợi người tiêu dùng",
-        "bồi thường cho người tiêu dùng", "người tiêu dùng yêu cầu bồi thường",
-        "người tiêu dùng có thể yêu cầu bồi thường", "mua phải hàng hóa lỗi",
-        "hàng hóa lỗi theo quy định", "yêu cầu bồi thường khi mua phải hàng hóa lỗi",
-        "hàng hóa có khuyết tật", "sản phẩm bị lỗi gây thiệt hại",
-        "tranh chấp với bên bán hàng",
-    ),
-    "criminal_property": (
-        "hành vi chiếm đoạt tài sản", "tội chiếm đoạt tài sản",
-        "lừa đảo chiếm đoạt tài sản", "chiếm đoạt tiền",
-        "chiếm đoạt tài sản", "bị chiếm đoạt tài sản",
-    ),
-}
-
-
-def _has_out_of_scope_topic(query: str, unaccented_query: str) -> bool:
-    return any(
-        _has_any_term(query, unaccented_query, phrases)
-        for phrases in _OUT_OF_SCOPE_TOPIC_GROUPS.values()
-    )
-
 _EDUCATION_STATEMENT = re.compile(
     r"\b(?:tôi|em|mình)\s+(?:đang\s+)?(?:học|nghiên cứu)\s+(?:môn\s+)?luật\b"
 )
@@ -759,7 +533,10 @@ _PRACTICAL_NONLEGAL_INTENTS = (
     # Programming, software, and office-tool usage requests.
     re.compile(
         r"\b(?:viết|tạo|sửa|debug|xây dựng|thiết kế|làm)\s+(?:(?:giúp\s+)?(?:tôi|em|mình)\s+)?"
-        r"(?:(?:một|một đoạn|một bảng)\s+)?(?:đoạn\s+)?(?:mã|code|hàm|chương trình|bảng tính|bảng excel)\b",
+        r"(?:(?:một|một đoạn|một bảng)\s+)?(?:đoạn\s+)?(?:mã|code|hàm|bảng tính|bảng excel|"
+        # "xây dựng chương trình, hoạt động liên quan đến trẻ em" is a policy programme, not software.
+        r"chương trình(?![\s,]+(?:hoạt động|hành động|mục tiêu|quốc gia|giáo dục|đào tạo|công tác|"
+        r"phòng|bảo vệ|hỗ trợ|chăm sóc|liên quan)))\b",
         re.IGNORECASE,
     ),
     re.compile(
@@ -770,8 +547,8 @@ _PRACTICAL_NONLEGAL_INTENTS = (
     # Everyday study plans, learning languages, music, photography, crafts, DIY, and sports/fitness.
     re.compile(
         r"\b(?:lập|lên|xếp|tạo)\s+(?:cho\s+(?:tôi|em|mình)\s+)?"
-        r"(?:kế hoạch|lịch(?:\s+(?:tự\s+)?học|\s+ôn|\s+tham quan|\s+du lịch)?|danh sách)\b"
-        r"(?:.{0,80}\b(?:tham quan|du lịch|đi chơi|cắm trại|học|ôn|mỗi ngày|tuần|ngày)\b)?",
+        r"(?:lịch(?:\s+(?:tự\s+)?học|\s+ôn|\s+tham quan|\s+du lịch)\b|"
+        r"(?:kế hoạch|lịch|danh sách)\b.{0,80}\b(?:tham quan|du lịch|đi chơi|cắm trại|học|ôn|mỗi ngày|tuần)\b)",
         re.IGNORECASE,
     ),
     re.compile(
@@ -888,20 +665,27 @@ _GENERAL_BANKING_SIGNAL = re.compile(
 _GENERAL_BANKING_SIGNAL_UNACCENTED = re.compile(
     strip_vietnamese_diacritics(_GENERAL_BANKING_SIGNAL.pattern), re.IGNORECASE
 )
-_INDEPENDENT_OUTSIDE_TOPIC = re.compile(
-    r"\b(?:và|đồng thời|ngoài ra|cùng với|kèm theo|bên cạnh đó)\b.{0,140}\b(?:"
-    r"thuế(?:\s+chuyển nhượng|\s+thu nhập|\s+doanh nghiệp)?|hình sự|"
-    r"hợp đồng lao động|doanh nghiệp|cổ phần|cổ đông|vốn góp|"
-    r"tranh chấp đất(?: đai)?|ranh giới đất|hàng xóm lấn đất|"
-    r"người tiêu dùng|bồi thường theo luật|chiếm đoạt|lừa đảo|"
-    r"nồng độ cồn|xử phạt giao thông|tranh chấp thừa kế|phân chia di sản|di chúc)\b"
-    r"|\b(?:tranh chấp đất(?: đai)?|ranh giới đất|hàng xóm lấn đất|"
-    r"phân chia di sản|tranh chấp thừa kế|cổ phần doanh nghiệp|tranh chấp cổ phần|"
-    r"thuế chuyển nhượng|chiếm đoạt tài sản|lừa đảo chiếm đoạt tài sản)\b",
-    re.IGNORECASE,
+# D-21 rule 3: a separate request starts after a conjunction or clause break and, within the same
+# clause (up to the next comma or sentence break), names an excluded field and either asks something
+# or opens with that field (see RuleRouter._has_separate_excluded_request).
+_SEPARATE_REQUEST_CUE = re.compile(r"\b(?:và|vừa|đồng thời|ngoài ra|cùng với|kèm theo|bên cạnh đó)\b|[;?]")
+_SEPARATE_REQUEST_CUE_UNACCENTED = re.compile(strip_vietnamese_diacritics(_SEPARATE_REQUEST_CUE.pattern))
+_REQUEST_MARKER = re.compile(
+    r"\b(?:thế nào|ra sao|bao nhiêu|gì|nào|ở đâu|thủ tục|mức phạt|bị phạt|"
+    r"tố cáo|tố giác|khởi kiện|khiếu nại)\b"
+    # "không" asks only as a clause-final tag; "không phản đối" mid-clause is a negation.
+    r"|\b(?:được\s+)?không\s*$"
 )
-_INDEPENDENT_OUTSIDE_TOPIC_UNACCENTED = re.compile(
-    strip_vietnamese_diacritics(_INDEPENDENT_OUTSIDE_TOPIC.pattern), re.IGNORECASE
+_REQUEST_MARKER_UNACCENTED = re.compile(strip_vietnamese_diacritics(_REQUEST_MARKER.pattern))
+_CLAUSE_BREAK = re.compile(r"[,;?.]")
+_REQUEST_LEAD_IN_PATTERN = r"^\s*(?:hỏi(?:\s+thêm)?(?:\s+về)?|(?:yêu cầu|đề nghị)\s+xác định)\s+"
+_REQUEST_LEAD_IN = re.compile(
+    f"{_REQUEST_LEAD_IN_PATTERN}|{strip_vietnamese_diacritics(_REQUEST_LEAD_IN_PATTERN)}"
+)
+# Standard wording of administrative sanctions ("hành vi ... chưa đến mức truy cứu trách nhiệm
+# hình sự thì bị phạt tiền"): it rules criminal law out, so it is not a criminal-law signal.
+_BELOW_CRIMINAL_THRESHOLD = re.compile(
+    r"\b(?:chưa|không)\s+(?:đến|tới)\s+mức\s+(?:bị\s+)?truy cứu trách nhiệm hình sự\b"
 )
 
 
@@ -980,7 +764,10 @@ class RuleRouter:
         fast_path_rules: Sequence[FastPathRule] = (),
         *,
         logger: logging.Logger | None = None,
+        scope_path: Path | str = DEFAULT_SCOPE_PATH,
     ) -> None:
+        # Fails loudly on a missing or malformed scope file; there is no v5 fallback.
+        self.scope = LegalScope.load(scope_path)
         self.fast_path_rules = tuple(fast_path_rules)
         rule_ids = [rule.rule_id for rule in self.fast_path_rules]
         if len(rule_ids) != len(set(rule_ids)):
@@ -1036,6 +823,7 @@ class RuleRouter:
             decision = self._classify_normalized_query(
                 normalized, query_id=query_id, as_of_date=as_of_date
             )
+        decision = replace(decision, scope_version=self.scope.version)
 
         duration_ms = (time.perf_counter() - started) * 1000
         event = {
@@ -1067,6 +855,26 @@ class RuleRouter:
                 )
         return None
 
+    def _has_separate_excluded_request(self, query: str, unaccented_query: str) -> bool:
+        for text, cue, marker in (
+            (query, _SEPARATE_REQUEST_CUE, _REQUEST_MARKER),
+            (unaccented_query, _SEPARATE_REQUEST_CUE_UNACCENTED, _REQUEST_MARKER_UNACCENTED),
+        ):
+            for match in cue.finditer(text):
+                rest = text[match.end():]
+                stop = _CLAUSE_BREAK.search(rest)
+                span = rest[: stop.start()] if stop else rest
+                if not _has_any_term(span, strip_vietnamese_diacritics(span), self.scope.excluded_terms):
+                    continue
+                asks = stop is None or stop.group(0) == "?" or marker.search(span)
+                # "tranh chấp chia tài sản chung và nghĩa vụ kê khai thuế", "đồng thời yêu cầu xác
+                # định nghĩa vụ thuế": the excluded field is coordinated right after the cue (at most
+                # one word, or a request lead-in, between), so it is its own issue.
+                head = _REQUEST_LEAD_IN.sub("", span, count=1)
+                if asks or _starts_with_term(head, self.scope.excluded_terms, max_skip=1):
+                    return True
+        return False
+
     def _classify_normalized_query(
         self,
         query: str,
@@ -1075,8 +883,10 @@ class RuleRouter:
         as_of_date: str | date | datetime | None,
     ) -> RouteDecision:
         unaccented_query = strip_vietnamese_diacritics(query)
+        # "Inside" keeps the v5 HNGD signals and adds the G1-G3 terms of legal_scope.yaml.
+        inside_terms = _HNGD_TERMS + self.scope.in_scope_terms
         hngd_match = (
-            _has_any_term(query, unaccented_query, _HNGD_TERMS)
+            _has_any_term(query, unaccented_query, inside_terms)
             or bool(_HNGD_CONTEXTUAL_SIGNAL.search(query))
             or bool(_HNGD_CONTEXTUAL_SIGNAL_UNACCENTED.search(unaccented_query))
             or bool(_HNGD_DOMESTIC_VIOLENCE_PROTECTIVE_SIGNAL.search(query))
@@ -1089,13 +899,12 @@ class RuleRouter:
         if without_negated_hngd != query and not _has_any_term(
             without_negated_hngd,
             strip_vietnamese_diacritics(without_negated_hngd),
-            _HNGD_TERMS,
+            inside_terms,
         ):
             hngd_match = False
-        outside_match = (
-            _has_any_term(query, unaccented_query, _OUT_OF_SCOPE_TERMS)
-            or _has_out_of_scope_topic(query, unaccented_query)
-        )
+        scope_query = _BELOW_CRIMINAL_THRESHOLD.sub(" ", query)
+        scope_unaccented = strip_vietnamese_diacritics(scope_query)
+        outside_match = _has_any_term(scope_query, scope_unaccented, self.scope.excluded_terms)
         explicit_legal = _has_any_term(query, unaccented_query, _LEGAL_SIGNALS) or bool(
             _LEGAL_CITATION.search(query)
             or _LEGAL_CITATION.search(unaccented_query)
@@ -1125,9 +934,6 @@ class RuleRouter:
                 ("nhà", "đất", "tài sản", "di sản", "thừa kế", "để lại", "đứng tên"),
             )
         )
-        explicit_inheritance_issue = _has_any_term(
-            query, unaccented_query, ("thừa kế", "di sản", "người thừa kế", "phân chia di sản")
-        )
         spouse_marital_property_issue = _has_any_term(
             query,
             unaccented_query,
@@ -1141,8 +947,6 @@ class RuleRouter:
         )
         if spouse_death_context and spouse_marital_property_issue:
             hngd_match = True
-        if spouse_death_context and explicit_inheritance_issue:
-            outside_match = True
         hngd_property_context = (
             (family_relation_context and property_context)
             or _has_any_term(query, unaccented_query, ("thời kỳ hôn nhân",))
@@ -1151,31 +955,26 @@ class RuleRouter:
                 and _has_any_term(query, unaccented_query, ("quyền sử dụng đất",))
             )
         )
-        independent_outside_topic = bool(
-            _INDEPENDENT_OUTSIDE_TOPIC.search(query)
-            or _INDEPENDENT_OUTSIDE_TOPIC_UNACCENTED.search(unaccented_query)
-            or _has_out_of_scope_topic(query, unaccented_query)
-        )
+        independent_outside_topic = self._has_separate_excluded_request(scope_query, scope_unaccented)
         if (
-            _CRIMINAL_SENTENCING_QUESTION.search(query)
-            or _CRIMINAL_SENTENCING_QUESTION.search(unaccented_query)
+            _CRIMINAL_SENTENCING_QUESTION.search(scope_query)
+            or _CRIMINAL_SENTENCING_QUESTION.search(scope_unaccented)
         ):
             outside_match = True
         elif (
             _SPOUSE_PRISON_STATUS_MODIFIER.search(query)
             and hngd_match
-            and not _has_out_of_scope_topic(query, unaccented_query)
+            and not _has_any_term(
+                stripped := _SPOUSE_PRISON_STATUS_MODIFIER.sub(" ", query),
+                strip_vietnamese_diacritics(stripped),
+                self.scope.excluded_terms,
+            )
         ):
             # In a family-law query, noting that a spouse is serving a prison
             # sentence is factual context (for example divorce procedure), not a
             # criminal-law question about offenses or sentencing.
             outside_match = False
-        if (
-            hngd_match
-            and hngd_property_context
-            and not independent_outside_topic
-            and not (spouse_death_context and explicit_inheritance_issue)
-        ):
+        if hngd_match and hngd_property_context and not independent_outside_topic:
             outside_match = False
         # A statement about studying law is not itself a request for legal help.
         education_statement = bool(
@@ -1262,11 +1061,21 @@ class RuleRouter:
                 as_of_date=as_of_date,
             )
         if hngd_match and outside_match:
+            # D-21 rule 3: refuse only a separate request about an excluded field; an
+            # intertwined question goes to retrieval and the Confidence Filter (FR1.5).
+            if independent_outside_topic:
+                return RouteDecision(
+                    query_id=query_id,
+                    route=Route.MIXED_LEGAL_SCOPE,
+                    action=Action.POLICY_ABSTENTION,
+                    route_reason=RouteReason.MIXED_LEGAL_SCOPE,
+                    as_of_date=as_of_date,
+                )
             return RouteDecision(
                 query_id=query_id,
-                route=Route.MIXED_LEGAL_SCOPE,
-                action=Action.POLICY_ABSTENTION,
-                route_reason=RouteReason.MIXED_LEGAL_SCOPE,
+                route=Route.LEGAL_SCOPE_UNCERTAIN,
+                action=Action.LEGAL_RETRIEVAL,
+                route_reason=RouteReason.LEGAL_SCOPE_UNCERTAIN,
                 as_of_date=as_of_date,
             )
         if hngd_match:

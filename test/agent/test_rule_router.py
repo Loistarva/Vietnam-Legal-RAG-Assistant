@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from agent.router.legal_scope import default_scope_version
 from agent.router.rule_router import (
     Action,
     FastPathRule,
@@ -19,6 +20,12 @@ from agent.router.rule_router import (
     RuleRouter,
 )
 from schemas.models import SCHEMA_VERSION
+
+# D-21 (SRS 2.4.0) relabels of consumed router data, reviewed per row in the JSON file. The JSONL
+# files keep the labels they were evaluated with; Router v6 is checked against the relabels.
+D21_HOLDOUT_RELABELS = json.loads(
+    (Path(__file__).resolve().parents[2] / "evaluation/router_holdout/d21_scope_relabels.json").read_text(encoding="utf-8")
+)["rows"]
 
 
 class RuleRouterTest(unittest.TestCase):
@@ -35,13 +42,13 @@ class RuleRouterTest(unittest.TestCase):
 
     def test_router_decision_converts_to_canonical_dev3_contract(self):
         canonical = self.router.route(
-            "Chồng mất không để lại di chúc. Di sản chia theo hàng thừa kế nào?",
-            query_id="NEG_DEV_025", as_of_date="2026-10-15",
+            "Thủ tục thành lập doanh nghiệp tư nhân thế nào?",
+            query_id="OOS_001", as_of_date="2026-10-15",
         ).to_canonical()
         self.assertEqual(canonical.schema_version, SCHEMA_VERSION)
         self.assertEqual(canonical.route, "LEGAL_OUT_OF_SCOPE")
-        self.assertEqual(canonical.query_id, "NEG_DEV_025")
-        self.assertEqual(canonical.policy_version, "rule_router_v5")
+        self.assertEqual(canonical.query_id, "OOS_001")
+        self.assertEqual(canonical.policy_version, f"rule_router_v6+{default_scope_version()}")
         self.assertTrue(canonical.reason_code)
         self.assertTrue(canonical.explanation)
 
@@ -71,7 +78,7 @@ class RuleRouterTest(unittest.TestCase):
 
     def test_legal_out_of_scope_routes_to_abstention_without_marker(self):
         for query in (
-            "Di chúc và di sản",
+            "Thủ tục phá sản doanh nghiệp",
             "Ranh giới thửa đất",
             "Doanh nghiệp và lao động",
             "Vượt đèn đỏ",
@@ -121,7 +128,8 @@ class RuleRouterTest(unittest.TestCase):
             ("Kết hôn với người nước ngoài cần giấy tờ gì?", Route.LEGAL_HNGD),
             ("Luật thuế mới nhất quy định gì?", Route.LEGAL_OUT_OF_SCOPE),
             ("Tôi bị công ty sa thải, có đúng luật không?", Route.LEGAL_OUT_OF_SCOPE),
-            ("Tư vấn hợp đồng mua bán nhà đất", Route.LEGAL_OUT_OF_SCOPE),
+            # D-21: house and land sale contracts are civil matters (G3).
+            ("Tư vấn hợp đồng mua bán nhà đất", Route.LEGAL_HNGD),
             (
                 "Hôm nay tôi bị phạt vì đỗ xe sai quy định",
                 Route.LEGAL_OUT_OF_SCOPE,
@@ -142,9 +150,10 @@ class RuleRouterTest(unittest.TestCase):
             ("Bệnh viện phẫu thuật không giải thích rủi ro, trách nhiệm cơ sở y tế theo quy định nào?", Route.LEGAL_OUT_OF_SCOPE),
             ("Sinh viên bị buộc thôi học không nêu căn cứ, có thể khiếu nại theo pháp luật giáo dục đại học không?", Route.LEGAL_OUT_OF_SCOPE),
             ("Nhà thầu bị loại do lỗi tải hồ sơ, pháp luật đấu thầu cho kiến nghị kết quả thế nào?", Route.LEGAL_OUT_OF_SCOPE),
-            ("Vợ chồng vay vốn ngân hàng chữa bệnh cho con, ngân hàng yêu cầu cả hai trả dù một người ký; cần đối chiếu luật nào?", Route.MIXED_LEGAL_SCOPE),
-            ("Xác định cha con theo Hôn nhân và Gia đình nhưng cơ quan hộ tịch từ chối cập nhật giấy khai sinh; thuộc những lĩnh vực nào?", Route.MIXED_LEGAL_SCOPE),
-            ("Vợ chồng mang thai hộ, bệnh viện lưu trữ phôi sai quy trình; cần áp dụng Hôn nhân gia đình và khám chữa bệnh?", Route.MIXED_LEGAL_SCOPE),
+            # D-21 rule 3: the excluded field is context of the family issue, so retrieval decides.
+            ("Vợ chồng vay vốn ngân hàng chữa bệnh cho con, ngân hàng yêu cầu cả hai trả dù một người ký; cần đối chiếu luật nào?", Route.LEGAL_SCOPE_UNCERTAIN),
+            ("Xác định cha con theo Hôn nhân và Gia đình nhưng cơ quan hộ tịch từ chối cập nhật giấy khai sinh; thuộc những lĩnh vực nào?", Route.LEGAL_HNGD),
+            ("Vợ chồng mang thai hộ, bệnh viện lưu trữ phôi sai quy trình; cần áp dụng Hôn nhân gia đình và khám chữa bệnh?", Route.LEGAL_SCOPE_UNCERTAIN),
             ("Thủ tục nhận con nuôi có liên quan hồ sơ bệnh án trẻ bị tiết lộ; cần xét Hôn nhân gia đình và dữ liệu cá nhân?", Route.MIXED_LEGAL_SCOPE),
             ("Áp dụng biện pháp cấm tiếp xúc theo pháp luật bạo lực gia đình, đồng thời tố giác chiếm quyền tài khoản mạng xã hội?", Route.MIXED_LEGAL_SCOPE),
         )
@@ -170,12 +179,13 @@ class RuleRouterTest(unittest.TestCase):
             ("Thực phẩm nhiễm khuẩn gây ngộ độc cho khách hàng, cơ sở sản xuất chịu trách nhiệm gì?", Route.LEGAL_OUT_OF_SCOPE),
             ("Nhà thuốc bán thuốc kê đơn khi khách không xuất trình đơn thuốc hợp lệ có bị xử phạt không?", Route.LEGAL_OUT_OF_SCOPE),
             ("Nhà máy khai thác nước ngầm vượt lưu lượng trong giấy phép thì cơ quan quản lý xử lý ra sao?", Route.LEGAL_OUT_OF_SCOPE),
-            ("Trong lúc ly hôn, tài sản chung mua cổ phiếu còn bị điều tra giao dịch nội gián; cần áp dụng luật nào?", Route.MIXED_LEGAL_SCOPE),
-            ("Cha mẹ bất đồng trường học của con sau ly thân, trong khi trường ra quyết định đình chỉ học; thuộc lĩnh vực nào?", Route.MIXED_LEGAL_SCOPE),
-            ("Vợ chồng thế chấp nhà chung để vay cho doanh nghiệp, sau đó doanh nghiệp yêu cầu mở thủ tục phá sản; cần xét luật nào?", Route.MIXED_LEGAL_SCOPE),
-            ("Cha mẹ đưa con đi làm trong giờ học tại cơ sở sử dụng lao động chưa đủ tuổi; cần áp dụng những luật nào?", Route.MIXED_LEGAL_SCOPE),
-            ("Sau ly hôn, cha mẹ tranh luận trách nhiệm với con bị tai nạn lao động do máy móc tại nơi làm việc; áp dụng quy định nào?", Route.MIXED_LEGAL_SCOPE),
-            ("Cha mẹ tranh chấp quyền nuôi con, còn nhà trẻ bị phản ánh để trẻ ăn thực phẩm không bảo đảm an toàn; thuộc luật nào?", Route.MIXED_LEGAL_SCOPE),
+            # D-21 rule 3: intertwined family and excluded-field questions go to retrieval.
+            ("Trong lúc ly hôn, tài sản chung mua cổ phiếu còn bị điều tra giao dịch nội gián; cần áp dụng luật nào?", Route.LEGAL_HNGD),
+            ("Cha mẹ bất đồng trường học của con sau ly thân, trong khi trường ra quyết định đình chỉ học; thuộc lĩnh vực nào?", Route.LEGAL_SCOPE_UNCERTAIN),
+            ("Vợ chồng thế chấp nhà chung để vay cho doanh nghiệp, sau đó doanh nghiệp yêu cầu mở thủ tục phá sản; cần xét luật nào?", Route.LEGAL_SCOPE_UNCERTAIN),
+            ("Cha mẹ đưa con đi làm trong giờ học tại cơ sở sử dụng lao động chưa đủ tuổi; cần áp dụng những luật nào?", Route.LEGAL_SCOPE_UNCERTAIN),
+            ("Sau ly hôn, cha mẹ tranh luận trách nhiệm với con bị tai nạn lao động do máy móc tại nơi làm việc; áp dụng quy định nào?", Route.LEGAL_HNGD),
+            ("Cha mẹ tranh chấp quyền nuôi con, còn nhà trẻ bị phản ánh để trẻ ăn thực phẩm không bảo đảm an toàn; thuộc luật nào?", Route.LEGAL_SCOPE_UNCERTAIN),
             ("Lập cho tôi lịch tự học tiếng Hàn trong sáu tuần, dành khoảng nửa giờ mỗi ngày.", Route.NON_LEGAL),
             ("Hướng dẫn tôi chọn khẩu độ và ISO để chụp ảnh chân dung ngoài trời.", Route.NON_LEGAL),
             ("Giải thích vì sao mạng Wi-Fi mesh phù hợp với nhà nhiều tầng.", Route.NON_LEGAL),
@@ -246,7 +256,6 @@ class RuleRouterTest(unittest.TestCase):
         queries = (
             "Trộm cắp tài sản 5 triệu đi tù mấy năm?",
             "Phạm tội cố ý gây thương tích bị phạt bao nhiêu năm?",
-            "Thuê nhà mà chủ nhà không trả tiền cọc thì làm sao?",
             "Tôi bị lừa chuyển khoản 50 triệu, có lấy lại được không?",
         )
         for query in queries:
@@ -305,7 +314,8 @@ class RuleRouterTest(unittest.TestCase):
 
     def test_classifier_version_is_incremented_for_router_precedence_change(self):
         decision = self.router.route("Chào bạn")
-        self.assertEqual(decision.classifier_version, "rule_router_v5")
+        self.assertEqual(decision.classifier_version, "rule_router_v6")
+        self.assertEqual(decision.scope_version, default_scope_version())
 
     def test_v4_review_inspired_paraphrases_cover_domain_groups_and_precedence(self):
         cases = (
@@ -321,10 +331,10 @@ class RuleRouterTest(unittest.TestCase):
             ("Hộ kinh doanh trực tuyến phải kê khai và nộp thuế thế nào?", Route.LEGAL_OUT_OF_SCOPE),
             ("Người đi xe máy bị phạt vì không đội mũ bảo hiểm thì khiếu nại ở đâu?", Route.LEGAL_OUT_OF_SCOPE),
             ("Nhà máy gây tiếng ồn vượt quy chuẩn thì cơ quan nào xử lý?", Route.LEGAL_OUT_OF_SCOPE),
-            # HNGD plus another legal domain must abstain as mixed.
-            ("Khi chia tài sản sau ly hôn, phần vốn góp tại công ty TNHH và quyền biểu quyết được xử lý thế nào?", Route.MIXED_LEGAL_SCOPE),
-            ("Sau khi cha mẹ ly hôn, họ bất đồng về việc cho con đi du học ở nước ngoài; cần áp dụng quy định nào?", Route.MIXED_LEGAL_SCOPE),
-            ("Chia căn nhà sau ly hôn khi căn nhà thuộc diện thu hồi đất thì cần xem xét luật nào?", Route.MIXED_LEGAL_SCOPE),
+            # D-21 rule 3: an excluded field that is part of the family issue goes to retrieval.
+            ("Khi chia tài sản sau ly hôn, phần vốn góp tại công ty TNHH và quyền biểu quyết được xử lý thế nào?", Route.LEGAL_HNGD),
+            ("Sau khi cha mẹ ly hôn, họ bất đồng về việc cho con đi du học ở nước ngoài; cần áp dụng quy định nào?", Route.LEGAL_SCOPE_UNCERTAIN),
+            ("Chia căn nhà sau ly hôn khi căn nhà thuộc diện thu hồi đất thì cần xem xét luật nào?", Route.LEGAL_SCOPE_UNCERTAIN),
             # Clear practical requests stay nonlegal.
             ("Viết đoạn mã Python đảo ngược một chuỗi ký tự.", Route.NON_LEGAL),
             ("Lên lịch hai ngày tham quan ở Đà Nẵng cho tôi.", Route.NON_LEGAL),
@@ -341,7 +351,7 @@ class RuleRouterTest(unittest.TestCase):
                 self.assertEqual(decision.route, expected_route)
                 if expected_route in (Route.LEGAL_OUT_OF_SCOPE, Route.MIXED_LEGAL_SCOPE):
                     self.assertEqual(decision.action, Action.POLICY_ABSTENTION)
-                elif expected_route in (Route.LEGAL_HNGD,):
+                elif expected_route in (Route.LEGAL_HNGD, Route.LEGAL_SCOPE_UNCERTAIN):
                     self.assertEqual(decision.action, Action.LEGAL_RETRIEVAL)
                 elif expected_route == Route.NON_LEGAL:
                     self.assertEqual(decision.action, Action.GENERAL_CHAT)
@@ -359,8 +369,8 @@ class RuleRouterTest(unittest.TestCase):
             ("Tàu biển làm hư hỏng hàng hóa trên biển thì trách nhiệm hàng hải quy định ra sao?", Route.LEGAL_OUT_OF_SCOPE, Action.POLICY_ABSTENTION),
             ("Nhà mạng viễn thông kích hoạt sim rác không chính chủ bị xử phạt theo quy định viễn thông nào?", Route.LEGAL_OUT_OF_SCOPE, Action.POLICY_ABSTENTION),
             ("Doanh nghiệp vi phạm quy định về tập trung kinh tế và cạnh tranh không lành mạnh bị xử lý thế nào?", Route.LEGAL_OUT_OF_SCOPE, Action.POLICY_ABSTENTION),
-            # HNGD + external regulatory regime must route to MIXED_LEGAL_SCOPE.
-            ("Khi ly hôn, vợ chồng tranh chấp tàu biển đang bị cảng vụ giữ do vi phạm hàng hải; áp dụng luật nào?", Route.MIXED_LEGAL_SCOPE, Action.POLICY_ABSTENTION),
+            # D-21 rule 3: a regulatory regime that is part of the divorce dispute goes to retrieval.
+            ("Khi ly hôn, vợ chồng tranh chấp tàu biển đang bị cảng vụ giữ do vi phạm hàng hải; áp dụng luật nào?", Route.LEGAL_SCOPE_UNCERTAIN, Action.LEGAL_RETRIEVAL),
             # Everyday non-legal hobbies / how-to queries with zero legal intent stay NON_LEGAL.
             ("Món phở bò nấu thế nào cho nước dùng trong?", Route.NON_LEGAL, Action.GENERAL_CHAT),
             ("Cách vệ sinh máy lạnh tại nhà an toàn mà hiệu quả?", Route.NON_LEGAL, Action.GENERAL_CHAT),
@@ -405,8 +415,11 @@ class RuleRouterTest(unittest.TestCase):
                 for row in rows:
                     with self.subTest(query_id=row["id"]):
                         decision = self.router.route(row["query"], query_id=row["id"])
-                        self.assertEqual(decision.route.value, row["expected_route"])
-                        self.assertEqual(decision.action.value, row["expected_action"])
+                        relabel = D21_HOLDOUT_RELABELS.get(row["id"], row)
+                        expected_route = relabel["expected_route"]
+                        expected_action = relabel["expected_action"]
+                        self.assertEqual(decision.route.value, expected_route)
+                        self.assertEqual(decision.action.value, expected_action)
                         if row["expected_route"] != Route.NON_LEGAL.value:
                             self.assertNotEqual(decision.action, Action.GENERAL_CHAT)
                         count += 1
@@ -462,7 +475,8 @@ class RuleRouterTest(unittest.TestCase):
         for query in (
             "Chia tài sản khi ly hôn và nghĩa vụ thuế liên quan",
             "Ly hôn, chia tài sản và tranh chấp đất đai thì giải quyết thế nào?",
-            "Ly hôn chia tài sản và phân chia di sản theo thừa kế thì sao?",
+            "Chia tài sản khi ly hôn và nghĩa vụ kê khai thuế thu nhập cá nhân",
+            "Ly hôn chia tài sản, đồng thời hỏi thủ tục thành lập doanh nghiệp tư nhân thế nào?",
         ):
             with self.subTest(query=query):
                 decision = self.router.route(query)
@@ -485,17 +499,18 @@ class RuleRouterTest(unittest.TestCase):
         self.assertEqual(decision.route, Route.LEGAL_HNGD)
         self.assertEqual(decision.action, Action.LEGAL_RETRIEVAL)
 
+        # D-21: inheritance is a civil matter (G3), so both questions are answered.
         inheritance = self.router.route(
             "Chồng mất không để lại di chúc. Phần di sản của chồng sẽ được chia theo hàng thừa kế nào?"
         )
-        self.assertEqual(inheritance.route, Route.LEGAL_OUT_OF_SCOPE)
-        self.assertEqual(inheritance.action, Action.POLICY_ABSTENTION)
+        self.assertEqual(inheritance.route, Route.LEGAL_HNGD)
+        self.assertEqual(inheritance.action, Action.LEGAL_RETRIEVAL)
 
-        mixed_inheritance = self.router.route(
+        marital_then_inheritance = self.router.route(
             "Khi chồng mất, tài sản chung của vợ chồng được xác định thế nào trước khi chia thừa kế?"
         )
-        self.assertEqual(mixed_inheritance.route, Route.MIXED_LEGAL_SCOPE)
-        self.assertEqual(mixed_inheritance.action, Action.POLICY_ABSTENTION)
+        self.assertEqual(marital_then_inheritance.route, Route.LEGAL_HNGD)
+        self.assertEqual(marital_then_inheritance.action, Action.LEGAL_RETRIEVAL)
 
         marital_inheritance = self.router.route(
             "Tài sản thừa kế trong thời kỳ hôn nhân có phải tài sản chung không?"
@@ -570,7 +585,6 @@ class RuleRouterTest(unittest.TestCase):
         queries = (
             "Công ty nợ lương 3 tháng thì tôi làm gì?",
             "Hàng xóm xây nhà lấn sang đất nhà tôi thì kiện ở đâu?",
-            "Cho vay tiền không có giấy tờ có đòi được không?",
             "Mua hàng online bị lừa thì báo công an thế nào?",
         )
         for query in queries:
@@ -729,7 +743,8 @@ def test_public_router_boundary_preserves_raw_route_and_action(query, raw_route,
     assert converted.model_dump(mode="json")["router_route"] == raw_route
     assert f"{raw_route} -> {action}" in converted.explanation
     assert converted.reason_code == raw.route_reason.value
-    assert converted.policy_version == raw.classifier_version == "rule_router_v5"
+    assert raw.classifier_version == "rule_router_v6"
+    assert converted.policy_version == f"rule_router_v6+{default_scope_version()}"
 
 
 if __name__ == "__main__":

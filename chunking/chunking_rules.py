@@ -388,23 +388,40 @@ def _fits(pieces: list[str], max_chars: int, max_words: int) -> bool:
 
 
 def _sentence_atoms(text: str, max_chars: int, max_words: int) -> list[str]:
-    """Tách text theo câu; câu tự nó vượt giới hạn thì cắt theo số từ."""
+    """Tách text theo câu; câu tự nó vượt giới hạn thì cắt theo số từ và số ký tự."""
     paragraphs = [p.strip() for p in text.split("\n") if p.strip()] or [text.strip()]
-    sentences = [
+    raw_sentences = [
         s.strip()
         for p in paragraphs
         for s in re.split(r"(?<=[.!?;:])\s+", p)
         if s.strip()
     ] or [text.strip()]
 
+    # Keep leading clause/item numbering markers (e.g. "1.", "2.") attached to the following sentence.
+    sentences: list[str] = []
+    for s in raw_sentences:
+        if sentences and re.fullmatch(r"(?:\d+[a-z]?|[a-zđ])[.)]", sentences[-1], re.IGNORECASE):
+            sentences[-1] = f"{sentences[-1]} {s}"
+        else:
+            sentences.append(s)
+
     atoms: list[str] = []
     for s in sentences:
         s_words = s.split()
         if len(s) > max_chars or len(s_words) > max_words:
-            for i in range(0, len(s_words), max_words):
-                piece = " ".join(s_words[i:i + max_words]).strip()
-                if piece:
-                    atoms.append(piece)
+            cur: list[str] = []
+            cur_len = 0
+            for word in s_words:
+                add = len(word) + (1 if cur else 0)
+                if cur and (len(cur) + 1 > max_words or cur_len + add > max_chars):
+                    atoms.append(" ".join(cur))
+                    cur = [word]
+                    cur_len = len(word)
+                else:
+                    cur.append(word)
+                    cur_len += add
+            if cur:
+                atoms.append(" ".join(cur))
         else:
             atoms.append(s)
     return atoms
@@ -465,8 +482,17 @@ def _pack_atoms(
         groups[-2] = groups[-2][:-1]
         groups[-1] = candidate
 
-    while len(groups) > 1 and len(" ".join(texts(groups[-1]))) < CHILD_MIN_CHARS:
-        groups[-2] = groups[-2] + groups.pop()
+    while len(groups) > 1:
+        short_idx = next(
+            (i for i, g in enumerate(groups) if len(" ".join(texts(g))) < CHILD_MIN_CHARS),
+            None,
+        )
+        if short_idx is None:
+            break
+        if short_idx == 0:
+            groups[0:2] = [groups[0] + groups[1]]
+        else:
+            groups[short_idx - 1:short_idx + 1] = [groups[short_idx - 1] + groups[short_idx]]
 
     return groups
 
