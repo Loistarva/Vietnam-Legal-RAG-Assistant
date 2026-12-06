@@ -53,19 +53,30 @@ Dùng lại code đã có, không viết bộ nhận diện thứ hai:
 - Loại văn bản, cơ quan ban hành, năm: luật từ khóa trong bộ trích, đối chiếu danh mục `data/reference/document_versions.json` (28 văn bản, có `document_id`, `document_type`, `issuing_body`, `issue_date`).
 - Danh mục Điều/Khoản để kiểm tồn tại: dựng một lần từ `data/chunking_output/chunks.jsonl` (các trường `document_id`, `article_id`, `article_number`, `clause_id`, `clause_ref`). Không dùng `data/reference/article_index.json` (sơ đồ ID cũ `L01_D01`, không khớp corpus).
 
-PR kích hoạt kho mới cập nhật cả ba đường dẫn `registry_path`, `alias_map_path` và `corpus_path` trong `configs/metadata_extraction.yaml`.
+PR kích hoạt kho mới cập nhật cả ba đường dẫn `registry_path`, `alias_map_path` và `corpus_path` trong `configs/metadata_extraction.yaml`, và đặt `ambiguous_document_filter` theo kết quả đo trên Dev của kho đó.
+
+Corpus v3 (cập nhật 05/12):
+- Đặt `registry_path: data/chunking_output_v3/document_versions_v3.json` và `alias_map_path: data/reference/document_aliases_v3.json`. Bảng này dùng quy tắc bí danh v2 (`docs/document_aliases.md`, mục "Cập nhật 05/12").
+- Đặt `ambiguous_document_filter: false` và `extraction_version: metadata_extraction_v2`.
+- Lý do: trên Dev v2 Positive, quy tắc 2 lọc 4/300 câu.
+  - Nếu chỉ lọc theo các phiên bản luật được nêu tên, cả 4 câu bị loại mất văn bản Gold.
+  - Thêm phiên bản văn bản (đoạn dưới) cứu được 1 câu nhờ VBHN; 3 câu còn lại vẫn mất Gold, vì Gold là văn bản hướng dẫn thi hành, như Nghị quyết 35/2000/QH10.
+  - Tắt quy tắc 2 thì không câu nào bị lọc nhầm.
+  - Báo cáo: `reports/fr2_2/fr2_2_corpus_v3_dev_v2.md`, sinh bằng `scripts/report_fr2_2_dev_v2.py`.
 
 Quy tắc (theo thứ tự; dừng ở quy tắc đầu tiên áp dụng được cho phần văn bản):
 
 | # | Tín hiệu trong câu hỏi | Bộ lọc tạo ra |
 | --- | --- | --- |
 | 1 | Đúng một mention `resolved` (hoặc nhiều mention cùng một `document_id`) | `document_ids = [id]` |
-| 2 | Một mention `ambiguous` (ví dụ "Luật hôn nhân và gia đình") và không có mention khác | `document_ids = candidates` (để bộ lọc hiệu lực chọn bản có hiệu lực tại `as_of_date`) |
+| 2 | Một mention `ambiguous` (ví dụ "Luật hôn nhân và gia đình") và không có mention khác | `ambiguous_document_filter = true`: `document_ids = candidates` (để bộ lọc hiệu lực chọn bản có hiệu lực tại `as_of_date`). `false`: không lọc văn bản, `skipped = "ambiguous_document"` |
 | 3 | Hai văn bản khác nhau trở lên (câu so sánh) | không lọc văn bản; `extraction_trace.skipped = "multiple_documents"` |
 | 4 | Không có mention nhưng có loại văn bản cụ thể ("thông tư liên tịch", "nghị định", "thông tư", "nghị quyết") và/hoặc cơ quan ban hành ("Hội đồng Thẩm phán", "Tòa án nhân dân tối cao", "Viện kiểm sát nhân dân tối cao", "Chính phủ", "Bộ Tư pháp", "Bộ Y tế", "Quốc hội") và/hoặc "năm YYYY" gắn với văn bản ("nghị định năm 2015"). **Khớp theo thứ tự cụm dài trước + ranh giới từ (longest-match-first)** để `"thông tư liên tịch"` không bị khớp đè với `"thông tư"`, và `"hội đồng thẩm phán"` không bị giao nhầm với `"tòa án nhân dân tối cao"` | `document_ids` = các văn bản trong danh mục khớp **tất cả** tín hiệu có mặt; rỗng thì không lọc (`skipped = "no_catalog_match"`); nếu số văn bản khớp vượt `max_ids_per_field` (mặc định 30, rất hay gặp trên Corpus v3 580+ văn bản) thì **không lọc** và ghi `skipped = "filter_too_broad"` thay vì báo lỗi |
 | 5 | Chỉ có chữ "luật"/"pháp luật"/"theo quy định" chung chung | không lọc |
 
-Điều và Khoản chỉ được lọc khi phần văn bản cho **đúng một** `document_id` (quy tắc 1, hoặc quy tắc 4 khi danh mục chỉ khớp một văn bản). Với quy tắc 2 (tên mơ hồ, nhiều phiên bản) không lọc Điều: số Điều giữa các phiên bản luật khác nhau không tương ứng nội dung (Điều 8 Luật 2014 khác Điều 8 Luật 1986).
+**Phiên bản văn bản.** Danh mục Corpus v3 ghi `superseded_text_by` khi một văn bản được thay bằng văn bản khác: văn bản hợp nhất (46 dòng) hoặc quyết định mới hơn (3 dòng). Mọi `document_ids` do quy tắc 1, 2 và 4 tạo ra được thêm các văn bản thay thế đó, theo cả chuỗi; trace ghi số văn bản thêm vào ở `text_versions_added`. Bộ lọc hiệu lực sẽ giữ bản có hiệu lực tại `as_of_date`. Ví dụ: chunk của `l_52_2014_qh13` hết hiệu lực từ 2025-08-27, chunk của `121vbhnvpqh` có hiệu lực từ ngày đó. Không có bước này, "Luật HNGĐ 2014" sẽ lọc ra rỗng với mọi `as_of_date` sau 2025-08-27. Danh mục v1 không có trường này nên hành vi trên kho v1 không đổi. Bộ trích báo lỗi khi khởi tạo nếu `superseded_text_by` trỏ tới văn bản ngoài danh mục.
+
+Điều và Khoản chỉ được lọc khi phần văn bản cho **đúng một** `document_id` trước khi thêm phiên bản (quy tắc 1, hoặc quy tắc 4 khi danh mục chỉ khớp một văn bản). Điều N được tìm ở từng phiên bản: VBHN giữ số Điều của văn bản gốc. Với quy tắc 2 (tên mơ hồ, nhiều phiên bản) không lọc Điều: số Điều giữa các phiên bản luật khác nhau không tương ứng nội dung (Điều 8 Luật 2014 khác Điều 8 Luật 1986).
 
 - "Điều N" → `article_ids = [article_id]` nếu danh mục chunk có Điều N của văn bản đó; không có thì không lọc Điều, `skipped = "article_not_in_corpus"` (vẫn giữ bộ lọc văn bản).
 - "Khoản M Điều N" → thêm `clause_ids = [clause_id]` nếu tồn tại.
@@ -110,7 +121,7 @@ Artifact precomputed được truy xuất **không** có bộ lọc metadata. Kh
 
 ### 3.7. Trace và log
 
-- `retrieval_trace.filters` (đã có, FR2.11) thêm: `metadata_filters` (đã áp, dạng JSON của `MetadataFilters`), `filter_mode` (`prefilter` / `post_filter_precomputed`), `metadata_filter_fallback` (`null` / `"no_match"`), `extraction`: `{"version": "metadata_extraction_v1", "rules": [...số quy tắc đã khớp...], "skipped": "<lý do>" | null, "document_mentions": <số mention>}`. Không ghi đoạn văn bản gốc của câu hỏi.
+- `retrieval_trace.filters` (đã có, FR2.11) thêm: `metadata_filters` (đã áp, dạng JSON của `MetadataFilters`), `filter_mode` (`prefilter` / `post_filter_precomputed`), `metadata_filter_fallback` (`null` / `"no_match"`), `extraction`: `{"version": "metadata_extraction_v1", "rules": [...số quy tắc đã khớp...], "skipped": "<lý do>" | null, "document_mentions": <số mention>, "text_versions_added": <số văn bản thay thế được thêm>}`. Không ghi đoạn văn bản gốc của câu hỏi.
 - Sự kiện mới stage `router`: `events.emit("router", "metadata_filters_extracted", "ok", filter_fields=[...tên trường...], document_count=…, fallback=None)`; khi fallback: stage `retrieval`, `events.emit("retrieval", "metadata_filter_dropped", "fallback", reason="no_match")`. Thêm khóa an toàn tương ứng vào `SAFE_METADATA_KEYS`.
 
 ## 4. Tham số
@@ -123,11 +134,12 @@ Artifact precomputed được truy xuất **không** có bộ lọc metadata. Kh
 | `document_type_keywords` | map cụm → giá trị `document_type` của danh mục: "nghị định" → `Nghị định`, "thông tư liên tịch" → `Thông tư liên tịch`, "thông tư" → `Thông tư`, "nghị quyết" → `Nghị quyết` | như trên | Giá trị phải khớp `document_type` trong `document_versions.json`; test kiểm mọi giá trị đích có trong danh mục |
 | `issuing_body_keywords` | map cụm trong câu hỏi → tên cơ quan chuẩn: "chính phủ" → `Chính phủ`; "bộ tư pháp" → `Bộ Tư pháp`; "bộ y tế" → `Bộ Y tế`; "quốc hội" → `Quốc hội`; "hội đồng thẩm phán" → `Hội đồng Thẩm phán Tòa án nhân dân tối cao`; "tòa án nhân dân tối cao", "tandtc" → `Tòa án nhân dân tối cao`; "viện kiểm sát nhân dân tối cao", "vksndtc" → `Viện kiểm sát nhân dân tối cao` | như trên | Một văn bản khớp khi tên cơ quan chuẩn **nằm trong** `issuing_body` của danh mục (sau chuẩn hóa NFC + casefold), vì thông tư liên tịch có `issuing_body` gộp nhiều cơ quan ("Tòa án nhân dân tối cao, Viện kiểm sát nhân dân tối cao, Bộ Tư pháp"). Giá trị hiện có trong danh mục (30/11): `Bộ Tư pháp`, `Bộ Y tế`, `Chính phủ`, `Hội đồng Thẩm phán Tòa án nhân dân tối cao`, `Quốc hội`, chuỗi gộp TTLT. Lưu ý "Tòa án nhân dân tối cao" cũng nằm trong tên Hội đồng Thẩm phán: đó là khớp chấp nhận được (cùng hệ thống ban hành) |
 | `fallback_on_empty` | `true` | như trên | FR2.2 |
+| `ambiguous_document_filter` | `true` (kho v1); `false` khi activate Corpus v3 | như trên | Quy tắc 2. Tắt trên Corpus v3 vì trên Dev v2 quy tắc này loại mất Gold ở 3/4 câu nó lọc, kể cả khi đã thêm phiên bản văn bản (mục 3.2) |
 
 ## 5. Tiêu chí chấp nhận
 
 - **FR2.2-AC1** Given "Theo Điều 8 Luật Hôn nhân và gia đình 2014, nữ bao nhiêu tuổi được kết hôn?", When trích, Then `metadata_filters = {document_ids: ["l_52_2014_qh13"], article_ids: ["l_52_2014_qh13_art_8"]}`, và mọi ứng viên live có `document_id = l_52_2014_qh13`, `article_id = l_52_2014_qh13_art_8`.
-- **FR2.2-AC2** Given "Luật hôn nhân và gia đình quy định tuổi kết hôn thế nào?" và `as_of_date = 2026-11-30`, Then `document_ids` = 3 bản (1986, 2000, 2014); sau bộ lọc hiệu lực chỉ còn chunk của `l_52_2014_qh13`; Given `as_of_date = 1995-06-01`, Then chỉ còn chunk của `l_21_lct_hdnn7`.
+- **FR2.2-AC2** Given `ambiguous_document_filter = true`, "Luật hôn nhân và gia đình quy định tuổi kết hôn thế nào?" và `as_of_date = 2026-11-30`, Then `document_ids` = 3 bản (1986, 2000, 2014); sau bộ lọc hiệu lực chỉ còn chunk của `l_52_2014_qh13`; Given `as_of_date = 1995-06-01`, Then chỉ còn chunk của `l_21_lct_hdnn7`.
 - **FR2.2-AC3** Given câu nhắc hai văn bản khác nhau, Then không có bộ lọc văn bản, `extraction.skipped = "multiple_documents"`.
 - **FR2.2-AC4** Given "Theo Luật Hôn nhân và gia đình 2000, …" và `as_of_date = 2026-11-30` (Luật 2000 hết hiệu lực từ 2015-01-01), When truy xuất, Then lần đầu rỗng, pipeline truy xuất lại không có bộ lọc metadata nhưng **vẫn** có bộ lọc hiệu lực, `metadata_filter_fallback = "no_match"`, không ứng viên nào có hiệu lực sai tại `as_of_date` (FR2.4-AC1 vẫn đạt).
 - **FR2.2-AC5** Given "Nghị định của Chính phủ năm 2015 về hộ tịch quy định gì?", Then `document_ids` = các văn bản danh mục có `document_type = Nghị định`, `issuing_body` chứa `Chính phủ`, năm của `issue_date` = 2015; với danh mục 30/11 đó là `["nd_10_2015_nd_cp", "nd_123_2015_nd_cp"]` (test tính tập kỳ vọng từ `document_versions.json`, không viết cứng).
@@ -138,6 +150,8 @@ Artifact precomputed được truy xuất **không** có bộ lọc metadata. Kh
 - **FR2.2-AC10** Given câu xã giao hoặc ngoài phạm vi, Then extractor không chạy (không có sự kiện `metadata_filters_extracted`).
 - **FR2.2-AC11** `retrieval_trace.filters` có `metadata_filters`, `filter_mode`, `metadata_filter_fallback`, `extraction.version`; log không chứa nguyên văn câu hỏi (NFR7.2).
 - **FR2.2-AC12** Given "Thông tư liên tịch của Bộ Tư pháp..." (test longest-match-first) → chỉ khớp `Thông tư liên tịch`, không bị giao nhầm với `Thông tư`; Given danh mục fixture có 40 Nghị định của Chính phủ và câu hỏi "Nghị định của Chính phủ quy định gì?" (`max_ids_per_field = 30`), Then không tạo bộ lọc và `extraction.skipped = "filter_too_broad"` (không ném lỗi validation).
+- **FR2.2-AC13** Given `ambiguous_document_filter = false` và "Luật hôn nhân và gia đình quy định tuổi kết hôn thế nào?", Then không có bộ lọc văn bản, `extraction.rules = [2]`, `extraction.skipped = "ambiguous_document"`.
+- **FR2.2-AC14** Given danh mục Corpus v3 và "Theo Điều 8 Luật Hôn nhân và gia đình 2014, …", Then `document_ids = ["121vbhnvpqh", "l_52_2014_qh13"]`, `article_ids` có Điều 8 của cả hai văn bản, `extraction.text_versions_added = 1`. Given danh mục có `superseded_text_by` trỏ ra ngoài danh mục, Then bộ trích báo lỗi khi khởi tạo.
 
 ## 6. Cách đo
 

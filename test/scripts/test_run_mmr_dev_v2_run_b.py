@@ -131,6 +131,7 @@ def test_paired_run_with_errors_resume_and_missing_id(files, monkeypatch):
     gateway = FakeGateway()
     monkeypatch.setattr("model_gateway.llm_gateway.QwenGateway", lambda: gateway)
     monkeypatch.setattr(job, "_git_commit", lambda: "fixture-commit")
+    monkeypatch.setattr(job, "_git_dirty_paths", lambda output_dir: ["agent/router/rule_router.py"])
 
     def run(mode, *options):
         job.main(["run", *common(files), "--output-dir", str(files / mode),
@@ -154,36 +155,145 @@ def test_paired_run_with_errors_resume_and_missing_id(files, monkeypatch):
     assert manifest["mmr"]["lambda"] == .8 and not manifest["mmr"]["enabled"]
     assert manifest["effective_lambda"] == 1 and manifest["model_digest"] == gateway.model_digest
     assert manifest["query_ids_sha256"] == job._canonical_sha256(IDS)
+    assert manifest["git_dirty_paths"] == ["agent/router/rule_router.py"]
+    assert manifest["measurement_script_sha256"] == job._normalized_file_sha256(job.Path(job.__file__))
+    assert manifest["corpus_sha256"] == job.chunk_file_sha256(files / "chunks.jsonl")
 
-    job.main(["compare", "--baseline", str(files / "l10"), "--candidate", str(files / "l08"),
-              "--output", str(files / "comparison.json"), "--dev-pos", str(files / "gold.jsonl"),
-              "--retrieval-config", str(files / "retrieval.yaml")])
-    report = job.read_json(files / "comparison.json")
-    assert report["paired_ids"] == IDS[:1] and report["excluded_ids"] == IDS[1:]
-    assert report["delta_citation_recall"] == 1 and report["pass"] is True
+    # A run limited to two IDs is a different locked population.
+    with pytest.raises(ValueError, match="locked query_ids"):
+        compare(files, "l08")
+    job.main(["run", *common(files), "--output-dir", str(files / "l08_full"),
+              "--confidence-config", str(files / "l08.yaml")])
+    report = compare(files, "l08_full")
+    assert report["paired_ids"] == [IDS[0], IDS[2]] and report["excluded_ids"] == [IDS[1]]
+    assert report["unscored_gold_ids"] == [IDS[2]]
+    # The paired statistics still improve, but an ERROR row leaves acceptance incomplete.
+    assert report["delta_citation_recall"] == 1 and report["recall_increased"] == 1
+    assert report["acceptance"]["status"] == "incomplete" and report["pass"] is False
+    for side in ("baseline", "candidate"):
+        assert report["acceptance"][side] == {"missing_ids": [], "error_ids": [IDS[1]]}
+        assert report[side]["errors"] == 1
+    assert report["provenance"]["git_dirty_paths"] == ["agent/router/rule_router.py"]
+    assert report["provenance"]["corpus_sha256"] == manifest["corpus_sha256"]
+    assert report["provenance"]["corpus_sha256_source"] == "manifest"
     assert report["candidate"]["citation_precision"] == 1 and report["baseline"]["citation_precision"] == 0
-    assert report["recall_increased"] == 1 and report["recall_decreased"] == 0
-    assert report["baseline"]["gate_pass"] == report["candidate"]["gate_pass"] == 1
-    assert report["baseline"]["errors"] == report["candidate"]["errors"] == 1
+
+
+def compare(p, candidate="l08", *options):
+    job.main(["compare", "--baseline", str(p / "l10"), "--candidate", str(p / candidate),
+              "--output", str(p / "comparison.json"), "--dev-pos", str(p / "gold.jsonl"),
+              "--retrieval-config", str(p / "retrieval.yaml"), *options])
+    return job.read_json(p / "comparison.json")
+
+
+def write_runs(p, hits=50, ids=IDS[:1], candidate_ids=None, corpus_sha256=True):
+    """Stored runs whose manifests match the fixture Gold, retrieval config and corpus.
+
+    ``corpus_sha256=False`` writes manifests from before that field existed.
+    """
+    manifest = dict.fromkeys(("git_commit", "artifact_sha256", "rerank_config_sha256", "model", "model_digest",
+                              "confidence"), "fixture")
+    manifest.update(dev_pos_sha256=job._normalized_file_sha256(p / "gold.jsonl"),
+                    retrieval_config_sha256=job._normalized_file_sha256(p / "retrieval.yaml"))
+    if corpus_sha256:
+        manifest["corpus_sha256"] = job.chunk_file_sha256(p / "chunks.jsonl")
+    for mode, lam, cited, present in [("l10", 1., 50, ids), ("l08", .8, hits, candidate_ids or ids)]:
+        job.write_json(p / mode / "manifest.json", dict(manifest, effective_lambda=lam, query_ids=ids))
+        citations = [{"article_id": "legal_art_2"}] if mode == "l10" else []
+        write_lines(p / mode / "results.jsonl", [{"query_id": qid, "status": "SUCCESS", "grounding_status": "PASS",
+                    "citations": citations, "citation_scores": {"gold_clauses": 50, "gold_clauses_cited": cited,
+                    "citation_recall": cited / 50, "citation_precision": 1}} for qid in present])
 
 
 @pytest.mark.req("FR3.2")
 @pytest.mark.parametrize(("hits", "passed"), [(49, True), (48, False)])
 def test_compare_threshold_is_inclusive(files, hits, passed):
-    for mode, lam, cited in [("l10", 1., 50), ("l08", .8, hits)]:
-        path = files / mode
-        manifest = dict.fromkeys(("git_commit", "artifact_sha256", "dev_pos_sha256", "retrieval_config_sha256",
-                                  "rerank_config_sha256", "model", "model_digest", "confidence"), "fixture")
-        job.write_json(path / "manifest.json", dict(manifest, effective_lambda=lam, query_ids=IDS[:1]))
-        citations = [{"article_id": "legal_art_2"}] if mode == "l10" else []
-        write_lines(path / "results.jsonl", [{"query_id": IDS[0], "status": "SUCCESS", "grounding_status": "PASS",
-                    "citations": citations, "citation_scores": {"gold_clauses": 50, "gold_clauses_cited": cited,
-                    "citation_recall": cited / 50, "citation_precision": 1}}])
-    job.main(["compare", "--baseline", str(files / "l10"), "--candidate", str(files / "l08"),
-              "--output", str(files / "comparison.json"), "--dev-pos", str(files / "gold.jsonl"),
-              "--retrieval-config", str(files / "retrieval.yaml")])
-    report = job.read_json(files / "comparison.json")
+    write_runs(files, hits)
+    report = compare(files)
     assert (report["baseline"]["article_recall"], report["candidate"]["article_recall"]) == (1.0, 0.0)
     assert report["delta_article_recall"] == -1.0 and report["article_recall_decreased"] == 1
     assert report["pass"] is passed and report["recall_decreased"] == 1
+    assert report["acceptance"]["status"] == ("pass" if passed else "fail")
     assert report["delta_citation_recall"] == (hits - 50) / 50
+
+
+@pytest.mark.req("FR3.2")
+@pytest.mark.parametrize("changed", ["gold.jsonl", "retrieval.yaml"])
+def test_compare_refuses_files_changed_after_the_runs(files, changed):
+    """Review of PR #89: stored citation scores must not be mixed with a newer Gold or corpus."""
+    write_runs(files)
+    if changed == "gold.jsonl":
+        gold = list(job.jsonl(files / changed))
+        gold[0]["gold_citations"][0]["clause"] = "2"
+        write_lines(files / changed, gold)
+    else:
+        settings = job.read_json(files / changed)
+        settings["fixture_edit"] = True
+        job.write_json(files / changed, settings)
+    with pytest.raises(ValueError, match="rerun both lambdas"):
+        compare(files)
+    assert not (files / "comparison.json").exists()
+
+
+@pytest.mark.req("FR3.2")
+def test_compare_missing_rows_leave_acceptance_incomplete(files):
+    """Review of PR #89: a good delta on the rows present is not a pass for the locked population."""
+    write_runs(files, hits=50, ids=IDS, candidate_ids=IDS[:1])
+    report = compare(files)
+    assert report["delta_citation_recall"] == 0 and report["excluded_ids"] == IDS[1:]
+    assert report["acceptance"]["status"] == "incomplete" and report["pass"] is False
+    assert report["acceptance"]["candidate"] == {"missing_ids": IDS[1:], "error_ids": []}
+    assert report["acceptance"]["baseline"] == {"missing_ids": [], "error_ids": []}
+
+
+def rebuild_corpus_with_new_ids(p):
+    """Same path and doc_key, new canonical document_id: the mapping the article Gold depends on."""
+    chunks = list(job.jsonl(p / "chunks.jsonl"))
+    write_lines(p / "chunks.jsonl", [{**chunk, "document_id": "legal_rebuilt"} for chunk in chunks])
+
+
+@pytest.mark.req("FR3.2")
+def test_compare_refuses_a_corpus_rebuilt_at_the_same_path(files):
+    """Review of PR #89: same Gold and YAML, rebuilt corpus at the same path must not pass."""
+    write_runs(files)
+    rebuild_corpus_with_new_ids(files)
+    with pytest.raises(ValueError, match="corpus_sha256; rerun both lambdas"):
+        compare(files)
+    assert not (files / "comparison.json").exists()
+
+
+@pytest.mark.req("FR3.2")
+def test_compare_refuses_runs_on_different_corpora(files):
+    write_runs(files)
+    manifest = job.read_json(files / "l08/manifest.json")
+    job.write_json(files / "l08/manifest.json", dict(manifest, corpus_sha256="other"))
+    with pytest.raises(ValueError, match="different corpus_sha256"):
+        compare(files)
+
+
+@pytest.mark.req("FR3.2")
+def test_manifests_without_corpus_sha256_use_only_their_own_artifact(files):
+    build(files)
+    artifact = files / "artifact.json"
+    write_runs(files, corpus_sha256=False)
+    for mode in ("l10", "l08"):
+        manifest = job.read_json(files / mode / "manifest.json")
+        job.write_json(files / mode / "manifest.json",
+                       dict(manifest, artifact_sha256=job._normalized_file_sha256(artifact)))
+
+    with pytest.raises(ValueError, match="lack corpus_sha256"):
+        compare(files, "l08", "--artifact", str(files / "missing.json"))
+    other = files / "other_artifact.json"
+    job.write_json(other, job.read_json(artifact)[:1])
+    with pytest.raises(ValueError, match="artifact_sha256 differs"):
+        compare(files, "l08", "--artifact", str(other))
+
+    report = compare(files, "l08", "--artifact", str(artifact))
+    assert report["provenance"]["corpus_sha256"] == job.chunk_file_sha256(files / "chunks.jsonl")
+    assert report["provenance"]["corpus_sha256_source"] == "artifact"
+
+    (files / "comparison.json").unlink()
+    rebuild_corpus_with_new_ids(files)
+    with pytest.raises(ValueError, match="corpus_sha256; rerun both lambdas"):
+        compare(files, "l08", "--artifact", str(artifact))
+    assert not (files / "comparison.json").exists()

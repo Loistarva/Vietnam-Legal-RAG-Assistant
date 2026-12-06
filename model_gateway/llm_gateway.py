@@ -329,7 +329,8 @@ class QwenGateway:
             # Không làm crash khi offline init
             pass
 
-    def _execute_http_post(self, url: str, payload: dict[str, Any], timeout: float) -> dict[str, Any]:
+    def _execute_http_post(self, url: str, payload: dict[str, Any], timeout: float,
+                           before_attempt: Callable[[], float] | None = None) -> dict[str, Any]:
         """Thực hiện HTTP POST với retry và timeout rõ ràng."""
         attempts = 0
         total_attempts = 1 + max(0, self.config.max_retries)
@@ -337,12 +338,15 @@ class QwenGateway:
 
         while attempts < total_attempts:
             attempts += 1
+            # Task callers may charge every physical attempt and bound its remaining
+            # deadline. The default preserves the Q&A transport behavior.
+            attempt_timeout = min(timeout, before_attempt()) if before_attempt is not None else timeout
             try:
                 if self._transport is not None:
-                    return self._transport(url, payload, timeout)
+                    return self._transport(url, payload, attempt_timeout)
 
                 assert self._session is not None
-                resp = self._session.post(url, json=payload, timeout=timeout)
+                resp = self._session.post(url, json=payload, timeout=attempt_timeout)
                 resp.raise_for_status()
                 return resp.json()
             except Exception as e:
@@ -359,6 +363,62 @@ class QwenGateway:
             error_code=error_code,
             retryable=error_code in ("LLM_TIMEOUT", "LLM_UNAVAILABLE"),
         ) from last_error
+
+    def generate_json(self, prompt: str, schema: dict[str, Any], *,
+                      before_attempt: Callable[[], float]) -> dict[str, Any]:
+        """Task-neutral structured inference. No Q&A answer/evidence parsing or raw logging.
+
+        before_attempt is invoked outside the transport exception handler so budget
+        exhaustion is never retried or reclassified as a provider failure.
+        """
+        payload = {"model": self.config.model, "prompt": prompt, "stream": False,
+                   "format": schema, "options": {"temperature": self.config.temperature,
+                   "repeat_penalty": self.config.repeat_penalty, "num_ctx": self.config.num_ctx,
+                   "num_predict": self.config.num_predict}}
+        physical_attempts = 0
+
+        def _tracked_before_attempt() -> float:
+            nonlocal physical_attempts
+            physical_attempts += 1
+            return before_attempt()
+
+        t0 = time.perf_counter()
+        result = self._execute_http_post(self.config.base_url.rstrip("/") + "/api/generate", payload,
+                                         self.config.timeout_seconds, before_attempt=_tracked_before_attempt)
+        duration_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        try:
+            raw = _validate_provider_envelope(result, expected_model=self.config.model)
+        except GatewayExecutionError:
+            # The task API must not expose raw provider errors or model strings.
+            raise GatewayExecutionError("Invalid structured provider envelope",
+                                        error_code="SUMMARY_GENERATION_FAILED", retryable=False) from None
+        if result.get("done") is not True or result.get("done_reason") != "stop":
+            raise GatewayExecutionError("Structured generation incomplete", error_code="SUMMARY_GENERATION_FAILED")
+        if result.get("context_truncated") or result.get("truncated"):
+            raise GatewayExecutionError("Input truncated", error_code="SUMMARY_GENERATION_FAILED")
+        try:
+            parsed = json.loads(_strip_markdown_fences(raw))
+        except (ValueError, TypeError):
+            raise GatewayExecutionError("Invalid structured result", error_code="SUMMARY_GENERATION_FAILED") from None
+        if not isinstance(parsed, dict):
+            raise GatewayExecutionError("Invalid structured result", error_code="SUMMARY_GENERATION_FAILED")
+        durations = ollama_durations_ms(result)
+        return {
+            "data": parsed,
+            "input_tokens": _optional_non_negative_int(result.get("prompt_eval_count")),
+            "output_tokens": _optional_non_negative_int(result.get("eval_count")),
+            "model": self.config.model,
+            "model_digest": self.model_digest,
+            "ollama_version": self.ollama_version,
+            "num_ctx": self.config.num_ctx,
+            "num_predict": self.config.num_predict,
+            "done_reason": result.get("done_reason"),
+            "truncated": False,
+            "attempts": physical_attempts,
+            "retry_attempts": max(0, physical_attempts - 1),
+            "duration_ms": duration_ms,
+            **durations,
+        }
 
     def generate(
         self,

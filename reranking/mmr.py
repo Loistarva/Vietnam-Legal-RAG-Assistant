@@ -84,7 +84,14 @@ def select_evidence(rows: Sequence[Mapping[str, Any]], config: MMRConfig, *, max
     if type(max_evidence) is not int or not 1 <= max_evidence <= MAX_EVIDENCE_ITEMS:
         raise ValueError(f"max_evidence must be in [1, {MAX_EVIDENCE_ITEMS}]")
     candidates = [(orig_idx, dict(row)) for orig_idx, row in enumerate(rows)]
-    for _, row in candidates:
+    seen_ids: set[str] = set()
+    for orig_idx, row in candidates:
+        chunk_id = row.get("chunk_id")
+        if not isinstance(chunk_id, str) or not chunk_id.strip():
+            raise ValueError(f"candidate {orig_idx + 1}: missing chunk_id")
+        if chunk_id in seen_ids:
+            raise ValueError(f"{chunk_id}: duplicate chunk_id")
+        seen_ids.add(chunk_id)
         _require_chunk_text(row)
         score = row.get("reranker_score")
         if type(score) not in (int, float) or not math.isfinite(score):

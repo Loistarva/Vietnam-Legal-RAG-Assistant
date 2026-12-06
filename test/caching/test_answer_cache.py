@@ -36,6 +36,26 @@ def test_hit_reuses_verified_display_only():
     assert hit.response.timings.cache_lookup_ms is not None
 
 
+@pytest.mark.req("FR2.9-AC1")
+@pytest.mark.req("NFR8.1")
+def test_hit_does_not_replay_the_original_model_cost():
+    app = service()
+    generator = app.pipeline.generator
+    scripted = generator.generate
+
+    def paid(*args, **kwargs):
+        generator.last_call_metadata = {"provider": "litellm", "cost_usd": 0.004, "fallback_status": "none"}
+        return scripted(*args, **kwargs)
+
+    generator.generate = paid
+    first = app.run(AskRequest(query=LEGAL))
+    hit = app.run(AskRequest(query=LEGAL))
+    assert first.retrieval_trace["llm"]["cost_usd"] == 0.004
+    assert hit.retrieval_trace["cache"]["answer"] == "hit"
+    assert hit.retrieval_trace["llm"]["cost_usd"] == 0.0
+    assert generator.calls == 1
+
+
 @pytest.mark.req("FR2.9-AC2")
 def test_different_effective_date_reaches_retrieval_and_gate():
     app = build_ask_service(ServiceSettings(mode="mock"))

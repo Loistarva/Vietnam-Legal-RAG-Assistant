@@ -1,0 +1,23 @@
+{
+  "review_kind": "AUTOMATED_TECHNICAL_ONLY",
+  "human_signoff": false,
+  "total_rows": 165,
+  "roles": {
+    "1 - Duyệt chính": 116,
+    "2 - Duyệt chéo (Test)": 49
+  },
+  "statuses": {
+    "CONSISTENT_WITH_DRAFT": 165
+  },
+  "input_sha256_lf": {
+    "data\\staging\\benchmark_v2_20261201\\review_sheets\\phan_cong_Dev4.csv": "8cebbab9248ec4aeac570a86b757548c935014ab4b05ad3d5a278832779a69d7",
+    "data\\staging\\corpus_v3_20261130\\corpus_final_manifest.csv": "c2f27f545c3799c42d0cb39e3149397845726821264cf2de908081acbbddbff4",
+    "data\\staging\\benchmark_v2_20261201\\drafts\\dev_positive.jsonl": "502ccea88d9bcba1eb285af0cd21cd45e7bfc182b562735bd6a87ef882649132",
+    "data\\staging\\benchmark_v2_20261201\\drafts\\test_positive.jsonl": "437bef8443ca5de680b8a89bf76e83540a08e45c474e9ba5bca1092d4dddec46",
+    "data\\staging\\benchmark_v2_20261201\\drafts\\dev_negative.jsonl": "13523f8e633cef286ac0c413add65e6b7f2b28dae315fc48310634b32e78c3dc",
+    "data\\staging\\benchmark_v2_20261201\\drafts\\test_negative.jsonl": "0d57a7b85e67d12adb9e95858fd61693417fc50abd409018e39dd1c0b354d948"
+  },
+  "original_sheet_modified": false,
+  "gold_verified_modified": false,
+  "instruction": "Re-export stale sheets from current drafts before independent human review. Do not import this audit as annotator votes."
+}

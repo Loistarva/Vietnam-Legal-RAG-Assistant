@@ -1,4 +1,28 @@
 {
+  "acceptance": {
+    "status": "pass",
+    "locked_ids": 62,
+    "baseline": {
+      "missing_ids": [],
+      "error_ids": []
+    },
+    "candidate": {
+      "missing_ids": [],
+      "error_ids": []
+    },
+    "rule": "Every locked query ID is SUCCESS in both runs, and the paired Citation Recall delta over clause-scored queries is at least -0.02"
+  },
+  "pass": true,
+  "provenance": {
+    "git_commit": "349f4d3e156a0b3fcf6a8e4fb53d49f72a287602",
+    "git_dirty_paths": null,
+    "measurement_script_sha256": null,
+    "dev_pos_sha256": "502ccea88d9bcba1eb285af0cd21cd45e7bfc182b562735bd6a87ef882649132",
+    "retrieval_config_sha256": "5876b514794f969825e125d8877ad789584bcd9c60c5ade3f466d8249d6610fd",
+    "artifact_sha256": "f5046ac3bc7ff943e46d83befa2122b4095ccd78d43c0091bf03019fb833f6e7",
+    "corpus_sha256": "4ae872b21b54761678e0331a15a3e6625ef9be7c8a60a7420162a1029da46827",
+    "corpus_sha256_source": "artifact"
+  },
   "baseline": {
     "citation_scored": 62,
     "citation_recall": 0.8091397849462365,
@@ -89,7 +113,6 @@
   "recall_increased": 5,
   "recall_decreased": 3,
   "delta_citation_recall": 0.043010752688172046,
-  "pass": true,
   "article_population": "Paired successful queries, every Gold citation at article level; only citations of Gate PASS answers count",
   "delta_article_recall": 0.043010752688172046,
   "article_recall_increased": 5,

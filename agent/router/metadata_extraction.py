@@ -33,6 +33,9 @@ class MetadataExtractionConfig(BaseModel):
     fallback_on_empty: bool
     document_type_keywords: dict[str, str]
     issuing_body_keywords: dict[str, str]
+    # Rule 2 (one ambiguous name, e.g. "Luật hôn nhân và gia đình"). Off on Corpus v3, where the
+    # text in force is often a VBHN or an implementing document, not one of the named versions.
+    ambiguous_document_filter: bool = True
 
 
 def load_metadata_extraction_config(path: str | Path = DEFAULT_CONFIG) -> MetadataExtractionConfig:
@@ -47,6 +50,22 @@ class MetadataExtractionResult:
 
 def _fold(text: str) -> str:
     return unicodedata.normalize("NFC", text).casefold()
+
+
+_TONES = {"a": "àáảãạ", "e": "èéẻẽẹ", "y": "ỳýỷỹỵ"}
+_TONE_CARRIER = {"a": ("o", "òóỏõọ"), "e": ("o", "òóỏõọ"), "y": ("u", "ùúủũụ")}
+_TONE_SHIFT = {
+    first + toned: carrier_toned[i] + vowel
+    for vowel, toned_forms in _TONES.items()
+    for first, carrier_toned in (_TONE_CARRIER[vowel],)
+    for i, toned in enumerate(toned_forms)
+}
+_TONE_PATTERN = re.compile("|".join(_TONE_SHIFT))
+
+
+def _fold_keywords(text: str) -> str:
+    """``_fold`` plus one tone placement for oa/oe/uy ("toà" and "tòa" both become "tòa")."""
+    return _TONE_PATTERN.sub(lambda match: _TONE_SHIFT[match.group(0)], _fold(text))
 
 
 def _alternatives(keywords: dict[str, str]) -> str:
@@ -68,8 +87,14 @@ class MetadataFilterExtractor:
             corpus_path = ROOT / config.corpus_path
         self.alias_map = load_alias_map(alias_map_path, registry_path)
         self.catalog = json.loads(registry_path.read_text(encoding="utf-8-sig"))
-        types = {_fold(k): v for k, v in config.document_type_keywords.items()}
-        bodies = {_fold(k): _fold(v) for k, v in config.issuing_body_keywords.items()}
+        # Corpus v3: a text replaced by a consolidated text (VBHN) or a newer decision.
+        self.successors = {doc["document_id"]: doc["superseded_text_by"]
+                           for doc in self.catalog if doc.get("superseded_text_by")}
+        unknown = sorted(set(self.successors.values()) - {doc["document_id"] for doc in self.catalog})
+        if unknown:
+            raise ValueError(f"superseded_text_by trỏ tới văn bản không có trong danh mục: {unknown}")
+        types = {_fold_keywords(k): v for k, v in config.document_type_keywords.items()}
+        bodies = {_fold_keywords(k): _fold_keywords(v) for k, v in config.issuing_body_keywords.items()}
         self.types = types
         self.bodies = bodies
         type_words, body_words = _alternatives(types), _alternatives(bodies)
@@ -95,6 +120,7 @@ class MetadataFilterExtractor:
                         self.clauses[article_id, ref[1]] = chunk["clause_id"]
 
     def _catalog_documents(self, query: str) -> tuple[int | None, list[str], str | None]:
+        query = _fold_keywords(query)
         words = set(self.keywords.findall(query))
         types = {self.types[word] for word in words if word in self.types}
         bodies = {self.bodies[word] for word in words if word in self.bodies}
@@ -111,7 +137,7 @@ class MetadataFilterExtractor:
             return 5 if generic else None, [], None
         ids = sorted(doc["document_id"] for doc in self.catalog
                      if types <= {doc["document_type"]} and years <= {doc["issue_date"][:4]}
-                     and all(body in _fold(doc["issuing_body"]) for body in bodies))
+                     and all(body in _fold_keywords(doc["issuing_body"]) for body in bodies))
         return 4, ids, None if ids else "no_catalog_match"
 
     def _document_ids(self, query: str, mentions: list[dict[str, Any]]) -> tuple[int | None, list[str], str | None]:
@@ -126,31 +152,48 @@ class MetadataFilterExtractor:
             return 2, sorted(resolutions[0]["candidates"]), None
         return 3, [], "multiple_documents"
 
+    def _with_text_versions(self, ids: list[str]) -> list[str]:
+        """Add, transitively, the texts that supersede each document; the validity filter then
+        keeps the one in force at ``as_of_date``."""
+        found, todo = set(ids), list(ids)
+        while todo:
+            successor = self.successors.get(todo.pop())
+            if successor and successor not in found:
+                found.add(successor)
+                todo.append(successor)
+        return sorted(found)
+
     def extract(self, query: str) -> MetadataExtractionResult:
         query = _fold(query)
         mentions = find_alias_mentions(query, self.alias_map)
-        rule, ids, skipped = self._document_ids(query, mentions)
+        rule, named, skipped = self._document_ids(query, mentions)
+        if rule == 2 and not self.config.ambiguous_document_filter:
+            named, skipped = [], "ambiguous_document"
+        ids = self._with_text_versions(named)
         limit = self.config.max_ids_per_field
         fields = {}
         if len(ids) > limit:
             skipped = "filter_too_broad"
         elif ids:
             fields["document_ids"] = ids
-        if len(ids) == 1 and rule in (1, 4):
+        if len(named) == 1 and rule in (1, 4) and "document_ids" in fields:
             articles, clauses = set(), set()
             provisions = parse_provisions(query)
             all_clauses_known = True
             for provision in provisions:
-                article = self.articles.get((ids[0], provision["article_number"]))
-                if article is None:
+                # The same article number in each text version (a VBHN keeps the numbering).
+                found = [self.articles[key] for key in ((doc, provision["article_number"]) for doc in ids)
+                         if key in self.articles]
+                if not found:
                     skipped = "article_not_in_corpus"
                     break
-                articles.add(article)
-                clause = self.clauses.get((article, provision["clause_number"]))
-                if clause:
-                    clauses.add(clause)
-                else:
-                    all_clauses_known = False
+                for article in found:
+                    articles.add(article)
+                    clause = self.clauses.get((article, provision["clause_number"]))
+                    if clause:
+                        clauses.add(clause)
+                    else:
+                        all_clauses_known = False
             else:
                 if len(articles) > limit or len(clauses) > limit:
                     skipped = "filter_too_broad"
@@ -163,5 +206,6 @@ class MetadataFilterExtractor:
             "rules": [rule] if rule else [],
             "skipped": skipped,
             "document_mentions": len(mentions),
+            "text_versions_added": len(ids) - len(named),
             "corpus_sha256": self.corpus_sha256,
         })

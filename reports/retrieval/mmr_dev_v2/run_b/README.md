@@ -21,15 +21,19 @@ Script: `scripts/run_mmr_dev_v2_run_b.py` (`build-artifact`, `run`, `compare`). 
 | Gate PASS | 62/62 | 62/62 |
 | ERROR | 0 | 0 |
 
-- Citation Recall tăng 0,043 (5 câu tăng, 3 câu giảm). **Đạt** điều kiện "không giảm quá 0,02".
+- Citation Recall tăng 0,043 (5 câu tăng, 3 câu giảm). **Đạt** điều kiện "không giảm quá 0,02" trên 62 câu này: `comparison_scored.json` ghi `acceptance.status = pass`, đủ 62/62 ID đã khóa ở cả hai λ, không thiếu dòng, không ERROR.
 - Citation Precision giảm 0,011: ở λ 0.8 model đôi khi trích thêm một văn bản khác vừa được MMR đưa vào ngữ cảnh (ví dụ V2_DEV_POS_003 trích thêm `1872qdbtp_art_pl36`). Spec không đặt ngưỡng cho Precision; ghi lại để theo dõi.
 - Article Recall (chỉ số phụ, tính trên câu trả lời Gate PASS) trùng Citation Recall trên 62 câu này: mỗi khi model trích đúng Điều thì cũng trích đúng Khoản.
 
 ## Kết luận
 
-Cả ba điều kiện ở FR3.2 mục "6. Cách đo" đều đạt trên Dev v2, nên **có thể bật `mmr.enabled = true`, λ = 0.8** trong PR activate Corpus v3, cùng với ngưỡng `conf_v3_20261204` (đang ở `reranking/proposed/confidence_conf_v3_20261204.yaml`). Gold Dev v2 vẫn là bản nháp (W4-2, W4-7). Nếu Gold đổi sau khi duyệt thì chạy lại `compare` (không cần GPU) và chạy lại `run` cho các câu có Gold đổi.
+Cả ba điều kiện ở FR3.2 mục "6. Cách đo" đều đạt, với Run B đo trên đúng 62 câu nêu trên. Đề xuất bật `mmr.enabled = true`, λ = 0.8 trong PR activate Corpus v3, cùng với ngưỡng `conf_v3_20261204` (đang ở `reranking/proposed/confidence_conf_v3_20261204.yaml`). Gold Dev v2 vẫn là bản nháp (W4-2, W4-7). Nếu Gold đổi thì `compare` từ chối hai lượt cũ (hash Gold khác manifest): phải chạy lại `run` cả hai λ trên Gold mới rồi mới `compare`.
 
-134 câu chỉ có Gold cấp Điều chưa chạy. Chúng chỉ bổ sung Gate PASS và Article Recall (chỉ số phụ trong `compare`), không đổi kết luận trên.
+**Quyết định ngày 06/12 về phạm vi nghiệm thu: tech lead chấp nhận Run B trên 62 câu, không chạy thêm 134 câu.**
+- Lý do: 62 câu là toàn bộ các câu đo được bằng chỉ số FR3.2 quy định (Citation Recall cấp Khoản theo `evaluation/metrics.py`, BO-03), không phải mẫu con. 134 câu kia có Gold chỉ ở cấp Điều, scorer chung không chấm được.
+- Điều kiện còn lại trước activate: sau khi Gold Dev v2 được duyệt, chạy lại `run` cả hai λ trên SHA đã push rồi `compare`. Kết quả lần đó mới là bằng chứng nghiệm thu.
+
+134 câu có Gold chỉ ở cấp Điều chưa chạy, nên chưa có số đo nào cho chúng (Gate PASS, Article Recall, Precision). Báo cáo này không suy ra kết quả cho 134 câu đó.
 
 ## Chạy lại
 
@@ -43,4 +47,11 @@ python -m scripts.run_mmr_dev_v2_run_b run --confidence-config $R/configs/confid
 python -m scripts.run_mmr_dev_v2_run_b compare --baseline $R/l10_scored --candidate $R/l08_scored --output $R/comparison_scored.json
 ```
 
-`run` dừng nếu manifest đã có khác cấu hình hiện tại (kể cả git commit), nên hai lượt λ phải chạy trên cùng một commit. Lượt đo này chạy trên `349f4d3`.
+`run` dừng nếu manifest đã có khác cấu hình hiện tại (kể cả git commit), nên hai lượt λ phải chạy trên cùng một commit. `compare` từ chối khi `--dev-pos` hoặc `--retrieval-config` hiện tại khác hash trong manifest, khi nội dung corpus tại `retrieval.corpus_path` khác `corpus_sha256` của hai lượt (corpus dựng lại ở cùng đường dẫn đổi ánh xạ `doc_key` → `document_id` mà Article Recall dùng), khi hai lượt khác tập ID đã khóa, hoặc khác checksum script/danh sách file đang sửa; `acceptance.status` chỉ là `pass` khi mọi ID đã khóa đều SUCCESS ở cả hai λ (thiếu dòng hoặc ERROR thì `incomplete`).
+
+## Nguồn gốc phép đo
+
+- `l10_scored/` và `l08_scored/` chạy trên cây làm việc của `349f4d3` khi `scripts/run_mmr_dev_v2_run_b.py` chưa commit. Manifest hai lượt này vì thế không có `measurement_script_sha256` và `git_dirty_paths` (hai trường thêm sau, ghi `null` trong `provenance` của `comparison_scored.json`).
+- Script được commit ở `55436fd` (SHA-256 sau chuẩn hóa xuống dòng `2706d188…d21def`). `55436fd` so với `349f4d3` chỉ thêm các file Run B (script, test, báo cáo, cấu hình trong `configs/`) và một dòng `.gitignore` cho artifact precomputed, không đổi mã pipeline. Trạng thái các file khác lúc chạy không được ghi lại; để tái lập trọn vẹn, checkout `55436fd` rồi chạy lại hai lượt theo lệnh trên.
+- Từ bản sửa review PR #89, `run` ghi thêm `measurement_script_sha256` và `git_dirty_paths` (file tracked đang sửa, trừ `reports/`). `git_commit` là SHA của mã pipeline; hai trường này phân biệt script đo và phần chưa commit.
+- Từ bản sửa review PR #89 ngày 06/12, `run` ghi thêm `corpus_sha256` (corpus dùng để tính Gold cấp Khoản). Manifest của `l10_scored/` và `l08_scored/` không có trường này. Với manifest như vậy, `compare` chỉ lấy digest từ artifact precomputed mà hai lượt đã dùng (`--artifact`, mặc định `dev_v2_precomputed_top10.json`), sau khi kiểm artifact đúng `artifact_sha256` trong manifest; không suy ra từ corpus đang có trên đĩa. `comparison_scored.json` được sinh lại theo cách này: số liệu không đổi, `provenance` thêm `corpus_sha256 = 4ae872b2…6827` (đúng corpus của bản phát hành `corpus_20261204_4ae872b21b54`) với `corpus_sha256_source = artifact`.

@@ -186,10 +186,12 @@ def test_failed_review_and_prune(registry, monkeypatch):
     registry.indexed()
     monkeypatch.setattr(cli, "run_pytest", lambda _: {"returncode": 1})
     assert registry.command("regress") == 1
-    flags = ["--reviewer", "R", "--scope", "S", "--reject"]
+    flags = ["--reviewer", "R", "--scope", "S"]
     assert registry.command("approve", *flags) == 1
     assert registry.command("approve", *flags, "--allow-failed-regression") == 1
-    assert registry.command("approve", *flags, "--allow-failed-regression", "--notes", "reason") == 0
+    assert registry.records[-1]["status"] == "regressed"
+    # Rejecting a failed release is the safe direction and needs no override.
+    assert registry.command("approve", *flags, "--reject") == 0
     assert registry.records[-1]["review"]["status"] == "rejected"
     called = []
     monkeypatch.setattr(cli, "prune", lambda r: called.append(r["release_id"]))
@@ -669,6 +671,32 @@ def test_failed_regression_can_be_rerun(registry, monkeypatch):
     assert registry.command("approve", "--reviewer", "Reviewer", "--scope", "Corpus") == 0
     assert registry.command("regress") == 1
     assert registry.records[-1]["status"] == "approved"
+
+
+@pytest.mark.req("FR8.9-AC10", "FR8.10-AC1")
+def test_rerun_error_voids_previous_pass(registry, monkeypatch, capsys):
+    """Review of PR #88: a rerun that raises must not leave the earlier PASS approvable."""
+    dev_v2(registry, monkeypatch)
+    registry.indexed()
+    assert registry.command("regress") == 0
+    assert registry.records[-1]["regression"]["status"] == "pass"
+
+    def mismatch(*args):
+        raise ValueError("CORPUS_HASH_MISMATCH")
+    monkeypatch.setattr(cli, "dev_v2_metrics", mismatch)
+    assert registry.command("regress") == 1
+    assert "CORPUS_HASH_MISMATCH" in capsys.readouterr().err
+    record = registry.records[-1]
+    assert record["status"] == "indexed"
+    assert record["regression"]["status"] == "error" and "CORPUS_HASH_MISMATCH" in record["regression"]["error"]
+    assert record["history"][-1]["result"] == "error"
+    flags = ["--reviewer", "R", "--scope", "S"]
+    assert registry.command("approve", *flags) == 1
+    assert registry.command("approve", *flags, "--allow-failed-regression", "--notes", "x") == 1
+    assert registry.records[-1]["status"] == "indexed"
+    dev_v2(registry, monkeypatch)
+    assert registry.command("regress") == 0
+    assert registry.command("approve", *flags) == 0
 
 
 def test_unknown_regression_benchmark_is_refused(registry, monkeypatch, capsys):

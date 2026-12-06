@@ -1,0 +1,59 @@
+{
+  "status": "ARTIFACTS_VERIFIED_NOT_QUALITY_SIGNOFF",
+  "checked_at": "2026-12-03T10:50:23.961619+00:00",
+  "checker_sha256_lf": "679e8609903fdfae4360066741badb6508792bd2e8fe6a7efd81dce3fb65c567",
+  "git_sha": "b70b9bf8ab31bc62bc21b409e3882efd069f15e5",
+  "checksums": {
+    "evaluation/results/test/20261128_controlled_rag_qwen25_test30/errors.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "evaluation/results/test/20261128_controlled_rag_qwen25_test30/results.jsonl": "441d051041b3c8c90a92282354a45efa0496e189154b4c1626bf70ce623691e6",
+    "evaluation/results/test/20261128_controlled_rag_qwen25_test30/run_manifest.json": "51e9694413cc9307185217dd4959c40f608cb2120a8d37d53abfe814f27efbb6",
+    "evaluation/results/test/20261128_zero_shot_qwen25_test30/20261128_zero_shot_qwen25_test30.jsonl": "38cfc54b31bf4a3443b097dac6ae45dc72c17953020634b101ab615b3281044b",
+    "evaluation/results/test/20261128_zero_shot_qwen25_test30/20261128_zero_shot_qwen25_test30_manifest.json": "6f27fcbfb5fbfb5997e50c474713697a24d9c096810383e4785d319362dfd7c0"
+  },
+  "manifests": {
+    "a": {
+      "official_validation_errors": [],
+      "run_git_sha": "1d212785c3c7c61ca565b1664a8017d50d072eba",
+      "inputs_unchanged": true
+    },
+    "b": {
+      "official_validation_errors": [],
+      "run_git_sha": "652a907cd888f6eaba2e75c14e8de8578cf62297",
+      "inputs_unchanged": true
+    }
+  },
+  "run_a": {
+    "records": 30,
+    "query_ids_dates_text_verified": true,
+    "truncated": 0,
+    "model": "qwen2.5:7b",
+    "prompt_version": "v1.2_zero_shot"
+  },
+  "run_b": {
+    "records": 30,
+    "query_ids_dates_text_verified": true,
+    "truncated": 0,
+    "model": "qwen2.5:7b",
+    "prompt_version": "v1.2_controlled_rag",
+    "gate": {
+      "PASS": 29,
+      "ABSTAIN": 1
+    },
+    "trace_field_gaps": {
+      "corpus_version": 30,
+      "retrieval_config_version": 30,
+      "filters": 30
+    },
+    "candidate_trace_rows_missing_contract_fields": 150,
+    "parent_context_records": 29
+  },
+  "precomputed_raw_sha256": "cae316d2b1412cd316e9e590faad763a97855435e407c5acda3a840b8037f198",
+  "pending_external": [
+    "independent_router_similarity_review",
+    "blinded_test30_packet_and_dev2_dev4_scores",
+    "dev3_contract_acceptance",
+    "tech_lead_acceptance_of_historical_trace_gaps"
+  ],
+  "answers_printed": false,
+  "model_calls": 0
+}

@@ -504,7 +504,9 @@ def patch_for(record):
             + yaml.safe_dump({"parent_context": {"parents_file": record["parents_path"]}})
             + "```\n\nCập nhật configs/metadata_extraction.yaml trong cùng PR. "
             + f"Đặt corpus_path thành {record['chunks_path']}, registry_path trỏ tới tệp document_versions "
-            + "đã dùng ở bước stage và alias_map_path trỏ tới bảng bí danh tạo từ danh mục đó. "
+            + "đã dùng ở bước stage và alias_map_path trỏ tới bảng bí danh tạo từ danh mục đó "
+            + "(scripts/build_document_aliases.py). Đặt ambiguous_document_filter theo kết quả đo FR2.2 "
+            + "trên Dev của kho mới (feature spec FR2.2 mục 3.2). "
             + "Hoặc đặt enabled: false và ghi rõ lý do trong PR.\n\n"
             + "Lưu bản freeze cũ vào docs/freezes/ và cập nhật docs/test_run_config_freeze.json.")
 
@@ -618,21 +620,31 @@ def transition(args, record, active, config):
     elif step == "regress":
         # A failed or outdated measurement may be rerun; approve reads the latest result.
         require(record, "indexed", "regressed")
-        if not active or record["previous_release_id"] != active["release_id"]:
-            raise ValueError("Phiên bản active đã thay đổi hoặc còn thiếu")
-        fast = args.fast or config["regression_mode"] == "fast"
-        benchmark = config.get("regression_benchmark", "dev45")
-        if benchmark not in ("dev45", "dev_v2"):
-            raise ValueError(f"regression_benchmark không hợp lệ: {benchmark}")
-        run_regression = regress_dev_v2 if benchmark == "dev_v2" else regress
-        record["regression"] = run_regression(record, active, fast, config)
-        record["regression"]["report"] = record["report"]
+        # Void the previous result before measuring again: an error or an interrupted
+        # run leaves the release indexed, so approve waits for a completed measurement.
+        started = now()
+        record["regression"] = dict(status="running", started_at=started, report=record["report"])
+        record["status"] = "indexed"
+        try:
+            if not active or record["previous_release_id"] != active["release_id"]:
+                raise ValueError("Phiên bản active đã thay đổi hoặc còn thiếu")
+            fast = args.fast or config["regression_mode"] == "fast"
+            benchmark = config.get("regression_benchmark", "dev45")
+            if benchmark not in ("dev45", "dev_v2"):
+                raise ValueError(f"regression_benchmark không hợp lệ: {benchmark}")
+            run_regression = regress_dev_v2 if benchmark == "dev_v2" else regress
+            result = run_regression(record, active, fast, config)
+        except Exception as exc:
+            record["regression"] = dict(status="error", error=str(exc), started_at=started, report=record["report"])
+            raise
+        record["regression"] = {**result, "report": record["report"]}
         record["status"] = "regressed"
     elif step == "approve":
         require(record, "regressed")
         if not args.reviewer.strip() or not args.scope.strip():
             raise ValueError("Cần tên người duyệt và phạm vi")
-        if record["regression"]["status"] not in ("pass", "fail_test_anchor"):
+        # Rejecting a failed release needs no override; only approving one does.
+        if not args.reject and record["regression"]["status"] not in ("pass", "fail_test_anchor"):
             if not args.allow_failed_regression or not args.notes.strip():
                 raise ValueError("Hồi quy thất bại, cần --allow-failed-regression và --notes")
         status = "rejected" if args.reject else "approved"
