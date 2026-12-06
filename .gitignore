@@ -60,9 +60,6 @@ __pycache__/
 /data/staging/benchmark_v2_20261201/drafts/review_sheet.csv
 /data/staging/benchmark_v2_20261201/templates/test_*.jsonl
 /data/staging/benchmark_v2_20261201/review_sheets/
-# Reviewed Test v2 Gold and its review report stay local until the official Test v2 run (D-12)
-/data/benchmark/test_v2/
-/reports/benchmark_v2/test_v2_gold_review/
 /data/staging/benchmark_v2_20261201/cluster_backlog.csv
 /data/staging/benchmark_v2_20261201/gold_fixes_*.json
 # Dev v2 top-10 rerank dump (1.65 MB, TL review of PR #89): regenerate with
