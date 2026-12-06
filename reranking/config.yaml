@@ -32,5 +32,5 @@ reranker:
 # max_context_chars (top-5 Hybrid trên Dev: trung vị khoảng 2.850, p90 khoảng 4.200 ký tự).
 parent_context:
   enabled: true
-  parents_file: data/chunking_output/parents.json
+  parents_file: data/chunking_output_v3/parents.json
   max_context_chars: 6000

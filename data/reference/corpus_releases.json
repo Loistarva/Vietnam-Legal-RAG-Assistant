@@ -113,9 +113,21 @@
           "data/chunking_output/chunks.jsonl"
         ],
         "result": "ok"
+      },
+      {
+        "step": "activate",
+        "at": "2026-12-06T11:04:38.167372+00:00",
+        "by": "Thang Nguyen",
+        "command": [
+          "activate",
+          "--release-id",
+          "corpus_20261204_4ae872b21b54",
+          "--confirm"
+        ],
+        "result": "superseded"
       }
     ],
-    "status": "active",
+    "status": "superseded",
     "report": "reports/corpus_releases/corpus_20261201_7105c4840613.md"
   },
   {
@@ -1389,7 +1401,11 @@
       "report": "reports/corpus_releases/corpus_20261204_4ae872b21b54.md"
     },
     "review": {
-      "status": "pending"
+      "status": "approved",
+      "legal_reviewer": "Dev 5 (tech lead)",
+      "scope": "Phạm vi G1–G3 (D-21)",
+      "notes": "Hồi quy Dev v2 đạt 04/12/2026 trên đúng kho này; Run B trên Gold đã duyệt đạt (PR #89 2128138). Chấp nhận các lỗi đã biết trong reports/corpus_releases/corpus_20261204_4ae872b21b54_known_issues.md cho lần chạy Test v2.",
+      "reviewed_at": "2026-12-06T10:35:57.081487+00:00"
     },
     "history": [
       {
@@ -1437,9 +1453,51 @@
           "corpus_20261204_4ae872b21b54"
         ],
         "result": "ok"
+      },
+      {
+        "step": "approve",
+        "at": "2026-12-06T10:35:57.034319+00:00",
+        "by": "Thang Nguyen",
+        "command": [
+          "approve",
+          "--release-id",
+          "corpus_20261204_4ae872b21b54",
+          "--reviewer",
+          "Dev 5 (tech lead)",
+          "--scope",
+          "Phạm vi G1–G3 (D-21)",
+          "--notes",
+          "Hồi quy Dev v2 đạt 04/12/2026 trên đúng kho này; Run B trên Gold đã duyệt đạt (PR #89 2128138). Chấp nhận các lỗi đã biết trong reports/corpus_releases/corpus_20261204_4ae872b21b54_known_issues.md cho lần chạy Test v2."
+        ],
+        "result": "ok"
+      },
+      {
+        "step": "activate",
+        "at": "2026-12-06T10:36:15.750309+00:00",
+        "by": "Thang Nguyen",
+        "command": [
+          "activate",
+          "--release-id",
+          "corpus_20261204_4ae872b21b54"
+        ],
+        "result": "ok"
+      },
+      {
+        "step": "activate",
+        "at": "2026-12-06T11:04:38.167372+00:00",
+        "by": "Thang Nguyen",
+        "command": [
+          "activate",
+          "--release-id",
+          "corpus_20261204_4ae872b21b54",
+          "--confirm"
+        ],
+        "result": "ok"
       }
     ],
-    "status": "regressed",
-    "report": "reports/corpus_releases/corpus_20261204_4ae872b21b54.md"
+    "status": "active",
+    "report": "reports/corpus_releases/corpus_20261204_4ae872b21b54.md",
+    "activation_patch": "Cập nhật retrieval/config.yaml qua PR:\n\n```yaml\nbm25:\n  index: bm25-4ae872b21b54\ndense:\n  collection: vietnam_legal_chunks_4ae872b21b54\n  model: BAAI/bge-m3\n  index_dir: data/indexes\nretrieval:\n  corpus_path: data/chunking_output_v3/chunks_v3.jsonl\n```\n\nCập nhật reranking/config.yaml trong cùng PR:\n\n```yaml\nparent_context:\n  parents_file: data/chunking_output_v3/parents.json\n```\n\nCập nhật configs/metadata_extraction.yaml trong cùng PR. Đặt corpus_path thành data/chunking_output_v3/chunks_v3.jsonl, registry_path trỏ tới tệp document_versions đã dùng ở bước stage và alias_map_path trỏ tới bảng bí danh tạo từ danh mục đó (scripts/build_document_aliases.py). Đặt ambiguous_document_filter theo kết quả đo FR2.2 trên Dev của kho mới (feature spec FR2.2 mục 3.2). Hoặc đặt enabled: false và ghi rõ lý do trong PR.\n\nLưu bản freeze cũ vào docs/freezes/ và cập nhật docs/test_run_config_freeze.json.",
+    "cache_invalidation": "api_restart_required"
   }
 ]

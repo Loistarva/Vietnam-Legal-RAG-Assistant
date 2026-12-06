@@ -227,10 +227,9 @@ def render_qa(config) -> None:
                     )
                 if result.get("session_id") is not None:
                     st.session_state["session_id"] = result["session_id"]
-                elif result.get("error_code") == "SESSION_NOT_FOUND" or (
-                    "session_id" in result and result.get("status") != "ERROR"
-                ):
-                    # The server answered but did not keep the id (unknown or expired): start a new session.
+                elif "session_id" in result:
+                    # An explicit null, whatever the status, means the server dropped the id (unknown or
+                    # expired): start a new session. A body without the field keeps the current id.
                     st.session_state.pop("session_id", None)
                 status_box.update(label="Đã nhận phản hồi", state="complete")
                 render_result(result)

@@ -89,3 +89,40 @@ Dev 2 review vocabulary/normalization/ambiguous handling và tích hợp parser;
 ## Cập nhật 08/11
 
 Alias map được sinh lại từ registry 28 văn bản. Alias thiếu năm như “Nghị định 126” trả insufficient_context kèm candidates (hoặc ambiguous nếu nhiều ứng viên), không trả văn bản không tồn tại. Cần năm rõ ràng để chọn ứng viên; không tự chọn năm mới nhất. Metadata audit đọc provision_periods.json: khoảng chunk phải nằm trong khoảng văn bản, khác nhau chỉ được chấp nhận khi khớp override đúng Điều/Khoản/Điểm/Khoản trích dẫn và đúng ngày kết thúc.
+
+## Cập nhật 05/12: quy tắc v2 cho Corpus v3 (FR2.2 phương án a)
+
+Dev 5 làm thay Dev 1 để FR2.2 chạy được trên Corpus v3. **Nhờ Dev 1 review.**
+
+**Bảng mới**
+- `data/reference/document_aliases_v3.json` (`version = document_aliases_v2`) sinh từ `data/chunking_output_v3/document_versions_v3.json`. Đây là danh mục 592 văn bản của bản phát hành `corpus_20261204_4ae872b21b54`, có cùng `document_versions_sha256`.
+- Bảng v1 (`document_aliases.json`, 28 văn bản) không đổi; test đối chiếu từng byte vẫn qua.
+- `load_alias_map` dựng lại bảng theo `version` ghi trong file, nên mỗi bảng được kiểm theo đúng quy tắc đã sinh ra nó.
+
+**Quy tắc v2 khác v1** (`evaluation/document_aliases.py`, docstring của `build_alias_map`)
+- Nhận 11 loại văn bản mới: Bộ luật, Hiến pháp, Pháp lệnh, Sắc lệnh, Quyết định, Nghị quyết liên tịch, Văn bản hợp nhất, Án lệ, Điều ước quốc tế, Công ước, Nghị định thư.
+- Dùng `doc_key` thay `file_code`, vì danh mục v3 không có `file_code`.
+- 23 văn bản không số ("Không số", "Khongso", "Khongso01") không có bí danh theo số hiệu và được phép trùng chuỗi giữ chỗ.
+- Bí danh mạnh phải có ít nhất một chữ cái. Bỏ các dạng chỉ có số như "25" (mã Sắc lệnh số 25) hay "3/2016": bộ trích FR2.2 dò bí danh như chuỗi con, nên những dạng này sẽ khớp với tuổi và ngày tháng.
+- Tiêu đề không mở đầu bằng tên loại thì được thêm tên loại vào trước: "Căn cước" thành "Luật Căn cước", "Đăng ký hộ tịch" thành "Nghị định Đăng ký hộ tịch". Điều ước giữ nguyên tiêu đề.
+- Mỗi tiêu đề còn được tính thêm hai dạng: bỏ "số Không số", và bỏ số hiệu ("Bộ luật Dân sự số 33/2005/QH11" thành "Bộ luật Dân sự"). Ngoài dạng "<tên> năm <năm>" có thêm "<tên> <năm>".
+- Một dạng chỉ còn tên loại ("Án lệ", "Hiến pháp") không thành bí danh.
+- Viết tắt BLDS, BLTTDS, BLHS. "Bộ luật Dân sự" và "BLDS" mơ hồ giữa 3 bản 1995/2005/2015, giống "Luật HNGĐ".
+- Ngày tháng:
+  - VBHN được có ngày hiệu lực trước ngày hợp nhất (22 văn bản), vì hiệu lực là của văn bản được hợp nhất.
+  - Số LPQT của điều ước được mang năm công bố, khác năm ký (2 văn bản).
+  - Lỗi ngày khác vẫn làm build dừng, trừ các dòng ghi trong `SOURCE_REVIEW_V2`. Các dòng này mang cờ `source_review` trong bảng. Khi danh mục đã sửa mà cờ vẫn còn thì build cũng dừng.
+
+**Đề xuất sửa danh mục: cần Dev 1 đối chiếu văn bản gốc.** Danh mục v3 gắn với hash của bản phát hành nên chưa sửa. Sửa xong thì sinh lại bảng và bỏ cờ tương ứng.
+1. `1122000ttbtc` (`112/2000/TT-BTC`): ngày ban hành 2000-11-21 nhưng hiệu lực 2000-05-05.
+2. `163qdbtp` (`163/QĐ-BTP`): ngày ban hành 2026-01-16 nhưng hiệu lực 2026-01-15.
+3. Mã loại của Bộ luật không thống nhất: `44lctn` (BLDS 1995), `bl_91_2015_qh13` (BLDS 2015) và `bl_92_2015_qh13` (BLTTDS 2015) ghi `Luật`; `332005qh11`, `242004qh11`, `1002015qh13` ghi `Bộ luật`. Gợi ý loại "Bộ luật" vì thế sẽ bỏ sót 3 văn bản đầu.
+4. Tiêu đề thiếu tên văn bản: `262023qh15` là "Căn cước" (đề xuất "Luật Căn cước"), `nd_83_1998_nd_cp` là "Đăng ký hộ tịch".
+5. Số hiệu giữ chỗ: TL ghi nhận "2 văn bản Không số trùng". Thực tế đó là 2 nhóm sau khi chuẩn hóa: 18 dòng "Khongso" và 4 dòng "Không số", cộng `khongso01`. Không có văn bản nào bị nhập hai lần. Đề xuất thống nhất một chuỗi giữ chỗ.
+
+**Chạy**
+
+```powershell
+python scripts/build_document_aliases.py --registry data/chunking_output_v3/document_versions_v3.json --output data/reference/document_aliases_v3.json --check
+python -m pytest test/test_document_aliases.py test/test_document_aliases_v2.py -q
+```

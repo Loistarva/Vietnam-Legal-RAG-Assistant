@@ -45,7 +45,7 @@ def test_versions_moved_off_the_m1_names():
 
 
 def test_prompt_b_has_rule_6_before_output_section():
-    prompt = build_controlled_rag_prompt(_payload())
+    prompt = build_controlled_rag_prompt(_payload(), prompt_version=PROMPT_B_VERSION)
     rule = f"6. {LANGUAGE_RULE_B}"
     assert rule in prompt
     assert prompt.index("5. Luôn đính kèm") < prompt.index(rule) < prompt.index("YÊU CẦU ĐẦU RA:")
@@ -108,7 +108,7 @@ def test_durations_are_converted_to_ms():
 
 def test_prompt_b_asks_back_only_when_evidence_cannot_answer():
     """HN_016 (Run B 13/11): model answered correctly from khoản 1 Điều 33 but set needs_clarification."""
-    prompt = build_controlled_rag_prompt(_payload())
+    prompt = build_controlled_rag_prompt(_payload(), prompt_version=PROMPT_B_VERSION)
     assert f"4. VỀ CÂU HỎI MƠ HỒ:\n{CLARIFICATION_RULE_B}\n5. " in prompt
     assert '"needs_clarification": false' in CLARIFICATION_RULE_B
     assert "Nếu câu hỏi thiếu dữ kiện quan trọng cần làm rõ" not in prompt

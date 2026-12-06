@@ -37,7 +37,7 @@ from typing import Any, Protocol
 
 from caching.layers import CacheLayer, CachedCandidateSource, CachingGenerator, model_identity
 from generation.prompt_builder import (
-    PROMPT_B_VERSION,
+    OFFICIAL_PROMPT_B_VERSION,
     STANDARD_DISCLAIMER,
     build_controlled_rag_prompt,
     get_prompt_hash,
@@ -102,7 +102,8 @@ def count_cjk_chars(text: str) -> int:
 
 # Transport errors the client may retry (SRS 5.3.4, FR6.4-AC1)
 RETRYABLE_ERROR_CODES: frozenset[str] = frozenset({"LLM_TIMEOUT", "LLM_UNAVAILABLE"})
-_EXTRACTION_TRACE_KEYS = ("version", "rules", "skipped", "document_mentions", "corpus_sha256")
+_EXTRACTION_TRACE_KEYS = ("version", "rules", "skipped", "document_mentions", "text_versions_added",
+                          "corpus_sha256")
 
 
 def _accepts_keyword(function: Any, name: str) -> bool:
@@ -535,7 +536,7 @@ class RAGPipeline:
             self.generator = CachingGenerator(self.generator, prompt_cache, corpus_version=self.versions.corpus_version)
 
     def answer_versions(self):
-        return {**vars(self.versions), **model_identity(self.generator), "prompt_version": PROMPT_B_VERSION,
+        return {**vars(self.versions), **model_identity(self.generator), "prompt_version": OFFICIAL_PROMPT_B_VERSION,
                 "rerank_config_sha256": self.rerank_config_sha256, "gate_version": GATE_VERSION}
 
     def _model_meta(self) -> dict[str, Any]:
@@ -740,9 +741,9 @@ class RAGPipeline:
         if isinstance(self.generator, CachingGenerator):
             options.update(events=events, cache_trace=trace["cache"], query=query)
         events.emit("llm", "generation_started", "started", run_mode=self.run_mode,
-                    prompt_version=PROMPT_B_VERSION, attempt=attempt, **metadata)
+                    prompt_version=OFFICIAL_PROMPT_B_VERSION, attempt=attempt, **metadata)
         try:
-            llm = self.generator.generate(prompt, query_id, self.run_mode, PROMPT_B_VERSION, structured_output=True,
+            llm = self.generator.generate(prompt, query_id, self.run_mode, OFFICIAL_PROMPT_B_VERSION, structured_output=True,
                                           **options)
         except Exception as exc:
             code = getattr(exc, "error_code", None)
@@ -827,7 +828,7 @@ class RAGPipeline:
             **abs_fields,
             retrieval_trace=trace,
             model=llm.model if llm is not None else meta["model"],
-            prompt_version=PROMPT_B_VERSION,
+            prompt_version=OFFICIAL_PROMPT_B_VERSION,
             num_ctx=llm.num_ctx if llm is not None else meta["num_ctx"],
             num_predict=llm.num_predict if llm is not None else meta["num_predict"],
             done_reason=llm.done_reason if llm is not None else NOT_GENERATED,

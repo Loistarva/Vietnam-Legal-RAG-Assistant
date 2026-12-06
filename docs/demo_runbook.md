@@ -1,0 +1,128 @@
+# Runbook demo cho giảng viên (13/12/2026)
+
+Người chạy: Dev 5. Máy: 16 GB RAM, GPU 4 GB. Kho: Corpus v3 `corpus_20261204_4ae872b21b54` sau khi activate;
+Router v6 (D-21, phạm vi G1–G3); Prompt B `v1.4_controlled_rag`; danh mục hỏi lại `missing_facts_v1.1`.
+
+Câu demo lấy từ Dev v2. **Không dùng câu Test v2 hoặc Test 30 khi demo** (D-12: tập Test chỉ chạy một lần).
+
+## 1. Trước buổi demo (một ngày trước)
+
+1. Đóng mọi ứng dụng khác (VS Code, trình duyệt, Zalo, Steam, các phiên Claude). Đo ngày 06/12: Qwen 2.5 7B
+   khoảng 6 GB RAM (58% trên CPU, 42% trên GPU), Elasticsearch khoảng 1,5 GB, API khoảng 3–5 GB. Khi RAM trống dưới
+   0,5 GB, máy chuyển sang dùng file trang: mỗi câu lên tới 2 phút.
+2. Kiểm `retrieval/config.yaml` trỏ `bm25-4ae872b21b54`, `vietnam_legal_chunks_4ae872b21b54`,
+   `data/chunking_output_v3/chunks_v3.jsonl`; Qdrant server (mục 2 bước 2) có collection v3 với 46.915 điểm.
+3. Chạy thử mục 4 đủ 12 câu, ghi lại trạng thái và thời gian vào bảng ở mục 4. Câu nào lệch trạng thái kỳ vọng
+   thì thay bằng câu cùng nhóm, không sửa cấu hình.
+4. Chụp màn hình từng câu thành công để dùng ở mục 6.
+
+## 2. Khởi động (theo thứ tự, mỗi dịch vụ một terminal)
+
+```powershell
+# 1. Elasticsearch (BM25)
+C:\tools\elasticsearch-9.5.3\bin\elasticsearch.bat
+# Chờ http://localhost:9200 trả JSON.
+
+# 2. Qdrant server (Dense). Không dùng Qdrant nhúng khi demo: lọc as_of_date bằng Python mất 10–50 giây mỗi câu.
+$env:QDRANT__SERVICE__HOST = "127.0.0.1"
+$env:QDRANT__STORAGE__STORAGE_PATH = "C:\tools\qdrant\storage"
+$env:QDRANT__STORAGE__SNAPSHOTS_PATH = "C:\tools\qdrant\snapshots"
+$env:QDRANT__TELEMETRY_DISABLED = "true"
+C:\tools\qdrant\qdrant.exe
+# Chờ http://127.0.0.1:6333 trả JSON.
+
+# 3. Ollama (Qwen 2.5 7B)
+C:\tools\ollama\ollama.exe serve
+C:\tools\ollama\ollama.exe run qwen2.5:7b "xin chào"   # nạp model trước, tránh câu đầu chậm
+
+# 4. API (live), tại thư mục repo, venv D:\AI_PRJ\.venv-vlra
+$env:ELASTICSEARCH_URL = "http://localhost:9200"
+$env:QDRANT_URL = "http://127.0.0.1:6333"
+$env:QDRANT_PATH = "data/indexes/qdrant_storage"   # chỉ để đọc file metadata của index
+$env:EMBEDDING_DEVICE = "cpu"   # GPU 4 GB không chứa nổi Qwen + BGE-M3 + reranker (CUDA out of memory)
+$env:LEGAL_RAG_CLARIFICATION_CATALOG = "configs/missing_facts_taxonomy_v1_1.yaml"
+$env:LEGAL_RAG_API_KEYS = "<key demo>"
+$env:LEGAL_RAG_SUMMARIZATION_CONFIG = "D:\summary-config\summarization.yaml"
+$env:LEGAL_RAG_SUMMARIZATION_MODEL_CONFIG = "D:\summary-config\qwen.yaml"
+python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
+
+# 5. Giao diện Streamlit
+$env:LEGAL_RAG_API_KEY = "<key demo>"
+$env:LEGAL_RAG_REQUEST_TIMEOUT_SECONDS = "180"
+$env:LEGAL_RAG_SUMMARY_API_URL = "http://127.0.0.1:8000/api/v1/summarize"
+$env:LEGAL_RAG_SUMMARY_TIMEOUT_SECONDS = "960"
+python -m streamlit run frontend/streamlit_app.py
+```
+
+Kiểm tra: `GET http://127.0.0.1:8000/api/v1/health` trả trạng thái các thành phần; Swagger ở `/docs`.
+Bỏ trống `LEGAL_RAG_CLARIFICATION_CATALOG` thì câu hỏi lại chỉ có thông báo chung.
+
+Làm nóng: hỏi một câu Dev v2 không có trong mục 4 (ví dụ `V2_DEV_POS_011`). Câu đầu mất khoảng 90 giây vì nạp
+BGE-M3 và reranker; các câu sau nhanh hơn.
+
+Qdrant server trên máy khác: tạo collection có HNSW tắt (`m=0`, `indexing_threshold=0`, tìm chính xác như bản nhúng)
+rồi chép dữ liệu bằng `deployment/qdrant/migrate_local_to_server.py` (xem `docs/operations/qdrant_server.md`), hoặc
+khôi phục snapshot. Ngày 06/12 bản server trùng bản nhúng trên 72 câu Dev v2: cùng top-50, cùng thứ tự.
+
+## 3. Trình tự trình bày (khoảng 15 phút)
+
+1. Kiến trúc (`architecture/system_architecture.drawio`): Router → BM25 + BGE-M3 → RRF → bge-reranker-v2-m3 →
+   Confidence Filter + MMR → Parent Context → Qwen → Grounding Gate. Câu trả lời chỉ hiện khi Gate PASS.
+2. Hỏi đáp: chạy các câu ở mục 4 theo thứ tự nhóm: trả lời được, hỏi lại, từ chối ngoài phạm vi, bẫy hiệu lực,
+   tiền đề sai. Với câu thành công, mở trích dẫn để chỉ Điều/Khoản và ngày hiệu lực.
+3. Tóm tắt bản án: tab tóm tắt, tải `test/fixtures/summarization/short_judgment.txt` (mất vài phút; chạy sau
+   phần hỏi đáp để không tranh RAM với câu hỏi).
+4. Kết quả đo: Run B Dev v2 và Test v2 chính thức (bảng ở README, mục "Kết quả hiện tại"). Nêu rõ Gold Test v2 do
+   Claude rà và Dev 5 xác nhận, không có rà chéo độc lập.
+
+## 4. Câu demo (Dev v2)
+
+Đo trên máy demo ngày 06/12 (Qdrant server, BGE-M3 trên CPU, reranker trên GPU), sau khi làm nóng:
+- truy hồi 4–5 giây;
+- Qwen 38–56 giây;
+- tổng 40–60 giây mỗi câu.
+
+Streamlit gọi `/api/v1/ask`, không stream, nên câu trả lời hiện một lần khi xong. Trong lúc chờ, giải thích bước
+đang chạy.
+
+| # | ID | as_of_date | Kỳ vọng | Câu hỏi (rút gọn) |
+|---|---|---|---|---|
+| 1 | V2_DEV_POS_003 | 2026-12-01 | SUCCESS | Đăng ký lại kết hôn khi mất bản sao giấy chứng nhận kết hôn cũ |
+| 2 | V2_DEV_POS_007 | 2026-12-01 | SUCCESS | Ghi vào sổ hộ tịch việc khai sinh của con sinh ở nước ngoài |
+| 3 | V2_DEV_POS_017 | 2026-12-01 | SUCCESS | Lý lịch tư pháp cho những năm sống ở nước ngoài khi xin trở lại quốc tịch |
+| 4 | V2_DEV_POS_028 | 2026-12-01 | SUCCESS | Thẩm phán vắng mặt ở buổi ghi nhận kết quả hòa giải tại Tòa |
+| 5 | V2_DEV_POS_030 | 2026-12-01 | SUCCESS | Xin xác nhận thông tin cư trú ở tỉnh đang làm việc |
+| 6 | V2_DEV_POS_035 | 2004-11-12 | SUCCESS | Đình chỉ hợp đồng năm 2004 mà không báo bên kia (câu có mốc thời gian quá khứ) |
+| 7 | V2_DEV_NEG_006 | 2026-12-01 | NEEDS_CLARIFICATION | Thừa kế khi bố mẹ chưa từng đăng ký kết hôn |
+| 8 | V2_DEV_NEG_008 | 2026-12-01 | NEEDS_CLARIFICATION | Cấp đổi hay cấp lại thẻ căn cước |
+| 9 | V2_DEV_NEG_002 | 2026-12-01 | ABSTAIN (ngoài phạm vi) | Phạt lỗi đi vào làn xe buýt |
+| 10 | V2_DEV_NEG_001 | 2026-12-01 | ABSTAIN (ngoài phạm vi) | Doanh thu hộ kinh doanh khi kê khai thuế GTGT |
+| 11 | V2_DEV_NEG_011 | 2018-02-15 | ABSTAIN | Trích BLDS 2005 cho hợp đồng vay ký năm 2018 (bẫy văn bản hết hiệu lực) |
+| 12 | V2_DEV_NEG_014 | 2026-12-01 | ABSTAIN | Án lệ vé số trúng thưởng "người vợ mặc nhiên được một nửa" (tiền đề sai) |
+
+Câu đầy đủ: `data/staging/benchmark_v2_20261201/drafts/dev_positive.jsonl` và `dev_negative.jsonl` theo ID.
+Nhập `as_of_date` đúng cột trên; câu 6 và 11 sai ngày thì kết quả khác.
+
+Kết quả chạy thử (điền trước buổi demo):
+
+| # | Trạng thái | Thời gian | Ghi chú |
+|---|---|---|---|
+| 1–12 | | | |
+
+## 5. Khi gặp sự cố
+
+| Hiện tượng | Xử lý |
+|---|---|
+| `LLM_TIMEOUT` / `LLM_UNAVAILABLE` | Kiểm `ollama ps`; nạp lại model (mục 2 bước 2); hỏi lại câu đó một lần. |
+| Câu đầu chậm hơn 2 phút | Model hoặc reranker đang nạp; chờ, các câu sau nhanh hơn. |
+| `CUDA error: out of memory` trong log API | Kiểm `$env:EMBEDDING_DEVICE = "cpu"` trước khi chạy uvicorn; khởi động lại API. |
+| Lỗi Qdrant / collection không tồn tại | Kiểm Qdrant server (mục 2 bước 2) và `QDRANT_URL`; không trỏ API vào storage nhúng khi demo. |
+| ES không lên | Xem `C:\tools\es.log`; ES cần khoảng 1–2 GB RAM. |
+| Máy hết RAM, treo | Dừng Streamlit tab tóm tắt; chuyển sang mục 6. |
+| Kết quả khác bảng chạy thử | Nói thật là mô hình sinh có biến thiên; Gate vẫn chặn câu trả lời không có căn cứ. |
+
+## 6. Phương án dự phòng
+
+- Chế độ mock: `$env:LEGAL_RAG_PIPELINE_MODE = "mock"` rồi khởi động lại API; thêm `[mock:low]`,
+  `[mock:gate_fail]`, `[mock:clarify]` vào câu hỏi để minh họa từng nhánh. Nói rõ đây là pipeline giả lập.
+- Ảnh chụp ở mục 1 bước 4 và file kết quả Run B (`reports/retrieval/mmr_dev_v2/run_b/l08_scored/results.jsonl`).

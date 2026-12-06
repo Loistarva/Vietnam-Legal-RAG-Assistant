@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from ipaddress import ip_address
 from pathlib import Path
 from typing import Literal, Protocol
+from uuid import uuid4
 
 import yaml
 from fastapi import Depends, Request
@@ -38,6 +39,7 @@ class RateLimitConfig(BaseModel):
     ask_per_ip: RateLimitRule
     ask_per_session: RateLimitRule
     sessions_per_ip: RateLimitRule
+    summarize_per_ip: RateLimitRule
     trusted_proxies: tuple[IPvAnyAddress, ...]
 
 
@@ -165,11 +167,16 @@ class RateLimiter:
         return hmac.digest(self._secret, value.encode("utf-8"), "sha256").hex()
 
     def enforce(self, request: Request, *, ask: bool, session_id: str | None = None) -> None:
+        rule = self.config.ask_per_ip if ask else self.config.sessions_per_ip
+        self._enforce(request, "ask" if ask else "sessions", rule, session_id)
+
+    def enforce_summarize(self, request: Request) -> None:
+        self._enforce(request, "summarize", self.config.summarize_per_ip)
+
+    def _enforce(self, request: Request, group: str, rule: RateLimitRule, session_id: str | None = None) -> None:
         if not self.config.enabled:
             return
         client_hash = self._hash(self._client(request))
-        rule = self.config.ask_per_ip if ask else self.config.sessions_per_ip
-        group = "ask" if ask else "sessions"
         keys = [(f"ip:{group}:{client_hash}", rule.limit, rule.window_seconds)]
         if session_id:
             rule = self.config.ask_per_session
@@ -209,3 +216,9 @@ def enforce_ask_rate_limit(request: Request, body: AskRequest = Depends(validate
 
 def enforce_session_rate_limit(request: Request) -> None:
     request.app.state.rate_limiter.enforce(request, ask=False)
+
+
+def enforce_summarize_rate_limit(request: Request) -> None:
+    if not getattr(request.state, "query_id", None):
+        request.state.query_id = "sum_" + uuid4().hex
+    request.app.state.rate_limiter.enforce_summarize(request)
