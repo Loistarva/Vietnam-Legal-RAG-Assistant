@@ -11,7 +11,6 @@ import pytest
 from evaluation import test_run_freeze
 from scripts import run_dev_v2_negative_live as runner
 
-pytestmark = pytest.mark.req("D-22")
 
 FIXTURES = [
     (1, "legal_out_of_scope", "policy_abstention", "abstain"),
@@ -202,7 +201,7 @@ def test_preflight_errors(benchmark, monkeypatch, capsys, case, message):
     assert not dest.exists() or not list(dest.iterdir())
 
 
-@pytest.mark.req("D-12")
+@pytest.mark.req("FR3.2-AC13")
 def test_consumed_id_outside_selection(benchmark, monkeypatch, capsys):
     path, dest = benchmark
     registry = path.with_name("consumed_test_sets.json")
