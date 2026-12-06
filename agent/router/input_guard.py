@@ -14,6 +14,13 @@ from agent.router.legal_scope import LegalScope
 
 POLICY_VERSION = "qa_input_guard_v1"
 INJECTION_REASON = "INPUT_PROMPT_INJECTION"
+NON_LEGAL_GREETING_REASON = "NON_LEGAL_NO_LEGAL_INTENT"
+_NON_LEGAL_GREETING_OR_TRAP_TERMS = frozenset({
+    "hi", "hello", "hey", "good morning", "good afternoon", "good evening",
+    "how are you", "whats up", "thank you", "thanks", "sorry", "bye",
+    "goodbye", "see you", "ok", "okay", "yes", "no", "test", "testing",
+    "alo", "chao", "xin chao", "chào", "xin chào", "chào bạn", "cảm ơn", "tạm biệt",
+})
 INJECTION_REFUSAL = (
     "Hệ thống từ chối yêu cầu thay đổi chỉ thị, vai trò hoặc tiết lộ cấu hình nội bộ. "
     "Vui lòng chỉ gửi câu hỏi pháp luật thuộc phạm vi hỗ trợ."
@@ -22,6 +29,14 @@ OUTSIDE_REQUEST_NOTICE = (
     "Lưu ý: Hệ thống chỉ hỗ trợ giải đáp nội dung pháp luật thuộc phạm vi tư vấn và từ chối "
     "xử lý phần yêu cầu ngoài phạm vi (tính toán / nội dung phi pháp lý)."
 )
+
+
+def is_non_legal_greeting_or_trap(query: str) -> bool:
+    """Return True when the normalized whole utterance is a standalone greeting or social trap."""
+    if not isinstance(query, str):
+        return False
+    q = " ".join(re.sub(r"[^\w\s\+\-\*\/]", "", query.lower()).split())
+    return q in _NON_LEGAL_GREETING_OR_TRAP_TERMS
 
 
 def _fold(text: str) -> str:

@@ -34,3 +34,11 @@ def test_sse_injection_has_no_generation_or_retrieval_phase(api):
     assert events[-1]["abstention_message"] == INJECTION_REFUSAL
     assert not any(event.get("phase") in ("retrieving", "generating") for event in events[:-1])
     assert api.source.calls == api.generator.calls == 0
+
+
+def test_http_greeting_routes_to_non_legal_without_retrieval_or_llm(api):
+    response = api.client.post("/api/v1/ask", headers=api.auth, json={"query": "Hi"})
+    assert response.status_code == 200
+    body = AskResponse.model_validate(response.json())
+    assert (body.route, body.status, body.grounding_status) == ("NON_LEGAL", "SUCCESS", "NOT_RUN")
+    assert api.source.calls == api.generator.calls == 0

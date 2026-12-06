@@ -18,7 +18,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Sequence
 
-from agent.router.input_guard import INJECTION_REASON, prepare_query
+from agent.router.input_guard import INJECTION_REASON, is_non_legal_greeting_or_trap, prepare_query
 from agent.router.legal_scope import DEFAULT_SCOPE_PATH, LegalScope
 
 # Router v6 (SRS 2.4.0, D-21): scope terms come from configs/legal_scope.yaml. Changing this
@@ -827,6 +827,11 @@ class RuleRouter:
             decision = RouteDecision(
                 query_id=query_id, route=Route.NON_LEGAL, action=Action.GENERAL_CHAT,
                 route_reason=RouteReason.INPUT_PROMPT_INJECTION, as_of_date=as_of_date,
+            )
+        elif is_non_legal_greeting_or_trap(query):
+            decision = RouteDecision(
+                query_id=query_id, route=Route.NON_LEGAL, action=Action.GENERAL_CHAT,
+                route_reason=RouteReason.NON_LEGAL_NO_LEGAL_INTENT, as_of_date=as_of_date,
             )
         else:
             decision = self._match_fast_path(normalized, query_id, as_of_date)

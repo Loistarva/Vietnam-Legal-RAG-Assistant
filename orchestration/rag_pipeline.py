@@ -35,7 +35,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-from agent.router.input_guard import INJECTION_REASON, prepare_query
+from agent.router.input_guard import (
+    INJECTION_REASON,
+    NON_LEGAL_GREETING_REASON,
+    is_non_legal_greeting_or_trap,
+    prepare_query,
+)
 from caching.layers import CacheLayer, CachedCandidateSource, CachingGenerator, model_identity
 from generation.prompt_builder import (
     PROMPT_B_VERSION,
@@ -591,6 +596,13 @@ class RAGPipeline:
             return self._finish(
                 query_id, query, as_of_date, as_of_date_source, started, trace,
                 grounding=_gate_result("ABSTAIN", INJECTION_REASON), payload=None, llm=None,
+                prompt=None, llm_calls=0, retrieval_ms=None, events=events,
+            )
+        if self.run_mode == "C_production_rag" and is_non_legal_greeting_or_trap(query):
+            trace = {"cache": cache_trace, "input_guard": prepared.trace()}
+            return self._finish(
+                query_id, query, as_of_date, as_of_date_source, started, trace,
+                grounding=_gate_result("ABSTAIN", NON_LEGAL_GREETING_REASON), payload=None, llm=None,
                 prompt=None, llm_calls=0, retrieval_ms=None, events=events,
             )
         # Official A/B inputs and frozen prompt rendering are unchanged. The

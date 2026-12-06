@@ -118,5 +118,22 @@ def test_pending_clarification_cannot_bypass_injection_guard(attack_in_base):
     context = SessionContext("s", "hash", datetime.now(UTC), 3, 2000, pending=pending)
     result = app.run(AskRequest(query=LEGAL if attack_in_base else attack), session_context=context)
     assert result.response.route == "NON_LEGAL"
+
+
+@pytest.mark.parametrize("query", ["Hi", "xin chào", "test"])
+def test_greeting_short_circuits_ask_service_and_direct_pipeline_without_retrieval(query):
+    app = service()
+    outcome = app.run(AskRequest(query=query))
+    assert (outcome.response.route, outcome.response.status, outcome.response.grounding_status) == (
+        "NON_LEGAL", "SUCCESS", "NOT_RUN",
+    )
+    app.pipeline.source.fetch.assert_not_called()
+    app.pipeline.generator.generate.assert_not_called()
+
+    direct = app.pipeline.run(query_id="greet", query=query, as_of_date="2020-01-01", as_of_date_source="user_input")
+    app.pipeline.source.fetch.assert_not_called()
+    app.pipeline.generator.generate.assert_not_called()
+    assert direct.record.grounding_status == "ABSTAIN"
+    assert direct.trace["gate"]["reason"] == "NON_LEGAL_NO_LEGAL_INTENT"
     app.pipeline.source.fetch.assert_not_called()
     app.pipeline.generator.generate.assert_not_called()
