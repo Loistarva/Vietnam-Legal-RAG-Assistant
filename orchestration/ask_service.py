@@ -27,6 +27,7 @@ from datetime import UTC, date, datetime
 from typing import Any
 
 from agent.router.adapter import RuleRouterAdapter
+from agent.router.input_guard import INJECTION_REASON, INJECTION_REFUSAL, OUTSIDE_REQUEST_NOTICE, prepare_query
 from caching.keys import answer_cache_key
 from caching.layers import AnswerCache
 from orchestration.clarification import ClarificationCatalog, build_clarification
@@ -199,12 +200,25 @@ class AskService:
                     policy_version=route.policy_version, as_of_date=as_of_date,
                     as_of_date_source=as_of_date_source)
 
+        prepared = prepare_query(request.query)
+        removed_clauses = 0
+        if action == "rag" and route.route == "LEGAL_IN_SCOPE" and prepared.removed_clauses:
+            removed_clauses = prepared.removed_clauses
+            request = request.model_copy(update={"query": prepared.clean_query})
+            effective_query = prepared.clean_query
+
         rag: RAGRunResult | None = None
         versions = cached = lookup_ms = None
         trace = {}
+        if prepared.blocked:
+            trace["input_guard"] = prepared.trace()
         answer_key = None
         if action == "general_chat":
             fields = general_chat_fields()
+            if route.reason_code == INJECTION_REASON:
+                fields = {"status": "ABSTAIN", "grounding_status": "NOT_RUN",
+                          "abstention_message": INJECTION_REFUSAL, "abstention_reason": INJECTION_REASON,
+                          "error_code": "ROUTE_POLICY"}
         elif action == "policy_abstention":
             fields = policy_abstention_fields(route)
         else:
@@ -292,6 +306,15 @@ class AskService:
             # The completed run is authoritative (e.g. a fallback model), not the cache-lookup identity.
             completed = rag.record.model_dump(include=set(VERSION_FIELDS))
             versions = {**(versions or {}), **{k: v for k, v in completed.items() if v is not None}}
+        # Store/cache only the verified legal answer. The static scope notice
+        # belongs to this request, never to a later plain-query cache hit.
+        if removed_clauses:
+            trace = {**trace, "input_guard": {**prepared.trace(), "removed_clause_count": removed_clauses}}
+            if rag is not None:
+                rag.trace.update(input_guard=trace["input_guard"])
+                rag.record.retrieval_trace.update(input_guard=trace["input_guard"])
+            if response.status == "SUCCESS" and response.grounding_status == "PASS":
+                response = response.model_copy(update={"answer": f"{response.answer}\n\n{OUTSIDE_REQUEST_NOTICE}"})
         if compose_skipped:
             trace = {**trace, "clarification": {"compose_skipped": "too_long"}}
         clarification_round = 0

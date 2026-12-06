@@ -18,6 +18,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Sequence
 
+from agent.router.input_guard import INJECTION_REASON, is_non_legal_greeting_or_trap, prepare_query
 from agent.router.legal_scope import DEFAULT_SCOPE_PATH, LegalScope
 
 # Router v6 (SRS 2.4.0, D-21): scope terms come from configs/legal_scope.yaml. Changing this
@@ -50,6 +51,7 @@ class RouteReason(str, Enum):
     LEGAL_SCOPE_UNCERTAIN = "LEGAL_SCOPE_UNCERTAIN"
     MIXED_LEGAL_SCOPE = "MIXED_LEGAL_SCOPE"
     NON_LEGAL_NO_LEGAL_INTENT = "NON_LEGAL_NO_LEGAL_INTENT"
+    INPUT_PROMPT_INJECTION = INJECTION_REASON
     INVALID_EMPTY_QUERY = "INVALID_EMPTY_QUERY"
     INVALID_QUERY_TYPE = "INVALID_QUERY_TYPE"
     INVALID_AS_OF_DATE = "INVALID_AS_OF_DATE"
@@ -95,6 +97,7 @@ class RouteDecision:
                 "Câu hỏi có một yêu cầu riêng thuộc lĩnh vực không nằm trong phạm vi hỗ trợ."
             ),
             RouteReason.NON_LEGAL_NO_LEGAL_INTENT: "Câu hỏi không thể hiện ý định yêu cầu thông tin pháp lý.",
+            RouteReason.INPUT_PROMPT_INJECTION: "Yêu cầu chứa chỉ thị thao túng vai trò hoặc quy tắc hệ thống.",
             RouteReason.INVALID_EMPTY_QUERY: "Câu hỏi rỗng.",
             RouteReason.INVALID_QUERY_TYPE: "Kiểu dữ liệu câu hỏi không hợp lệ.",
             RouteReason.INVALID_AS_OF_DATE: "Ngày áp dụng không hợp lệ.",
@@ -818,11 +821,30 @@ class RuleRouter:
         _parse_as_of_date(as_of_date)
 
         normalized = normalize_query(query)
-        decision = self._match_fast_path(normalized, query_id, as_of_date)
+        prepared = prepare_query(query, scope=self.scope)
+        decision = None
+        if prepared.blocked:
+            decision = RouteDecision(
+                query_id=query_id, route=Route.NON_LEGAL, action=Action.GENERAL_CHAT,
+                route_reason=RouteReason.INPUT_PROMPT_INJECTION, as_of_date=as_of_date,
+            )
+        elif is_non_legal_greeting_or_trap(query):
+            decision = RouteDecision(
+                query_id=query_id, route=Route.NON_LEGAL, action=Action.GENERAL_CHAT,
+                route_reason=RouteReason.NON_LEGAL_NO_LEGAL_INTENT, as_of_date=as_of_date,
+            )
+        else:
+            decision = self._match_fast_path(normalized, query_id, as_of_date)
         if decision is None:
             decision = self._classify_normalized_query(
                 normalized, query_id=query_id, as_of_date=as_of_date
             )
+            if prepared.removed_clauses:
+                clean_decision = self._classify_normalized_query(
+                    normalize_query(prepared.clean_query), query_id=query_id, as_of_date=as_of_date,
+                )
+                if clean_decision.route == Route.LEGAL_HNGD:
+                    decision = clean_decision
         decision = replace(decision, scope_version=self.scope.version)
 
         duration_ms = (time.perf_counter() - started) * 1000
