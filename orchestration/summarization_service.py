@@ -332,11 +332,15 @@ class SummarizationService:
 
 
 def build_summarization_service(config=None):
-    import os
     from model_gateway.llm_gateway import QwenGateway
-    from summarization.config import load_config
+    from model_gateway.summary_cloud import build_summary_cloud_gateway
+    from summarization.config import load_config, summary_environment
 
-    cfg = config or load_config()
-    gateway = QwenGateway(os.getenv("LEGAL_RAG_SUMMARIZATION_MODEL_CONFIG") or None)
+    env = summary_environment()
+    cfg = config or load_config(env=env)
+    cloud = build_summary_cloud_gateway(env, cfg)
+    if cloud is not None:
+        return SummarizationService(cloud, cfg)
+    gateway = QwenGateway(env.get("LEGAL_RAG_SUMMARIZATION_MODEL_CONFIG") or None)
     gateway.config = gateway.config.model_copy(update={"num_ctx": cfg.context_tokens, "num_predict": cfg.output_tokens})
     return SummarizationService(gateway, cfg)
