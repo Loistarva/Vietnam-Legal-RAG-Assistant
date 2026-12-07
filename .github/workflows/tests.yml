@@ -57,7 +57,7 @@ jobs:
       # The active corpus release (data/reference/corpus_releases.json) keeps chunks_v3.jsonl and parents.json out
       # of git (D-4); the runtime configs point at them, so tests need them. Pinned by size and SHA-256.
       - name: Fetch active Corpus v3 chunks and parents
-        run: python scripts/fetch_corpus_v3_staging.py --descriptor data/chunking_output_v3/chunks_asset.json
+        run: python scripts/fetch_corpus_v3_staging.py --descriptor data/chunking_output_v3/release_20261207/chunks_asset.json
 
       - name: No tracked bytecode
         run: |

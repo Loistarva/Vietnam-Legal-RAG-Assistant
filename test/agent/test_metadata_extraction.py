@@ -96,9 +96,9 @@ def test_config_defaults_and_catalog_keyword_targets():
 @pytest.mark.req("FR2.2-AC13")
 def test_active_config_uses_corpus_v3_with_rule_2_off():
     config = load_metadata_extraction_config(DEFAULT_CONFIG)
-    assert config.registry_path == "data/chunking_output_v3/document_versions_v3.json"
+    assert config.registry_path == "data/chunking_output_v3/release_20261207/document_versions_v3.json"
     assert config.alias_map_path == "data/reference/document_aliases_v3.json"
-    assert config.corpus_path == "data/chunking_output_v3/chunks_v3.jsonl"
+    assert config.corpus_path == "data/chunking_output_v3/release_20261207/chunks_v3.jsonl"
     assert config.extraction_version == "metadata_extraction_v2"
     assert config.ambiguous_document_filter is False
     assert config.enabled is True

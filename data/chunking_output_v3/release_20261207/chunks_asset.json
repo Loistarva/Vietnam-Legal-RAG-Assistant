@@ -1,0 +1,15 @@
+{
+  "description": "Corpus v3 corpus_20261207_0490d2d4744a chunks and parents, kept out of git (D-4). CI and new checkouts fetch them with scripts/fetch_corpus_v3_staging.py --descriptor data/chunking_output_v3/release_20261207/chunks_asset.json.",
+  "asset_name": "corpus_v3_chunks_0490d2d4744a.zip",
+  "url": "https://github.com/Loistarva/Vietnam-Legal-RAG-Assistant/releases/download/corpus-v3-chunks-0490d2d4744a/corpus_v3_chunks_0490d2d4744a.zip",
+  "sha256": "0bc20e85b519590d75d3b767e92736f1c2ed2359c921d2f38c5b64f9deb4a1c5",
+  "size_bytes": 18970780,
+  "file_count": 2,
+  "keep_in_git": [
+    "chunks_asset.json",
+    "chunking_report.json",
+    "document_versions_v3.json",
+    "validity_patch_report.json"
+  ],
+  "source_commit": "3a68ef3"
+}

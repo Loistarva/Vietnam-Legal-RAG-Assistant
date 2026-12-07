@@ -19,7 +19,7 @@ from evaluation.document_aliases import VERSION_V2, build_alias_map
 
 ROOT = Path(__file__).resolve().parents[2]
 V1_METADATA_CONFIG = ROOT / "test/fixtures/metadata_extraction_v1.yaml"
-REGISTRY_V3 = ROOT / "data/chunking_output_v3/document_versions_v3.json"
+REGISTRY_V3 = ROOT / "data/chunking_output_v3/release_20261207/document_versions_v3.json"
 ALIASES_V3 = ROOT / "data/reference/document_aliases_v3.json"
 
 
