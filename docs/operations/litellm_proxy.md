@@ -43,3 +43,40 @@ Proxy trả alias (`legal-rag-primary`) trong body. Model thật nằm ở heade
   Test đòi câu trả lời được gắn `fallback_status = "fallback"`. Chạy với proxy bình thường thì test này đỏ.
 
 Không chạy hai bài cùng lúc: primary và fallback dùng chung một Ollama và một GPU.
+
+## Tầng cloud (production và demo)
+
+Đúng khối External Foundation Models trong `architecture/system_architecture.drawio`: Gemini (cloud chính) → Qwen 2.5 7B → Qwen 2.5 3B (offline). Cấu hình: `configs/litellm_config_cloud.yaml` (proxy) và `configs/litellm_client_cloud.yaml` (client). Lượt official không dùng tầng này: chúng gọi thẳng Qwen (`FR6.3-AC5`). Số liệu Run B và Test v2 vì vậy là số của Qwen.
+
+Đo trên Dev v2 ngày 07/12 (`reports/litellm_cloud_dev_v2/README.md`): cùng bằng chứng trên 103 câu Positive, chuỗi cloud có Citation Recall 0,838 so với 0,790 của Qwen gọi thẳng (Gate PASS 102/103 so với 103/103), BO-04 đúng 47/60 so với 39/60, và sinh mỗi câu khoảng 1,4 s thay vì 33 s. Tech lead quyết định dùng chuỗi này cho API production và demo; không đặt ba biến `LEGAL_RAG_LITELLM_*` thì API vẫn gọi thẳng Qwen.
+
+**Key.** Lấy key Gemini miễn phí ở Google AI Studio (`aistudio.google.com/apikey`), không bật billing. Đặt vào biến môi trường User, không ghi vào repo:
+
+```powershell
+[Environment]::SetEnvironmentVariable('GEMINI_API_KEY', '<key>', 'User')
+```
+
+**Chạy proxy không cần Docker.** Cài một lần vào `C:\tools\litellm` (Python 3.12, cùng phiên bản với image):
+
+```powershell
+py -3.12 -m venv C:\tools\litellm\venv
+C:\tools\litellm\venv\Scripts\python.exe -m pip install "litellm[proxy]==1.111.1"
+powershell -NoProfile -File deployment\litellm\start_proxy.ps1 -Config configs\litellm_config_cloud.yaml
+```
+
+Script nạp `GEMINI_API_KEY` từ biến User vào tiến trình proxy, đặt `OLLAMA_BASE_URL=http://127.0.0.1:11434`, và tạo master key một lần ở `C:\tools\litellm\master_key.txt`. Proxy sẵn sàng sau khoảng 30 s.
+
+**Nối API vào proxy:**
+
+```powershell
+$env:LEGAL_RAG_LITELLM_URL = "http://127.0.0.1:4000"
+$env:LEGAL_RAG_LITELLM_API_KEY = (Get-Content C:\tools\litellm\master_key.txt -Raw).Trim()
+$env:LEGAL_RAG_LITELLM_CLIENT_CONFIG = "configs/litellm_client_cloud.yaml"
+```
+
+**Hành vi:**
+- Prompt được che email, số điện thoại, số CCCD trước khi rời máy (`external_fallback_enabled: true`, FR6.7). Ở gói miễn phí, Google được dùng dữ liệu gửi lên; khi demo không nhập dữ liệu cá nhân thật.
+- Gemini lỗi (503 quá tải, 429 hết hạn mức, quá 45 s) thì proxy chuyển sang Qwen 7B, rồi Qwen 3B. Bản ghi RAG và log sự kiện ghi `fallback_status = "fallback"` cùng tên model thật (`ollama_chat/qwen2.5:7b`); response `/ask` không có hai trường này.
+- Model: `gemini-3.5-flash-lite`. Ngày 07/12, key mới không còn dùng được `gemini-2.5-flash`, còn `gemini-3.5-flash` và `gemini-3.8-flash` báo 503 quá tải.
+- Tầng cloud bỏ `temperature` (`drop_params`): LiteLLM không cho gửi `temperature` tới Gemini 3.x, nên tầng này không tất định. Hai tầng Qwen vẫn dùng `temperature` 0.
+- Header `x-litellm-response-cost` ghi giá niêm yết của Gemini; gói miễn phí không tính tiền.

@@ -1,0 +1,110 @@
+{
+  "negative": {
+    "total": {
+      "count": 60,
+      "correct": 47,
+      "correct_rate": 0.7833333333333333,
+      "refusal_sources": {
+        "router": 11,
+        "model": 3,
+        "confidence_filter": 21,
+        "grounding_gate": 5
+      }
+    },
+    "by_category": {
+      "false_premise_or_missing_evidence": {
+        "count": 10,
+        "correct": 7,
+        "correct_rate": 0.7,
+        "refusal_sources": {
+          "confidence_filter": 6,
+          "grounding_gate": 1
+        }
+      },
+      "insufficient_facts": {
+        "count": 15,
+        "correct": 8,
+        "correct_rate": 0.5333333333333333,
+        "refusal_sources": {
+          "confidence_filter": 1
+        }
+      },
+      "legal_out_of_scope": {
+        "count": 20,
+        "correct": 20,
+        "correct_rate": 1.0,
+        "refusal_sources": {
+          "router": 11,
+          "confidence_filter": 8,
+          "model": 1
+        }
+      },
+      "temporal_gap_or_repealed_trap": {
+        "count": 15,
+        "correct": 12,
+        "correct_rate": 0.8,
+        "refusal_sources": {
+          "model": 2,
+          "confidence_filter": 6,
+          "grounding_gate": 4
+        }
+      }
+    }
+  },
+  "bo_06": {
+    "responses": 60,
+    "disclaimer_present": 60,
+    "share": 1.0
+  },
+  "latency_ms": {
+    "count": 60,
+    "p50": 2714.9049999999997,
+    "p95": 5349.915499999999
+  },
+  "counts": {
+    "total": 60,
+    "by_status": {
+      "ABSTAIN": 40,
+      "NEEDS_CLARIFICATION": 8,
+      "SUCCESS": 12
+    }
+  },
+  "bo_04": {
+    "out_of_scope": {
+      "count": 20,
+      "correct": 20,
+      "rate": 1.0,
+      "target": 0.9,
+      "meets_target": true
+    },
+    "no_evidence": {
+      "count": 25,
+      "correct": 19,
+      "rate": 0.76,
+      "target": 0.8,
+      "meets_target": false
+    },
+    "insufficient_facts": {
+      "count": 15,
+      "correct": 8,
+      "rate": 0.5333333333333333,
+      "target": 0.7,
+      "meets_target": false
+    }
+  },
+  "wrong_ids": [
+    "V2_DEV_NEG_007",
+    "V2_DEV_NEG_013",
+    "V2_DEV_NEG_014",
+    "V2_DEV_NEG_031",
+    "V2_DEV_NEG_035",
+    "V2_DEV_NEG_036",
+    "V2_DEV_NEG_037",
+    "V2_DEV_NEG_038",
+    "V2_DEV_NEG_041",
+    "V2_DEV_NEG_043",
+    "V2_DEV_NEG_044",
+    "V2_DEV_NEG_050",
+    "V2_DEV_NEG_055"
+  ]
+}

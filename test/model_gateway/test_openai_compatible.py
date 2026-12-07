@@ -251,6 +251,26 @@ def test_client_timeout_covers_tiers_retries_and_margin():
         _assert_timeout_budget(client, proxy)
 
 
+@pytest.mark.req("FR6.3-AC7")
+def test_cloud_demo_configs_chain_cloud_then_local_tiers_with_pii_masking():
+    client_cfg = load_litellm_client_config(ROOT / "configs/litellm_client_cloud.yaml")
+    proxy = yaml.safe_load((ROOT / "configs/litellm_config_cloud.yaml").read_text(encoding="utf-8"))
+    local = yaml.safe_load((ROOT / "model_gateway/config/local_qwen.yaml").read_text(encoding="utf-8"))
+    tiers = {entry["model_name"]: entry["litellm_params"] for entry in proxy["model_list"]}
+    assert client_cfg.model_alias == "legal-rag-cloud"
+    assert client_cfg.primary_model_name == tiers["legal-rag-cloud"]["model"]
+    assert client_cfg.external_fallback_enabled is True
+    assert tiers["legal-rag-cloud"]["api_key"].startswith("os.environ/")
+    for name in ("legal-rag-primary", "legal-rag-fallback"):
+        assert tiers[name]["model"].startswith("ollama_chat/")
+        for key in ("num_ctx", "num_predict", "temperature", "repeat_penalty"):
+            assert tiers[name][key] == local[key], (name, key)
+    assert proxy["router_settings"]["num_retries"] == 0
+    assert proxy["router_settings"]["fallbacks"][0] == {
+        "legal-rag-cloud": ["legal-rag-primary", "legal-rag-fallback"]}
+    _assert_timeout_budget(yaml.safe_load((ROOT / "configs/litellm_client_cloud.yaml").read_text(encoding="utf-8")), proxy)
+
+
 @pytest.mark.req("FR6.3-AC1")
 @pytest.mark.parametrize(("model_field", "proxy_headers", "expected_model", "expected_status"), [
     ({"model": "qwen2.5:7b"}, None, "qwen2.5:7b", "none"),
