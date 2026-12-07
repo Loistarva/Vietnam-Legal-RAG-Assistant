@@ -38,11 +38,11 @@ def test_policy_refusals_state_the_scope_of_the_active_router(route, expected):
 
 
 @pytest.mark.req("FR1.4-AC2")
-def test_router_v5_keeps_the_marriage_and_family_scope():
-    """Dev 4 review of #87: Router v5 still refuses inheritance, so the message must not announce it."""
-    assert CLASSIFIER_VERSION != SCOPE["refusal_scope_router"], "Router v6 is active: drop this test"
-    assert REFUSAL_SCOPE_TEXT == _flat(SCOPE["refusal_scope_text_before_rollout"])
-    assert "thừa kế" not in OUT_OF_SCOPE_MESSAGE.lower() and "thừa kế" not in MIXED_SCOPE_MESSAGE.lower()
+def test_router_v6_refusals_announce_the_g1_to_g3_scope():
+    """Router v6 answers inheritance and civil questions (D-21), so the refusal must say so."""
+    assert CLASSIFIER_VERSION == SCOPE["refusal_scope_router"]
+    assert REFUSAL_SCOPE_TEXT == _flat(SCOPE["refusal_scope_text"])
+    assert "thừa kế" in OUT_OF_SCOPE_MESSAGE.lower() and "thừa kế" in MIXED_SCOPE_MESSAGE.lower()
 
 
 @pytest.mark.req("FR1.4-AC2")

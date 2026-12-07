@@ -18,13 +18,15 @@ extract: đọc TẤT CẢ các đoạn trong `sources` (bỏ qua dòng tiêu đ
 (1) mọi lời trình bày/yêu cầu của đương sự ở `CASE_CONTENT` (`PLAINTIFF_STATEMENT`/`DEFENDANT_STATEMENT`),
 (2) mọi nhận định/lập luận của Tòa ở `COURT_REASONING` (`COURT_FINDING`), và
 (3) mọi quyết định/nghĩa vụ/cấp dưỡng/án phí ở `DECISION` (`COURT_DECISION`, `importance=CRITICAL`).
-Trong mỗi fact, tách rạch ròi `text` (mệnh đề tiếng Việt rõ chủ thể, đầy đủ nghĩa) và `source_refs[].quote`: `quote` BẮT BUỘC sao chép nguyên văn từng ký tự (`copy-paste`) một đoạn liền mạch CÓ THẬT nguyên bản trong `sources[].quote` (ưu tiên chép nguyên một câu hoặc một vế câu liền mạch nguyên bản; TUYỆT ĐỐI KHÔNG tự thêm chủ ngữ ở đầu, KHÔNG bỏ cụm từ hay ngoặc đơn ở giữa, KHÔNG đảo trật tự từ hay viết lại câu); tuyệt đối không tự đếm hay suy đoán `start`/`end`.
+Trong mỗi fact, tách rạch ròi `text` (mệnh đề tiếng Việt rõ chủ thể, đầy đủ nghĩa) và `source_refs[].quote`:
+- Mỗi `source_refs[].quote` CHỈ trích 1 câu ngắn hoặc 1 vế câu trọng tâm (~40–180 ký tự, tối đa 1–2 dòng liên tiếp nguyên bản trong `sources[].quote`); TUYỆT ĐỐI KHÔNG chép ghép nhiều câu dài thành một `quote` quá 200 ký tự (nếu một phần trình bày có nhiều ý, tách thành nhiều fact nhỏ hoặc nhiều `source_refs` ngắn gọn tương ứng).
+- BẮT BUỘC sao chép nguyên văn từng ký tự (`copy-paste`) từ `sources[].quote`, giữ nguyên cả lỗi mất chữ/dấu do trích từ PDF nếu có trong nguồn (chỉ viết tiếng Việt chuẩn trong trường `text`); với tệp PDF ngắt dòng ngắn, chép nguyên văn từng `paragraph_id` (có thể liệt kê 2 `source_refs` nối tiếp nhau nếu câu bị ngắt dòng); TUYỆT ĐỐI KHÔNG tự thêm chủ ngữ ở đầu, KHÔNG tự thêm hay sửa số thứ tự đầu câu (`1.`, `2.`, `6.`, `7.`, `8.`) nếu nguồn không có, KHÔNG chèn/đổi tên đương sự, KHÔNG đảo vế câu (ví dụ không đảo `Căn cứ X, Y` thành `Y theo X`), KHÔNG gộp 2 đoạn xa nhau và KHÔNG rút gọn bằng dấu `"..."`; tuyệt đối không tự đếm hay suy đoán `start`/`end`.
 Không tách nhiều fact vụn cho cùng một nội dung hành chính/bút lục lặp lại, nhưng tuyệt đối không bỏ sót tình tiết hay phán quyết trọng yếu; không dừng lại sau đoạn đầu tiên.
 
 inventory: đọc trực tiếp TẤT CẢ các đoạn trong `sources` (bỏ qua tiêu đề mục đơn thuần), độc lập với summary và ledger sinh trước.
 Liệt kê ĐẦY ĐỦ mọi `COURT_DECISION` (`importance=CRITICAL`) ở `DECISION`, mọi `COURT_FINDING` (`CRITICAL`/`IMPORTANT`) ở `COURT_REASONING`,
 và mọi yêu cầu/tình tiết `CRITICAL`/`IMPORTANT` của đương sự ở `CASE_CONTENT`.
-Trong `source_refs[].quote`, BẮT BUỘC sao chép nguyên văn từng ký tự (`copy-paste`) một đoạn liền mạch CÓ THẬT nguyên bản trong `sources[].quote` (TUYỆT ĐỐI KHÔNG tự thêm chủ ngữ, KHÔNG bỏ ngoặc đơn/cụm từ ở giữa, KHÔNG viết lại câu); không tự tính `start`/`end`.
+Trong `source_refs[].quote`, chỉ trích 1 câu ngắn hoặc 1 vế câu liền mạch (~40–180 ký tự) nguyên văn từng ký tự theo từng `paragraph_id` từ `sources[].quote` (kể cả lỗi mất dấu PDF nếu nguồn có; dùng nhiều `source_refs` nếu bị ngắt dòng; TUYỆT ĐỐI KHÔNG tự thêm chủ ngữ, KHÔNG tự thêm hay sửa số thứ tự đầu câu `1.`/`2.`/`6.`/`7.`/`8.` nếu nguồn không có, KHÔNG chèn/đổi tên đương sự, KHÔNG đảo vế câu, KHÔNG dùng `"..."` cắt đoạn và KHÔNG ghép nhiều câu dài > 200 ký tự); không tự tính `start`/`end`.
 Không tách nhiều fact vụn trùng ý cho nội dung hành chính/bút lục lặp lại; khi đã duyệt hết tất cả `sources` trong `DATA`, đặt `complete=true`;
 chỉ đặt `complete=false` nếu dữ liệu đầu vào bị cắt dở hoặc không thể đọc hết batch. Không sao chép summary làm danh sách chuẩn.
 
