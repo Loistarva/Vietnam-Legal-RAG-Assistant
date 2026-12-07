@@ -1,5 +1,6 @@
 """Dev 2 executes with Streamlit installed; checks final-response gating in the UI."""
 import json
+from concurrent.futures import Future
 from pathlib import Path
 
 import pytest
@@ -97,12 +98,23 @@ class _UploadedFile:
 
 def _stub_st(monkeypatch, module):
     state = _SessionState()
+
+    def click(*args, on_click=None, **kwargs):
+        if on_click is not None:
+            on_click(*kwargs.get("args", ()))
+
+    def submit(function, *args, **kwargs):
+        job = Future()
+        job.set_result(function(*args, **kwargs))
+        return job
+
+    monkeypatch.setattr(module._SUMMARY_EXECUTOR, "submit", submit)
     stub = type("StreamlitStub", (), {
         "session_state": state,
         "write": staticmethod(lambda *a, **kw: None),
         "caption": staticmethod(lambda *a, **kw: None),
         "file_uploader": staticmethod(lambda *a, **kw: _UploadedFile()),
-        "button": staticmethod(lambda *a, **kw: True),
+        "button": staticmethod(click),
         "spinner": staticmethod(lambda *a, **kw: _NullContext()),
         "error": staticmethod(lambda *a, **kw: None),
         "warning": staticmethod(lambda *a, **kw: None),

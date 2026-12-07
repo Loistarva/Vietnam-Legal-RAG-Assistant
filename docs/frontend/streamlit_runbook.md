@@ -4,10 +4,10 @@ Chạy các lệnh PowerShell dưới đây từ thư mục gốc repository. D�
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install 'streamlit>=1.40,<2' 'requests>=2.31' 'pydantic>=2,<3'
+.\.venv\Scripts\python.exe -m pip install 'streamlit>=1.62,<2' 'requests>=2.31' 'pydantic>=2,<3'
 ```
 
-Nếu repo đã có `.venv` với các gói trên, có thể dùng luôn. Lệnh chạy frontend sẽ in địa chỉ để mở trên trình duyệt, mặc định là `http://localhost:8501`.
+Frontend cần Streamlit từ 1.62 để dùng `st.container(gap="xsmall")` trong bộ chọn giao diện. Trang giới thiệu cũng dùng `st.html(..., unsafe_allow_javascript=True)`, có từ 1.52. Nếu `.venv` đang dùng Streamlit cũ hơn 1.62, chạy lại lệnh `pip install` ở trên. Lệnh chạy frontend sẽ in địa chỉ để mở trên trình duyệt, mặc định là `http://localhost:8501`.
 
 ## Demo với mock nội bộ
 
