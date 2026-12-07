@@ -33,6 +33,7 @@ Gắn với BRD BO-04 (nhóm `insufficient_facts`: hỏi lại xong phải trả
 | Mã phiên | Server sinh: `s_` + `secrets.token_urlsafe(24)` (192 bit ngẫu nhiên). Client không tự đặt mã cho phiên được lưu |
 | Mã phiên trong URL | Không bao giờ. Mọi endpoint phiên nhận `session_id` trong body JSON (POST) |
 | Request gửi `session_id` server chưa sinh, hết hạn hoặc đã xóa | Không lưu lượt đó; phản hồi `session_id = null`; log sự kiện `session/session_unknown`. Request vẫn được trả lời bình thường. UI thấy `session_id = null` thì bỏ mã đó khỏi danh sách và lượt sau không gửi mã (tạo phiên mới) |
+| Ý nghĩa của `session_id = null` trong `AskResponse` | Chỉ có một nghĩa: client bỏ mã đang giữ, bất kể `status` (kể cả `ERROR`). Lỗi tạm thời của store không làm phiên mất: phản hồi trả lại đúng `session_id` client đã gửi, hoặc `null` nếu là lượt đầu và phiên chưa được tạo. Phản hồi không có trường này (`ApiError` 401/422/429/500, lỗi SSE) hoặc request bị timeout thì client giữ mã hiện tại |
 | Request không gửi `session_id` | API tạo phiên mới (nếu `sessions.enabled`), lưu lượt, trả `session_id` mới |
 | Phiên mở lại hiển thị theo kho và cấu hình tại lúc hỏi | Lượt lưu nguyên phần đã hiển thị (mục 3.3) và các phiên bản cấu hình; đọc lại không chạy pipeline, không gọi model |
 | UI ghi thời điểm hỏi và `as_of_date` | Có (IR1.8-AC2); kèm ghi chú "Câu trả lời theo kho văn bản tại thời điểm hỏi" |
@@ -123,7 +124,8 @@ validated AskRequest
   → AskService.run(request, session_context=…)        # mục 4.5 cho làm rõ
   → response = outcome.response.model_copy(update={"session_id": <id hoặc None>})
   → manager.record_turn(session, request, outcome)    # tạo phiên nếu mới, append_turn
-        lỗi store → log session/store_failed, response.session_id = null, KHÔNG đổi phần còn lại của phản hồi
+        lỗi store (đọc ở begin_turn hoặc ghi) → log session/store_failed, response.session_id = request.session_id
+            (null nếu lượt đầu), KHÔNG đổi phần còn lại của phản hồi
   → trả response
 ```
 
@@ -201,6 +203,7 @@ Lượt mới trong phiên có trạng thái chờ làm rõ, round_hiện_tại 
 - Chỉnh tối giản ở `frontend/streamlit_app.py`:
   - Bỏ việc UI tự sinh `session_id` (`_new_id("session")`): lượt đầu không gửi `session_id`; lưu `session_id` nhận từ `AskResponse` vào `st.session_state["session_id"]` và gửi lại ở các lượt sau (hỗ trợ làm rõ nhiều lượt `FR3.5`).
   - Nút "Cuộc trò chuyện mới": xóa `st.session_state["session_id"]` và lịch sử hiển thị hiện tại; lượt sau không gửi `session_id`.
+  - Phản hồi có `"session_id": null` (bất kể `status`) hoặc lỗi `SESSION_NOT_FOUND`: xóa mã đang giữ. Phản hồi không có trường `session_id` (`ApiError`, ví dụ 429) hoặc timeout: giữ mã để lần gửi lại vẫn nối tiếp phiên. Xóa mã ở UI chỉ đổi request tiếp theo, không xóa phiên trên server.
   - Không bao giờ đặt `session_id` vào URL (`st.query_params`) và giữ nguyên `IR1.6-AC1`.
 
 ## 5. Tham số
@@ -233,7 +236,7 @@ Lượt mới trong phiên có trạng thái chờ làm rõ, round_hiện_tại 
 - **FR7.2-AC2** Given câu hỏi chứa email, số điện thoại, CMND/CCCD, Then mọi cột văn bản trong store chứa nhãn che (`[REDACTED_EMAIL]`, …) và không chứa giá trị gốc (quét toàn bộ file SQLite).
 - **FR7.2-AC3** Given request gửi tiếp `session_id` đó, Then lượt 2 có `turn_index = 2`, `turn_count = 2`, `last_turn_at` tăng, `expires_at` dời theo.
 - **FR7.2-AC4** Given request gửi `session_id` server chưa sinh (ví dụ `session_abc`), Then câu hỏi vẫn được trả lời, `response.session_id = null`, store không có bản ghi mới, log có `session/session_unknown`.
-- **FR7.2-AC5** Given store ném lỗi khi ghi, Then phản hồi giống hệt trường hợp store hoạt động trừ `session_id = null`; log có `session/store_failed` (tương tự FR9.10).
+- **FR7.2-AC5** Given store ném lỗi khi đọc hoặc ghi, Then phản hồi giống hệt trường hợp store hoạt động trừ `session_id`: bằng `session_id` của request nếu client đã gửi, `null` nếu là lượt đầu (phiên chưa tạo); log có `session/store_failed` (tương tự FR9.10). (Sửa 05/12/2026: trước đây luôn trả `null`, trùng nghĩa với FR7.2-AC4 nên UI có thể bỏ nhầm một phiên còn hiệu lực.)
 - **FR7.2-AC6** Given 401, 422 hoặc 429, Then không tạo phiên, không lưu lượt.
 - **FR7.3-AC1** Given lượt trước SUCCESS có answer và evidence, When hỏi lượt sau trong cùng phiên, Then prompt và truy vấn retrieval của lượt sau không chứa nội dung answer, evidence hay citation của lượt trước (kiểm bằng generator và source giả ghi lại đầu vào).
 - **FR3.5-AC1** Given lượt 1 trả NEEDS_CLARIFICATION (`clarification_round = 1`), When người dùng gửi "Năm 2012 chúng tôi đăng ký kết hôn" trong cùng phiên, Then router và retrieval nhận `"<câu gốc>\nThông tin bổ sung: Năm 2012 chúng tôi đăng ký kết hôn"`, `as_of_date = 2012-12-31` với nguồn `query_text` (trích từ câu trả lời đứng riêng, mục 4.5 bước 3a), và lượt 2 được lưu với `effective_query_masked`.

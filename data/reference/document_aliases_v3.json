@@ -2,7 +2,7 @@
   "version": "document_aliases_v2",
   "normalization": "nfkd_casefold_alnum_v1",
   "review_status": "pending_peer_review",
-  "registry_canonical_sha256": "7fb87bfe2e1d7637d2811bb5cb8b9b443e5f648eaa129667ed641aad53be79d3",
+  "registry_canonical_sha256": "bc4f67741579b772c70a72d504fb8c1fd683735d81c933d5b66e3e062afc7050",
   "temporal_policy": "Identity only; no newest/effective-date auto-selection; blank end is not proof of provision validity",
   "documents": {
     "012001ttltbtpbcatandtcvksndtc": {
@@ -347,7 +347,7 @@
       "document_type": "Nghị quyết",
       "issue_year": "2000",
       "effective_from": "2001-01-10",
-      "effective_to": null,
+      "effective_to": "2015-01-01",
       "temporal_scope": "document_level_only",
       "source_fields": {
         "effective_from": "effective_date",

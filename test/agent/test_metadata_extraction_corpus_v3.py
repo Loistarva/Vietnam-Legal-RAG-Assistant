@@ -18,7 +18,8 @@ from agent.router.metadata_extraction import (
 from evaluation.document_aliases import VERSION_V2, build_alias_map
 
 ROOT = Path(__file__).resolve().parents[2]
-REGISTRY_V3 = ROOT / "data/chunking_output_v3/document_versions_v3.json"
+V1_METADATA_CONFIG = ROOT / "test/fixtures/metadata_extraction_v1.yaml"
+REGISTRY_V3 = ROOT / "data/chunking_output_v3/release_20261207/document_versions_v3.json"
 ALIASES_V3 = ROOT / "data/reference/document_aliases_v3.json"
 
 
@@ -57,8 +58,11 @@ def test_ambiguous_name_creates_no_document_filter_when_rule_2_is_off(v3):
 
 @pytest.mark.req("FR2.2-AC13")
 def test_rule_2_switch_defaults_on_and_is_strict():
-    assert load_metadata_extraction_config().ambiguous_document_filter is True
-    values = load_metadata_extraction_config().model_dump() | {"ambiguous_document_filter": "no"}
+    config = load_metadata_extraction_config(V1_METADATA_CONFIG)
+    assert config.ambiguous_document_filter is True
+    values = config.model_dump(exclude={"ambiguous_document_filter"})
+    assert MetadataExtractionConfig.model_validate(values).ambiguous_document_filter is True
+    values["ambiguous_document_filter"] = "no"
     with pytest.raises(ValidationError, match="ambiguous_document_filter"):
         MetadataExtractionConfig.model_validate(values)
 
@@ -116,7 +120,7 @@ def test_successor_outside_the_catalog_fails_at_startup(corpus, tmp_path):
 
 @pytest.mark.req("FR2.2-AC14")
 def test_v1_catalog_has_no_text_versions():
-    result = MetadataFilterExtractor(load_metadata_extraction_config()).extract(
+    result = MetadataFilterExtractor(load_metadata_extraction_config(V1_METADATA_CONFIG)).extract(
         "Điều 8 Luật Hôn nhân và gia đình 2014 quy định gì?")
     assert result.metadata_filters.document_ids == ["l_52_2014_qh13"]
     assert result.trace["text_versions_added"] == 0

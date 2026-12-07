@@ -1,0 +1,16 @@
+{
+  "scope": "FINAL_TEST_RUN_CONFIGURATION",
+  "methods": [
+    "bm25",
+    "dense",
+    "hybrid",
+    "hybrid_reranker"
+  ],
+  "top_k": 10,
+  "sha256": {
+    "corpus": "4ae872b21b54761678e0331a15a3e6625ef9be7c8a60a7420162a1029da46827",
+    "retrieval_config": "5876b514794f969825e125d8877ad789584bcd9c60c5ade3f466d8249d6610fd",
+    "reranking_config": "e9c43987bca0cb4088aa4a850066d214b302124a4c22f7c11f86e188fe8b3d6a"
+  },
+  "note": "SHA-256 tính sau khi chuẩn hóa CRLF thành LF. Cập nhật ngày 06/12/2026 khi activate Corpus v3 corpus_20261204_4ae872b21b54 (592 văn bản, G1–G3). Bản trước (Corpus v1 28 văn bản, Top-10 sau FR3.2) lưu ở docs/freezes/corpus_v1_top10/; bản khóa Test 30 official lưu ở docs/freezes/v1_28docs/. Test v2 khóa riêng bằng docs/freezes/test_v2/test_v2_freeze.json."
+}

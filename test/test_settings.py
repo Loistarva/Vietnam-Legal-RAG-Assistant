@@ -4,6 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+import yaml
+
 from retrieval.settings import load_settings, validate_settings
 from scripts.build_index import resolve_build_config, validate_existing_index_for_build
 from retrieval.retrieval_evaluation import evaluate
@@ -55,12 +57,14 @@ class RetrievalSettingsTest(unittest.TestCase):
                 load_settings(path)
 
     def test_build_index_defaults_and_overrides_follow_shared_config(self):
+        root = Path(__file__).resolve().parents[1]
+        config = yaml.safe_load((root / "retrieval/config.yaml").read_text(encoding="utf-8"))
         settings = load_settings()
         resolved = resolve_build_config(settings)
-        self.assertEqual(resolved["model"], settings["dense"]["model"])
-        self.assertEqual(resolved["collection"], settings["dense"]["collection"])
-        self.assertEqual(resolved["input"].name, "chunks.jsonl")
-        self.assertEqual(resolved["index_dir"].name, "indexes")
+        self.assertEqual(resolved["model"], config["dense"]["model"])
+        self.assertEqual(resolved["collection"], config["dense"]["collection"])
+        self.assertEqual(resolved["input"], root / config["retrieval"]["corpus_path"])
+        self.assertEqual(resolved["index_dir"], root / config["dense"]["index_dir"])
         overridden = resolve_build_config(
             settings, input_override="custom/chunks.jsonl",
             model_override="bkai-foundation-models/vietnamese-bi-encoder",

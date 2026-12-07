@@ -1,0 +1,17 @@
+{
+  "source_dir": "data/chunking_output_v3",
+  "source_chunks_sha256": "4ae872b21b54761678e0331a15a3e6625ef9be7c8a60a7420162a1029da46827",
+  "source_parents_sha256": "f774042a7d4c526816c623f4581c2439a7e0bb113441ca146f0186f9eb27c3c9",
+  "overrides_path": "data/reference/corpus_v3_validity_overrides.json",
+  "overrides_sha256": "39a5cb32168c458df3ddf719ead046989e6c3733c5f361c215a9923e336e1502",
+  "chunks_sha256": "0490d2d4744aea4ca996690df02f4bd7b1ea07a30b147f665e2b7d934fb0652a",
+  "parents_sha256": "a30fcd4adadb8b5a414214739a7cc80a0eb5dc82ec2056e30ce4cbe79abecce3",
+  "document_versions_sha256": "4de69ce005a1586d260e0657518a3af07698aded647fc99387755ffa73589bea",
+  "manifest_sha256": "6edb659f9e73337caf76e9270537935b5bd51999e1f59d4c3f7269898aa3023f",
+  "patched": {
+    "022000nqhdtp": {
+      "chunks": 43,
+      "parents": 25
+    }
+  }
+}

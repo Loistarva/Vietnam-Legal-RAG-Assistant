@@ -19,7 +19,7 @@ from evaluation.document_aliases import (
 from scripts.build_document_aliases import main as build_main
 
 ROOT = Path(__file__).resolve().parents[1]
-REGISTRY = ROOT / "data/chunking_output_v3/document_versions_v3.json"
+REGISTRY = ROOT / "data/chunking_output_v3/release_20261207/document_versions_v3.json"
 ALIASES = ROOT / "data/reference/document_aliases_v3.json"
 
 

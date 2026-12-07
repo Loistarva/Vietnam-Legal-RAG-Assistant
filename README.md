@@ -98,4 +98,88 @@ Mock URL nhận JSON gồm `query` và các trường tùy chọn `as_of_date`, 
 
 ## Kết quả hiện tại
 
-Task 4 đã chạy lại trên 285 câu Dev với corpus 1.159 chunk, dùng `gold_id_proposals_300.json` làm nhãn tạm (file này đã xóa ở 074eb94, proposal được gộp vào `candidate_context_ids` của `data/benchmark/ground_truth.json`). Ở cấp chunk, Hybrid dẫn đầu (Recall@10 0.7407); ở cấp Điều, Dense dẫn đầu (Recall@10 0.7846). Phần lớn nhãn proposal chưa được xác minh, nên các số này chỉ mang tính thử nghiệm. Xem [báo cáo Task 4](docs/retrieval_report.md). Hybrid + Reranker chưa có số đo trên Dev set với model thật.
+Cập nhật 07/12/2026 (PR #98). Bảng đầy đủ và nguồn từng số: [ma trận truy vết, mục KPI](docs/requirements_traceability.md#kpi).
+
+Cấu hình đang chạy: Corpus v3 `corpus_20261207_0490d2d4744a` (592 văn bản, 46.915 đoạn; nhóm lĩnh vực G1–G3, D-21;
+bản vá hiệu lực Nghị quyết 02/2000/NQ-HĐTP, xem [ghi chú release](reports/corpus_releases/corpus_20261207_0490d2d4744a_known_issues.md)),
+Router v6.1, Hybrid BM25 + BGE-M3 → RRF → bge-reranker-v2-m3, Confidence Filter `conf_v3_20261204` (ngưỡng top-1 0,3,
+MMR λ = 0,8), Prompt B `v1.4_controlled_rag`, `qwen2.5:7b` chạy local qua Ollama, Grounding Gate. API có thêm hai bước
+từ ngày 07/12: chuẩn bị câu hỏi (cắt lệnh chèn và vế phép tính) và thử lại khi điểm thấp. Demo sinh câu trả lời qua
+chuỗi LiteLLM Gemini → Qwen 7B → Qwen 3B (PR #100) ([runbook demo](docs/demo_runbook.md)). Test v2 official chạy trước
+các thay đổi này: Router v6, không có hai bước trên, gọi thẳng Qwen 7B, kho trước bản vá.
+
+### Test v2 official (số dùng để kết luận)
+
+Chạy một lần ngày 06/12/2026 trên 150 câu có căn cứ và 60 câu âm (D-22, D-12); chi tiết ở
+[báo cáo Test v2 official](reports/benchmark_v2/test_v2_official/README.md).
+
+| KPI (BRD 2.4.0) | Kết quả | Mục tiêu | Đạt |
+| --- | --- | --- | --- |
+| Câu có căn cứ được trả lời (SUCCESS, Gate PASS) | 136/150 (90,7%) | — | — |
+| BO-01 Recall@5 sau rerank (cấp Điều, chấm sau từ log) | 0,778 | ≥ 0,85 | Chưa |
+| BO-01 MRR@5 sau rerank (cấp Điều, chấm sau từ log) | 0,755 | ≥ 0,80 | Chưa |
+| BO-03 Citation Recall / Precision | 0,631 / 0,641 | ≥ 0,80 / ≥ 0,80 | Chưa |
+| BO-04 Câu ngoài phạm vi bị từ chối | 19/20 | ≥ 90% | Đạt |
+| BO-04 Câu kho không có căn cứ bị từ chối | 12/25 | ≥ 80% | Chưa |
+| BO-04 Câu thiếu dữ kiện được hỏi lại | 4/15 | ≥ 70% | Chưa |
+| BO-06 Phản hồi có câu khuyến cáo | 210/210 | 100% | Đạt |
+| BO-03 Câu trả lời không phải tiếng Việt | 0 | 0 | Đạt |
+| Thời gian trả lời p50 / p95 (Kaggle Tesla T4) | 16,8 s / 22,1 s | chưa đặt | — |
+
+Cần đọc kèm: Gold Test v2 do Claude rà và Dev 5 xác nhận, không có rà chéo độc lập và không tính Cohen's κ; lượt
+official tắt trích metadata từ câu hỏi (FR2.2); độ trễ đo trên Kaggle, không phải máy demo; lượt này chạy trên
+kho trước bản vá, `corpus_20261204_4ae872b21b54`, có
+[các lỗi đã biết](reports/corpus_releases/corpus_20261204_4ae872b21b54_known_issues.md).
+
+BO-01 được chấm ngày 07/12 từ Top-10 sau rerank đã ghi trong log lượt official, không chạy lại tập Test. Gold Test v2
+không có nhãn chunk nên chỉ so được ở cấp Điều, không phải cấp chunk như BRD. 6 câu không tới retrieval (router chặn
+5, lỗi 1) tính 0; bỏ 6 câu này thì Recall@5 0,810, MRR@5 0,786
+([mục Truy hồi của báo cáo](reports/benchmark_v2/test_v2_official/README.md), kèm phân tích lỗi: văn bản hướng
+dẫn và điều ước bị luật chính lấn át, nhiều đoạn cùng một Điều chiếm Top-5, router chặn nhầm 5 câu).
+
+### Dev v2 (tập chỉnh tham số, chỉ để theo dõi)
+
+| Hạng mục | Kết quả | Nguồn |
+| --- | --- | --- |
+| Truy hồi: Cit-Recall@5 / Doc-Recall@5 sau rerank, Confidence Filter và MMR (300 câu) | 0,851 / 0,914 | [chọn λ cho MMR](reports/retrieval/mmr_dev_v2/README.md) |
+| Citation Recall của câu trả lời, Run B (103 câu có Gold cấp Khoản) | 0,781 | [Run B](reports/retrieval/mmr_dev_v2/run_b/README.md) |
+| Router chặn nhầm câu có căn cứ (FR1.3-AC2) | 0/300 | [Router v6](reports/router_v6/router_v6_dev_v2.md) |
+| Câu ngoài phạm vi bị từ chối trước khi sinh câu trả lời (FR1.4-AC3) | 19/20 | [FR1.4-AC3](reports/router_v6/fr1_4_ac3_dev_v2_conf_v3.md) |
+| BO-04 toàn hệ thống: ngoài phạm vi / không có căn cứ / thiếu dữ kiện hỏi lại | 19/20 · 20/25 · 1/15 | [BO-04 Dev v2](reports/sprint14/bo04_dev_v2_prompt_v1_4.md) |
+| Cache hit qua API, p95 (NFR2.2; Dev30, Corpus v1) | 95 ms | [đo cache](reports/sprint14/cache_dev.md) |
+
+Trên máy demo (16 GB RAM, GPU 4 GB) mỗi câu mất 24–43 s sau khi làm nóng ([runbook demo](docs/demo_runbook.md)).
+
+### Còn mở
+
+- Hỏi lại khi thiếu dữ kiện (BO-04) chưa đạt: `qwen2.5:7b` thường trả lời kèm các trường hợp thay vì hỏi lại.
+- Truy hồi (BO-01) chưa đạt trên Test v2: Recall@5 0,778 và MRR@5 0,755 ở cấp Điều; thấp nhất ở nhóm G1
+  (Recall@5 0,720).
+- Citation Precision / Recall (BO-03) chưa đạt 0,80 trên Test v2.
+- BO-02 (độ đúng luật so với model chạy một mình) cần hai người chấm mù độc lập trên Test 30; chưa có số.
+- Chưa chốt máy tham chiếu cho mục tiêu thời gian trả lời (BO-05).
+
+Mốc trên Corpus v1 (28 văn bản), giữ để so sánh: Test 30 Recall@5 sau rerank 0,8978, MRR@5 0,8694
+([baseline](docs/baseline_report.md)). Kết quả truy hồi Task 4 tháng 11: [báo cáo Task 4](docs/retrieval_report.md).
+
+## Đối chiếu yêu cầu môn học
+
+Đối chiếu với yêu cầu của Project 1 (Legal RAG) và các slide 14–20 (yêu cầu chung cho mọi project) trong tài liệu
+"Presentation 3 — 10 Projects" của môn Legal AI. Cập nhật 07/12/2026.
+
+| Yêu cầu | Trạng thái | Bằng chứng |
+| --- | --- | --- |
+| Project 1: Top-K retrieval recall ≥ 85% | **Chưa đạt**: Recall@5 0,778 trên Test v2, cấp Điều | [Test v2 official, mục Truy hồi](reports/benchmark_v2/test_v2_official/README.md) |
+| Project 1: Citation correctness | **Chưa đạt**: Citation Recall / Precision 0,631 / 0,641, mục tiêu BRD ≥ 0,80 | [Test v2 official](reports/benchmark_v2/test_v2_official/README.md) |
+| Project 1: Recall@5 · MRR | Đã đo: Recall@5 0,778, MRR@5 0,755 | [Test v2 official, mục Truy hồi](reports/benchmark_v2/test_v2_official/README.md) |
+| Slide 14 Tech stack | Đạt: Streamlit thay React; FastAPI; Qwen 2.5 7B qua Ollama và Gemini qua LiteLLM (PR #100); Elasticsearch và Qdrant | `frontend/streamlit_app.py`, `api/main.py`, `retrieval/config.yaml` |
+| Slide 15 Kiến trúc tối thiểu | Đạt: Web UI → API → Router → Retrieval → kho văn bản → LLM → Grounding Gate, log có cấu trúc | [sơ đồ kiến trúc](architecture/system_architecture.drawio), `monitoring/structured_logger.py` |
+| Slide 16 Mô tả, nguồn, khối lượng, chất lượng dữ liệu | Đạt: Corpus v3 592 văn bản, 46.915 đoạn; nguồn chính vbpl.vn (408 văn bản), thuvienphapluat.vn (106), cổng thông tin Chính phủ, Tạp chí Tòa án; lỗi đã biết ghi theo từng bản phát hành | [release Corpus v3 đã vá](reports/corpus_releases/corpus_20261207_0490d2d4744a.md) |
+| Slide 16 Tách tập, ground truth, không chỉnh trên tập Test | Đạt: Dev v2 (300 câu có căn cứ, 60 câu âm) để chỉnh; Test v2 (150 + 60) đóng băng bằng hash và chỉ chạy một lần | `docs/freezes/test_v2/test_v2_freeze.json`, `docs/freezes/consumed_test_sets.json` |
+| Slide 16 Annotation methodology | **Một phần**: Gold do Claude rà theo quy trình ghi trong báo cáo rà, Dev 5 xác nhận; không có người rà chéo độc lập, không tính Cohen's κ | [rà Gold Dev v2](reports/benchmark_v2/dev_v2_gold_review/README.md), [rà Gold Test v2](reports/benchmark_v2/test_v2_gold_review/README.md) |
+| Slide 17 Baseline | Đạt: BM25, Dense, Hybrid, Hybrid + Reranker; LLM không RAG (zero-shot) so với RAG. So sánh câu trả lời với baseline chỉ có trên Corpus v1 (28 văn bản) | [baseline](docs/baseline_report.md), `evaluation/results/metrics_A_B_results/` |
+| Slide 18 Evaluation plan viết trước | Đạt: KPI và mục tiêu trong BRD, định nghĩa metric (13/11), quy trình Test v2 (SRS D-22, 03/12) có trước lượt chạy 06/12 | [BRD](docs/BRD.md), [định nghĩa metric](evaluation/metric_definitions_v1.md), [SRS](docs/SRS.md) |
+| Slide 18 Error analysis | Đạt: nguyên nhân từng trích dẫn trượt, Recall theo loại văn bản, router chặn nhầm, hướng sửa | [Test v2 official, mục Phân tích lỗi truy hồi](reports/benchmark_v2/test_v2_official/README.md) |
+| Slide 19 Demo có failure case | Đạt: câu hỏi thật (Dev v2) → xử lý → kết quả → trích dẫn → failure case (câu thừa kế bị từ chối nhầm) → kết quả đo | [runbook demo, mục 3](docs/demo_runbook.md) |
+| Slide 20 Checklist 7 yếu tố | Đủ 7 yếu tố có bằng chứng; Evaluation có số định lượng nhưng KPI truy hồi và trích dẫn chưa đạt | các dòng trên |
+| Tóm tắt bản án (Project 5) | Có chức năng và có trong demo; chưa đo theo mục tiêu đánh giá của Project 5 | [runbook demo, mục 3](docs/demo_runbook.md) |

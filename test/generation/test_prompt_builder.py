@@ -65,16 +65,17 @@ def _canonical_v12_payload() -> ContextPayload:
 
 @pytest.mark.req("FR4.6")
 @pytest.mark.req("FR4.6-AC1")
-def test_official_v1_2_remains_default_and_byte_invariant():
+def test_official_versions_and_v1_2_hash_locks():
     assert OFFICIAL_PROMPT_A_VERSION == PROMPT_A_VERSION == "v1.2_zero_shot"
-    assert OFFICIAL_PROMPT_B_VERSION == PROMPT_B_VERSION == "v1.2_controlled_rag"
+    assert PROMPT_B_VERSION == "v1.2_controlled_rag"
+    assert OFFICIAL_PROMPT_B_VERSION == "v1.4_controlled_rag"
     assert PROMPT_B_V1_3_VERSION == "v1.3_controlled_rag"
 
     ctx = _canonical_v12_payload()
     prompt_a_1 = build_zero_shot_prompt(ctx.query, ctx.as_of_date)
     prompt_a_2 = build_zero_shot_prompt(ctx.query, ctx.as_of_date)
-    prompt_b_1 = build_controlled_rag_prompt(ctx)
-    prompt_b_2 = build_controlled_rag_prompt(ctx)
+    prompt_b_1 = build_controlled_rag_prompt(ctx, prompt_version=PROMPT_B_VERSION)
+    prompt_b_2 = build_controlled_rag_prompt(ctx, prompt_version=PROMPT_B_VERSION)
 
     assert prompt_a_1 == prompt_a_2
     assert prompt_b_1 == prompt_b_2

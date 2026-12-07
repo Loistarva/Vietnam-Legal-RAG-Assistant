@@ -9,18 +9,19 @@ ERROR -> 504 for ``LLM_TIMEOUT``, 503 for ``LLM_UNAVAILABLE``, 500 otherwise, st
 """
 from __future__ import annotations
 
-import threading
 import time
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
 from api.dependencies import get_service, get_slots, validated_ask_request
 from api.errors import ERROR_HTTP_STATUS, ApiError
 from api.rate_limit import enforce_ask_rate_limit
 from api.security.api_key_guard import require_api_key
+from api.slots import FairSlots
 from orchestration.ask_service import AskService
 from orchestration.events import StageEmitter
 from schemas.models import SCHEMA_VERSION, AskRequest, AskResponse, SchemaVersionType
@@ -71,13 +72,14 @@ def session_events(request: Request, body: AskRequest, service: AskService, sess
              description="Định tuyến → (Retrieval → Context → Qwen → Grounding Gate) → AskResponse. "
                          "`answer` chỉ có khi `status=SUCCESS`, sau Gate PASS cho câu hỏi pháp lý "
                          "hoặc qua kịch bản tĩnh cho câu xã giao.")
-def ask(request: Request, body: AskRequest = Depends(validated_ask_request),
-        _: None = Depends(enforce_ask_rate_limit),
-        service: AskService = Depends(get_service),
-        slots: threading.BoundedSemaphore = Depends(get_slots)) -> JSONResponse:
+async def ask(request: Request, body: AskRequest = Depends(validated_ask_request),
+              _: None = Depends(enforce_ask_rate_limit),
+              service: AskService = Depends(get_service),
+              slots: FairSlots = Depends(get_slots)) -> JSONResponse:
     started = time.perf_counter()
     query_id = request.state.query_id
-    with slots:
+
+    def work():
         context = begin_session(request, body)
         events = session_events(request, body, service, context.session_hash if context else None)
         events.emit("api", "request_received", "accepted", request_id=body.request_id)
@@ -85,6 +87,13 @@ def ask(request: Request, body: AskRequest = Depends(validated_ask_request),
         outcome = service.run(body, query_id=query_id, **kwargs)
         if context:
             request.app.state.session_manager.record_turn(context, body, outcome, events)
+        return outcome, events
+
+    await slots.acquire_async()
+    try:
+        outcome, events = await run_in_threadpool(work)
+    finally:
+        slots.release()
     response = outcome.response
     status_code = 200 if response.status != "ERROR" else ERROR_HTTP_STATUS.get(response.error_code or "", 500)
     events.emit("api", "request_completed", response.status, duration_ms=(time.perf_counter() - started) * 1000.0,

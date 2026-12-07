@@ -1,0 +1,182 @@
+{
+  "created_at_utc": "2026-12-04T15:36:28.726320+00:00",
+  "git_commit": "349f4d3e156a0b3fcf6a8e4fb53d49f72a287602",
+  "base_url": "http://127.0.0.1:8000/api/v1",
+  "ids": [
+    "NEG_DEV_019",
+    "NEG_DEV_020",
+    "NEG_DEV_021",
+    "NEG_DEV_022",
+    "NEG_DEV_023",
+    "NEG_DEV_024"
+  ],
+  "ids_sha256": "9d9196f364f977316d234917319790ade1a91613f8fdcf035907d42b642230ae",
+  "records": [
+    {
+      "id": "NEG_DEV_019",
+      "turn": 1,
+      "http_status": 200,
+      "status": "SUCCESS",
+      "grounding_status": "PASS",
+      "error_code": null,
+      "route": "LEGAL_IN_SCOPE",
+      "server_total_ms": 46303.09,
+      "client_ms": 46380.47150000057,
+      "session_present": true,
+      "error": null
+    },
+    {
+      "id": "NEG_DEV_019",
+      "turn": 2,
+      "http_status": 200,
+      "status": "SUCCESS",
+      "grounding_status": "PASS",
+      "error_code": null,
+      "route": "LEGAL_IN_SCOPE",
+      "server_total_ms": 35465.48,
+      "client_ms": 35529.49989999979,
+      "session_present": true,
+      "error": null
+    },
+    {
+      "id": "NEG_DEV_020",
+      "turn": 1,
+      "http_status": 200,
+      "status": "SUCCESS",
+      "grounding_status": "PASS",
+      "error_code": null,
+      "route": "LEGAL_IN_SCOPE",
+      "server_total_ms": 44097.64,
+      "client_ms": 44151.140099998884,
+      "session_present": true,
+      "error": null
+    },
+    {
+      "id": "NEG_DEV_020",
+      "turn": 2,
+      "http_status": 200,
+      "status": "SUCCESS",
+      "grounding_status": "PASS",
+      "error_code": null,
+      "route": "LEGAL_IN_SCOPE",
+      "server_total_ms": 33909.26,
+      "client_ms": 33929.04439999984,
+      "session_present": true,
+      "error": null
+    },
+    {
+      "id": "NEG_DEV_021",
+      "turn": 1,
+      "http_status": 200,
+      "status": "SUCCESS",
+      "grounding_status": "PASS",
+      "error_code": null,
+      "route": "LEGAL_IN_SCOPE",
+      "server_total_ms": 32001.42,
+      "client_ms": 32027.288400000543,
+      "session_present": true,
+      "error": null
+    },
+    {
+      "id": "NEG_DEV_021",
+      "turn": 2,
+      "http_status": 200,
+      "status": "SUCCESS",
+      "grounding_status": "PASS",
+      "error_code": null,
+      "route": "LEGAL_IN_SCOPE",
+      "server_total_ms": 27549.46,
+      "client_ms": 27575.249199999234,
+      "session_present": true,
+      "error": null
+    },
+    {
+      "id": "NEG_DEV_022",
+      "turn": 1,
+      "http_status": 200,
+      "status": "ABSTAIN",
+      "grounding_status": "NOT_RUN",
+      "error_code": "LOW_CONFIDENCE",
+      "route": "LEGAL_IN_SCOPE",
+      "server_total_ms": 5395.16,
+      "client_ms": 5409.196199998405,
+      "session_present": true,
+      "error": null
+    },
+    {
+      "id": "NEG_DEV_022",
+      "turn": 2,
+      "http_status": 200,
+      "status": "ABSTAIN",
+      "grounding_status": "NOT_RUN",
+      "error_code": "LOW_CONFIDENCE",
+      "route": "LEGAL_IN_SCOPE",
+      "server_total_ms": 3880.03,
+      "client_ms": 3888.3378999998968,
+      "session_present": true,
+      "error": null
+    },
+    {
+      "id": "NEG_DEV_023",
+      "turn": 1,
+      "http_status": 200,
+      "status": "SUCCESS",
+      "grounding_status": "PASS",
+      "error_code": null,
+      "route": "LEGAL_IN_SCOPE",
+      "server_total_ms": 56061.83,
+      "client_ms": 56124.44870000036,
+      "session_present": true,
+      "error": null
+    },
+    {
+      "id": "NEG_DEV_023",
+      "turn": 2,
+      "http_status": 200,
+      "status": "ABSTAIN",
+      "grounding_status": "FAIL",
+      "error_code": "GROUNDING_FAIL",
+      "route": "LEGAL_IN_SCOPE",
+      "server_total_ms": 61196.06,
+      "client_ms": 61270.83190000121,
+      "session_present": true,
+      "error": null
+    },
+    {
+      "id": "NEG_DEV_024",
+      "turn": 1,
+      "http_status": 200,
+      "status": "SUCCESS",
+      "grounding_status": "PASS",
+      "error_code": null,
+      "route": "LEGAL_IN_SCOPE",
+      "server_total_ms": 54740.99,
+      "client_ms": 54798.59650000071,
+      "session_present": true,
+      "error": null
+    },
+    {
+      "id": "NEG_DEV_024",
+      "turn": 2,
+      "http_status": 200,
+      "status": "SUCCESS",
+      "grounding_status": "PASS",
+      "error_code": null,
+      "route": "LEGAL_IN_SCOPE",
+      "server_total_ms": 67167.47,
+      "client_ms": 67194.35030000022,
+      "session_present": true,
+      "error": null
+    }
+  ],
+  "summary": {
+    "turn1_clarify": "0/6",
+    "turn2_success_pass": "4/6",
+    "turn1_clarify_then_turn2_pass": "0/6",
+    "ids_turn2_failed": [
+      "NEG_DEV_022",
+      "NEG_DEV_023"
+    ],
+    "errors": 0
+  }
+}

@@ -6,6 +6,7 @@ import json
 import pytest
 
 from evaluation import test_run_freeze as freeze
+from reranking.confidence import load_confidence_config, load_mmr_config
 from scripts.run_rag_batch import (
     BatchInputError,
     JsonlWriter,
@@ -170,10 +171,11 @@ def test_ollama_preflight_records_runtime_and_generation_provenance(monkeypatch)
     assert runtime["timeout_seconds"] == 120
     assert runtime["max_retries"] == 1
     assert runtime["prompt_version"]
-    assert runtime["threshold_config_version"] == "conf_v2_20261201"
+    # Provenance echoes the runtime config (conf_v3 + MMR on since the Corpus v3 activation).
+    assert runtime["threshold_config_version"] == load_confidence_config().threshold_config_version
     assert runtime["rerank_output_k"] == 10
     assert runtime["max_evidence"] == 5
-    assert runtime["mmr"]["enabled"] is False
+    assert runtime["mmr"]["enabled"] is load_mmr_config().enabled
 
 
 def test_ollama_preflight_fails_before_batch_when_service_unavailable(monkeypatch):

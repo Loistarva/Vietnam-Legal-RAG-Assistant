@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -30,6 +31,8 @@ from retrieval.metadata_filters import metadata_matches, normalize_metadata_filt
 from retrieval.temporal import is_effective_at
 from schemas.models import AskRequest, MetadataFilters
 from scripts.run_rag_batch import main as batch_main
+
+V1_METADATA_CONFIG = Path(__file__).resolve().parents[1] / "fixtures" / "metadata_extraction_v1.yaml"
 
 
 def _chunk(
@@ -117,7 +120,8 @@ class _IdentityReranker(Reranker):
 
 @pytest.fixture(scope="module")
 def enabled_extractor() -> MetadataFilterExtractor:
-    cfg = load_metadata_extraction_config().model_copy(update={"enabled": True})
+    # Fixture rows use Corpus v1 document IDs, so the extractor uses the v1 FR2.2 config.
+    cfg = load_metadata_extraction_config(V1_METADATA_CONFIG).model_copy(update={"enabled": True})
     return MetadataFilterExtractor(cfg)
 
 

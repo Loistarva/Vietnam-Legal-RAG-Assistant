@@ -48,7 +48,7 @@ class RuleRouterTest(unittest.TestCase):
         self.assertEqual(canonical.schema_version, SCHEMA_VERSION)
         self.assertEqual(canonical.route, "LEGAL_OUT_OF_SCOPE")
         self.assertEqual(canonical.query_id, "OOS_001")
-        self.assertEqual(canonical.policy_version, f"rule_router_v6+{default_scope_version()}")
+        self.assertEqual(canonical.policy_version, f"rule_router_v6_1+{default_scope_version()}")
         self.assertTrue(canonical.reason_code)
         self.assertTrue(canonical.explanation)
 
@@ -314,7 +314,7 @@ class RuleRouterTest(unittest.TestCase):
 
     def test_classifier_version_is_incremented_for_router_precedence_change(self):
         decision = self.router.route("Chào bạn")
-        self.assertEqual(decision.classifier_version, "rule_router_v6")
+        self.assertEqual(decision.classifier_version, "rule_router_v6_1")
         self.assertEqual(decision.scope_version, default_scope_version())
 
     def test_v4_review_inspired_paraphrases_cover_domain_groups_and_precedence(self):
@@ -743,8 +743,8 @@ def test_public_router_boundary_preserves_raw_route_and_action(query, raw_route,
     assert converted.model_dump(mode="json")["router_route"] == raw_route
     assert f"{raw_route} -> {action}" in converted.explanation
     assert converted.reason_code == raw.route_reason.value
-    assert raw.classifier_version == "rule_router_v6"
-    assert converted.policy_version == f"rule_router_v6+{default_scope_version()}"
+    assert raw.classifier_version == "rule_router_v6_1"
+    assert converted.policy_version == f"rule_router_v6_1+{default_scope_version()}"
 
 
 if __name__ == "__main__":
