@@ -172,7 +172,6 @@ Mốc trên Corpus v1 (28 văn bản), giữ để so sánh: Test 30 Recall@5 sa
 | Project 1: Top-K retrieval recall ≥ 85% | **Chưa đạt**: Recall@5 0,778 trên Test v2, cấp Điều | [Test v2 official, mục Truy hồi](reports/benchmark_v2/test_v2_official/README.md) |
 | Project 1: Citation correctness | **Chưa đạt**: Citation Recall / Precision 0,631 / 0,641, mục tiêu BRD ≥ 0,80 | [Test v2 official](reports/benchmark_v2/test_v2_official/README.md) |
 | Project 1: Recall@5 · MRR | Đã đo: Recall@5 0,778, MRR@5 0,755 | [Test v2 official, mục Truy hồi](reports/benchmark_v2/test_v2_official/README.md) |
-| Project 1: Answer quality ≥ baseline, expert answer score, hallucination rate | **Chưa đo** trên Corpus v3: cần hai người chấm mù độc lập (BO-02) | [ma trận truy vết, FR9.5–FR9.6](docs/requirements_traceability.md) |
 | Slide 14 Tech stack | Đạt: Streamlit thay React; FastAPI; Qwen 2.5 7B qua Ollama và Gemini qua LiteLLM (PR #100); Elasticsearch và Qdrant | `frontend/streamlit_app.py`, `api/main.py`, `retrieval/config.yaml` |
 | Slide 15 Kiến trúc tối thiểu | Đạt: Web UI → API → Router → Retrieval → kho văn bản → LLM → Grounding Gate, log có cấu trúc | [sơ đồ kiến trúc](architecture/system_architecture.drawio), `monitoring/structured_logger.py` |
 | Slide 16 Mô tả, nguồn, khối lượng, chất lượng dữ liệu | Đạt: Corpus v3 592 văn bản, 46.915 đoạn; nguồn chính vbpl.vn (408 văn bản), thuvienphapluat.vn (106), cổng thông tin Chính phủ, Tạp chí Tòa án; lỗi đã biết ghi theo từng bản phát hành | [release Corpus v3 đã vá](reports/corpus_releases/corpus_20261207_0490d2d4744a.md) |
