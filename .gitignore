@@ -69,3 +69,5 @@ __pycache__/
 # scripts/run_corpus_v3_dev_regression.py --dump-rerank (see reports/retrieval/mmr_dev_v2/README.md)
 /reports/retrieval/mmr_dev_v2/dev_v2_rerank_top10.jsonl
 /reports/retrieval/mmr_dev_v2/run_b/dev_v2_precomputed_top10.json
+# Local editor settings
+.vscode/
