@@ -44,6 +44,9 @@ __pycache__/
 # Corpus v3 build outputs (SRS D-23): rebuilt by scripts/build_corpus_v3_chunks.py, SHA checked in the release registry
 /data/chunking_output_v3/chunks_v3.jsonl
 /data/chunking_output_v3/parents.json
+# Patched releases (scripts/patch_corpus_v3_validity.py)
+/data/chunking_output_v3/release_*/chunks_v3.jsonl
+/data/chunking_output_v3/release_*/parents.json
 
 # Corpus v3 raw staging (TL review of PR #88): fetched from the GitHub Release asset by
 # scripts/fetch_corpus_v3_staging.py; only the descriptor, manifest, text versions and README are tracked.
