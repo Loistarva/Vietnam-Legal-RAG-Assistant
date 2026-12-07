@@ -34,7 +34,8 @@ và trỏ `LEGAL_RAG_LITELLM_CLIENT_CONFIG` tới file trong thư mục đó (m�
    `data/chunking_output_v3/release_20261207/chunks_v3.jsonl`; Qdrant server (mục 2 bước 2) có collection này với
    46.915 điểm.
 3. Chạy thử mục 4 đủ 12 câu, ghi lại trạng thái và thời gian vào bảng ở mục 4. Câu nào lệch trạng thái kỳ vọng
-   thì thay bằng câu cùng nhóm, không sửa cấu hình.
+   thì thay bằng câu cùng nhóm, không sửa cấu hình. Chạy cả câu failure case (mục 3 bước 3): câu này chưa chạy lại
+   trên kho vá `corpus_20261207_0490d2d4744a`.
 4. Chụp màn hình từng câu thành công để dùng ở mục 6.
 5. Máy demo cần Internet và biến User `GEMINI_API_KEY` (key miễn phí Google AI Studio, `docs/operations/litellm_proxy.md`,
    mục "Tầng cloud"). Gói miễn phí không cam kết hạn mức: câu nào ở bước 3 mất 40–60 giây là Gemini lỗi và proxy đã
@@ -106,12 +107,24 @@ khôi phục snapshot. Ngày 06/12 bản server trùng bản nhúng trên 72 câ
    Confidence Filter + MMR → Parent Context → Qwen → Grounding Gate. Câu trả lời chỉ hiện khi Gate PASS.
 2. Hỏi đáp: chạy các câu ở mục 4 theo thứ tự nhóm: trả lời được, hỏi lại, từ chối ngoài phạm vi, bẫy hiệu lực,
    tiền đề sai. Với câu thành công, mở trích dẫn để chỉ Điều/Khoản và ngày hiệu lực.
-3. Tóm tắt bản án: tab tóm tắt, tải `test/fixtures/summarization/short_judgment.txt`; chạy sau phần hỏi đáp để
+3. Failure case (giảng viên yêu cầu demo có một trường hợp hệ thống làm sai): hỏi câu thừa kế kể bằng lời thường,
+   `as_of_date` 2026-12-01: "Gia đình có 2 con nam và 2 con nữ, nam trưởng, mẹ và 1 bà (mẹ ruột của bố) còn sống,
+   bố mất trong di chúc để 100% tài sản cho con út nữ, vậy thực tế là tỉ lệ chia tài sản của từng người là bao nhiêu".
+   Kỳ vọng ABSTAIN `LOW_CONFIDENCE`: câu hỏi hợp lệ và kho có BLDS 2015 Điều 644 (người thừa kế không phụ thuộc vào
+   nội dung của di chúc), nhưng câu kể bằng lời thường nên reranker chấm Điều 644 khoảng 0,12 (đo 07/12), dưới ngưỡng
+   0,3 của Confidence Filter. Confidence Filter chặn trước khi gọi model, nên kết quả như nhau với Gemini và Qwen.
+   Giải thích:
+   - Hệ thống từ chối nhầm một câu hỏi hợp lệ. Đây là lỗi truy hồi, cùng loại với số đo chưa đạt: Test v2 Recall@5
+     0,778 so với mục tiêu 0,85 ([phân tích lỗi truy hồi](../reports/benchmark_v2/test_v2_official/README.md), mục
+     "Phân tích lỗi truy hồi").
+   - Nếu ép đưa Điều 644 vào bằng chứng, Qwen 7B tính sai suất 2/3 mà Grounding Gate vẫn PASS, vì Gate chỉ kiểm trích
+     dẫn, không kiểm phép tính. Vì vậy nhóm giữ ngưỡng và chấp nhận từ chối thay vì trả lời sai.
+4. Tóm tắt bản án: tab tóm tắt, tải `test/fixtures/summarization/short_judgment.txt`; chạy sau phần hỏi đáp để
    không tranh RAM với câu hỏi. Chạy thử 07/12: `PASS`, 4 lần gọi model, **368 s** cho bản án 376 byte, vì tóm tắt
    dùng context 32.768 nên Ollama nạp lại Qwen (6,8 GB, 65% trên CPU). Bản án thật dài hơn có thể vượt 960 s. Bấm
-   chạy rồi chuyển sang phần 4 trong lúc chờ; chuẩn bị sẵn ảnh chụp kết quả lượt chạy thử để dùng nếu hết giờ. Sau
+   chạy rồi chuyển sang phần 5 trong lúc chờ; chuẩn bị sẵn ảnh chụp kết quả lượt chạy thử để dùng nếu hết giờ. Sau
    tóm tắt, câu hỏi đáp đầu tiên lại chậm vì Ollama nạp lại Qwen với context 8.192.
-4. Kết quả đo: Run B Dev v2 và Test v2 chính thức (bảng ở README, mục "Kết quả hiện tại"). Nêu rõ Gold Test v2 do
+5. Kết quả đo: Run B Dev v2 và Test v2 chính thức (bảng ở README, mục "Kết quả hiện tại"). Nêu rõ Gold Test v2 do
    Claude rà và Dev 5 xác nhận, không có rà chéo độc lập. Nêu rõ demo sinh câu trả lời bằng chuỗi Gemini → Qwen 7B →
    Qwen 3B, còn số Run B và Test v2 là của Qwen 7B gọi thẳng. So sánh hai cách trên Dev v2:
    `reports/litellm_cloud_dev_v2/README.md` (PR #100).
