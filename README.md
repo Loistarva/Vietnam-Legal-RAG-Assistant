@@ -125,33 +125,47 @@ python -m venv .venv
 
 ### 2. Dùng thử ngay ở chế độ giả lập (Mock Mode)
 
-Không cần khởi động Elasticsearch, Qdrant hay Ollama:
+Không cần khởi động Elasticsearch, Qdrant hay Ollama. Lưu ý: CLI `--mock` và API `mock` vẫn đọc danh mục điều luật từ `chunks_v3.jsonl` (tải ở bước 3); riêng chạy giao diện Streamlit ở chế độ **Demo (mock)** nội bộ không cần tải corpus:
 
 ```powershell
 # Hỏi đáp qua CLI (thêm [mock:low], [mock:gate_fail], [mock:clarify] để thử từng nhánh)
 python scripts/run_rag_cli.py --mock "Nam phải đủ bao nhiêu tuổi thì được kết hôn?"
 
-# Khởi chạy API giả lập (Swagger UI tại http://127.0.0.1:8000/docs)
-$env:LEGAL_RAG_API_KEYS = "<your-api-key>"
+# Khởi chạy API giả lập (Swagger UI tại http://127.0.0.1:8000/docs; key dài >= 16 ký tự)
+$env:LEGAL_RAG_API_KEYS = "<your-api-key-min-16-chars>"
 $env:LEGAL_RAG_PIPELINE_MODE = "mock"
 python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
 
-# Khởi chạy giao diện Streamlit (mặc định chế độ "Demo (mock)")
+# Khởi chạy giao diện Streamlit (đặt cùng key nếu chuyển sang API -> Local)
+$env:LEGAL_RAG_API_KEY = "<your-api-key-min-16-chars>"
 python -m streamlit run frontend/streamlit_app.py
 ```
 
 ### 3. Tải dữ liệu Corpus v3 & chạy kiểm thử
 
-Dữ liệu Corpus v3 không lưu trực tiếp trong Git; tải bộ chunk và parent trước khi chạy live hoặc chạy đủ bộ kiểm thử:
+Dữ liệu Corpus v3 không lưu trực tiếp trong Git; tải bộ chunk và parent trước khi chạy CLI/API hoặc chạy đủ bộ kiểm thử:
 
 ```powershell
 python scripts/fetch_corpus_v3_staging.py --descriptor data/chunking_output_v3/release_20261207/chunks_asset.json
 python -m pytest
 ```
 
-### 4. Chạy đầy đủ (Live / Demo)
+### 4. Chạy đầy đủ (Live / Gemini Cloud)
 
-Chế độ live sử dụng Elasticsearch (BM25), Qdrant Server (Dense), Ollama (`qwen2.5:7b`) và tùy chọn LiteLLM Proxy cho tầng cloud. Xem hướng dẫn khởi động từng dịch vụ theo đúng thứ tự tại [docs/demo_runbook.md](docs/demo_runbook.md).
+Để dựng đầy đủ trên máy mới bằng **Docker** (Elasticsearch + Qdrant Server + LiteLLM Proxy nối Gemini, dự phòng Ollama `qwen2.5:7b` → `qwen2.5:3b`), xem hướng dẫn chi tiết tại **[docs/setup_guide.md](docs/setup_guide.md)** và dùng hai script PowerShell đi kèm:
+
+- **[scripts/setup_live.ps1](scripts/setup_live.ps1)** — cài đặt một lần (tự tải Corpus v3 + Qdrant snapshot & metadata từ GitHub Release có kiểm tra SHA-256, bật Docker Elasticsearch/Qdrant, khôi phục Qdrant và build BM25).
+- **[scripts/start_web.ps1](scripts/start_web.ps1)** — khởi động LiteLLM Proxy + FastAPI + Streamlit (hỗ trợ `-Mode cloud`, `-Mode cloud -CloudSummary`, `-Mode local`, `-Mode mock`).
+
+```powershell
+# Thiết lập một lần (tự tải snapshot Qdrant từ GitHub Release; thêm -BuildQdrantIndex nếu muốn tự dựng)
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\setup_live.ps1
+
+# Khởi chạy web + API với Gemini Cloud (cần đặt GEMINI_API_KEY trong biến môi trường)
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\start_web.ps1 -Mode cloud
+```
+
+Quy trình trình diễn riêng cho máy demo xem tại [docs/demo_runbook.md](docs/demo_runbook.md).
 
 ---
 
@@ -326,7 +340,7 @@ Dự án phù hợp để tham khảo cho:
 
 ## Tài liệu
 
-- **Vận hành & Demo:** [Runbook demo](docs/demo_runbook.md) · [LiteLLM Proxy & tầng cloud](docs/operations/litellm_proxy.md) · [Qdrant Server](docs/operations/qdrant_server.md) · [Ollama](docs/operations/ollama.md)
+- **Vận hành & Demo:** [Hướng dẫn cài đặt máy mới (Docker + Gemini)](docs/setup_guide.md) · [Runbook demo](docs/demo_runbook.md) · [LiteLLM Proxy & tầng cloud](docs/operations/litellm_proxy.md) · [Qdrant Server](docs/operations/qdrant_server.md) · [Ollama](docs/operations/ollama.md)
 - **API & Tích hợp:** [Tài liệu API](docs/api.md) · [SSE Events](docs/api/sse_events.md) · [Cấu hình Frontend](frontend/config.py) · [Biến môi trường mẫu](.env.example)
 - **Đặc tả & Đánh giá:** [SRS](docs/SRS.md) · [BRD](docs/BRD.md) · [Ma trận truy vết](docs/requirements_traceability.md) · [Đối chiếu yêu cầu môn học](docs/course_checklist.md)
 - **Báo cáo thực nghiệm:** [Test v2 official](reports/benchmark_v2/test_v2_official/README.md) · [So sánh tầng cloud Dev v2](reports/litellm_cloud_dev_v2/README.md) · [Ghi chú Corpus v3 đã vá](reports/corpus_releases/corpus_20261207_0490d2d4744a_known_issues.md)
