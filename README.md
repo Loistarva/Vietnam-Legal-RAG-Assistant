@@ -246,6 +246,7 @@ Cập nhật **07/12/2026** (bảng đầy đủ và truy vết từng nguồn s
 | Hạng mục | Kết quả | Nguồn |
 | --- | --- | --- |
 | Truy hồi: Cit-Recall@5 / Doc-Recall@5 sau rerank + MMR (300 câu) | 0,851 / 0,914 | [MMR Dev v2](reports/retrieval/mmr_dev_v2/README.md) |
+| So sánh baseline Retrieval (BM25 / Dense / Hybrid / +Reranker) & Zero-shot (Dev v2) | Cit-R@5: 0,676 / 0,798 / 0,732 / 0,844 · Zero-shot Cit-R: 0,000 | [Baseline v3](docs/baseline_report_v3.md) |
 | Run B Citation Recall (103 câu có Gold cấp Khoản) | 0,781 | [Run B](reports/retrieval/mmr_dev_v2/run_b/README.md) |
 | Router chặn nhầm câu hợp lệ · Chặn ngoài phạm vi trước LLM | 0/300 · 19/20 | [Router v6](reports/router_v6/router_v6_dev_v2.md), [FR1.4-AC3](reports/router_v6/fr1_4_ac3_dev_v2_conf_v3.md) |
 | BO-04 toàn hệ thống (ngoài phạm vi / không căn cứ / thiếu dữ kiện) | 19/20 · 20/25 · 1/15 | [BO-04 Dev v2](reports/sprint14/bo04_dev_v2_prompt_v1_4.md) |
