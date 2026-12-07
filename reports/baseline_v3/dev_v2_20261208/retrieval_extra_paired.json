@@ -1,0 +1,116 @@
+{
+  "hybrid_reranker_minus_dense": {
+    "cit_recall@5": {
+      "mean_difference": 0.0458,
+      "lower": 0.0172,
+      "upper": 0.075,
+      "better": 34,
+      "worse": 14,
+      "tied": 252,
+      "num_questions": 300
+    },
+    "cit_recall@10": {
+      "mean_difference": 0.0436,
+      "lower": 0.0203,
+      "upper": 0.0678,
+      "better": 31,
+      "worse": 11,
+      "tied": 258,
+      "num_questions": 300
+    },
+    "cit_mrr@5": {
+      "mean_difference": 0.0312,
+      "lower": -0.0045,
+      "upper": 0.0667,
+      "better": 52,
+      "worse": 35,
+      "tied": 213,
+      "num_questions": 300
+    },
+    "cit_mrr@10": {
+      "mean_difference": 0.0293,
+      "lower": -0.0048,
+      "upper": 0.0632,
+      "better": 54,
+      "worse": 35,
+      "tied": 211,
+      "num_questions": 300
+    },
+    "cit_ndcg@5": {
+      "mean_difference": 0.044,
+      "lower": 0.016,
+      "upper": 0.0721,
+      "better": 73,
+      "worse": 38,
+      "tied": 189,
+      "num_questions": 300
+    },
+    "cit_ndcg@10": {
+      "mean_difference": 0.0426,
+      "lower": 0.0177,
+      "upper": 0.067,
+      "better": 80,
+      "worse": 39,
+      "tied": 181,
+      "num_questions": 300
+    }
+  },
+  "hybrid_minus_dense_at50": {
+    "cit_recall@50": {
+      "mean_difference": 0.0067,
+      "lower": -0.0039,
+      "upper": 0.0178,
+      "better": 9,
+      "worse": 6,
+      "tied": 285,
+      "num_questions": 300
+    },
+    "doc_recall@50": {
+      "mean_difference": 0.0017,
+      "lower": -0.005,
+      "upper": 0.0083,
+      "better": 3,
+      "worse": 2,
+      "tied": 295,
+      "num_questions": 300
+    }
+  },
+  "hybrid_reranker_minus_bm25": {
+    "cit_recall@5": {
+      "mean_difference": 0.1678,
+      "lower": 0.1244,
+      "upper": 0.2117,
+      "better": 78,
+      "worse": 12,
+      "tied": 210,
+      "num_questions": 300
+    },
+    "cit_recall@10": {
+      "mean_difference": 0.1556,
+      "lower": 0.1169,
+      "upper": 0.1958,
+      "better": 73,
+      "worse": 10,
+      "tied": 217,
+      "num_questions": 300
+    },
+    "cit_mrr@10": {
+      "mean_difference": 0.1637,
+      "lower": 0.119,
+      "upper": 0.2089,
+      "better": 98,
+      "worse": 23,
+      "tied": 179,
+      "num_questions": 300
+    },
+    "cit_ndcg@10": {
+      "mean_difference": 0.173,
+      "lower": 0.135,
+      "upper": 0.2119,
+      "better": 123,
+      "worse": 30,
+      "tied": 147,
+      "num_questions": 300
+    }
+  }
+}

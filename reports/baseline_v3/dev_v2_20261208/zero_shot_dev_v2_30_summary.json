@@ -1,0 +1,188 @@
+{
+  "generated_at_utc": "2026-12-07T19:37:41.711980+00:00",
+  "started_at_utc": "2026-12-07T19:37:36.289292+00:00",
+  "git_sha": "6a30c7abc6b7007a31e9aa2da0e799af1d8a2958",
+  "split": "dev_v2_positive_stratified",
+  "sampling_pool": "reports/retrieval/mmr_dev_v2/run_b/ids_scored.txt",
+  "sampling_seed": 42,
+  "num_questions": 30,
+  "succeeded": 30,
+  "failed": 0,
+  "model": "qwen2.5:7b",
+  "model_digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+  "ollama_version": "0.40.21",
+  "prompt_version": "v1.2_zero_shot",
+  "temperature": 0.0,
+  "num_predict": 1024,
+  "num_ctx": 8192,
+  "alias_map_path": "data/reference/document_aliases_v3.json",
+  "alias_map_sha256": "6f0f8def560ce5f1c3f689aefeda993f6e2b9b13e048dfd9ca07112d51b56c17",
+  "dev_pos_sha256": "64cf8298c9577779866f0256a563e67dbbc99fb6228eafc49c6e4d3868f4c9a7",
+  "results_path": "reports/baseline_v3/dev_v2_20261208/zero_shot_dev_v2_30.jsonl",
+  "results_sha256": "7a7dd95b49f4b2dfc2a99a29b8db13e304765b25bb9f0cdacb6e4e5e4392610c",
+  "query_ids": [
+    "V2_DEV_POS_019",
+    "V2_DEV_POS_025",
+    "V2_DEV_POS_035",
+    "V2_DEV_POS_041",
+    "V2_DEV_POS_042",
+    "V2_DEV_POS_045",
+    "V2_DEV_POS_060",
+    "V2_DEV_POS_083",
+    "V2_DEV_POS_092",
+    "V2_DEV_POS_103",
+    "V2_DEV_POS_149",
+    "V2_DEV_POS_153",
+    "V2_DEV_POS_165",
+    "V2_DEV_POS_171",
+    "V2_DEV_POS_182",
+    "V2_DEV_POS_183",
+    "V2_DEV_POS_185",
+    "V2_DEV_POS_189",
+    "V2_DEV_POS_204",
+    "V2_DEV_POS_208",
+    "V2_DEV_POS_225",
+    "V2_DEV_POS_226",
+    "V2_DEV_POS_230",
+    "V2_DEV_POS_234",
+    "V2_DEV_POS_244",
+    "V2_DEV_POS_245",
+    "V2_DEV_POS_248",
+    "V2_DEV_POS_259",
+    "V2_DEV_POS_264",
+    "V2_DEV_POS_292"
+  ],
+  "domain_group_counts": {
+    "G2_hanh_chinh_tu_phap": 13,
+    "G3_dan_su_lien_quan": 8,
+    "G1_hngd_hotich": 9
+  },
+  "reasoning_type_counts": {
+    "single_doc_lookup": 13,
+    "temporal_as_of": 3,
+    "multi_doc_synthesis": 8,
+    "procedural_exception_precedent": 6
+  },
+  "average": {
+    "exact_match": 0.0,
+    "token_f1": 0.3761,
+    "citation_precision": 0.0,
+    "citation_recall": 0.0,
+    "article_recall": 0.0,
+    "article_number_mention_recall": 0.0333
+  },
+  "ci95": {
+    "token_f1": {
+      "lower": 0.338,
+      "upper": 0.4133,
+      "num_questions": 30
+    },
+    "citation_precision": {
+      "lower": 0.0,
+      "upper": 0.0,
+      "num_questions": 30
+    },
+    "citation_recall": {
+      "lower": 0.0,
+      "upper": 0.0,
+      "num_questions": 30
+    },
+    "article_recall": {
+      "lower": 0.0,
+      "upper": 0.0,
+      "num_questions": 30
+    },
+    "article_number_mention_recall": {
+      "lower": 0.0,
+      "upper": 0.1,
+      "num_questions": 30
+    }
+  },
+  "citation_totals": {
+    "generated_citations": 23,
+    "correct_citations": 0
+  },
+  "quality_diagnostics": {
+    "non_vietnamese_cjk_responses": 0,
+    "total_cjk_chars": 0,
+    "truncated_count": 0,
+    "truncation_rate": 0.0,
+    "mean_input_tokens": 641.2,
+    "mean_output_tokens": 182.8,
+    "latency_ms_p50": 22901.48,
+    "latency_ms_p95": 31984.53,
+    "latency_ms_mean": 21155.27
+  },
+  "by_domain_group": {
+    "G1_hngd_hotich": {
+      "n": 9,
+      "token_f1": 0.4141,
+      "citation_recall": 0.0,
+      "citation_precision": 0.0,
+      "article_recall": 0.0,
+      "article_number_mention_recall": 0.0
+    },
+    "G2_hanh_chinh_tu_phap": {
+      "n": 13,
+      "token_f1": 0.3326,
+      "citation_recall": 0.0,
+      "citation_precision": 0.0,
+      "article_recall": 0.0,
+      "article_number_mention_recall": 0.0769
+    },
+    "G3_dan_su_lien_quan": {
+      "n": 8,
+      "token_f1": 0.404,
+      "citation_recall": 0.0,
+      "citation_precision": 0.0,
+      "article_recall": 0.0,
+      "article_number_mention_recall": 0.0
+    }
+  },
+  "by_reasoning_type": {
+    "multi_doc_synthesis": {
+      "n": 8,
+      "token_f1": 0.3659,
+      "citation_recall": 0.0,
+      "citation_precision": 0.0,
+      "article_recall": 0.0,
+      "article_number_mention_recall": 0.0
+    },
+    "procedural_exception_precedent": {
+      "n": 6,
+      "token_f1": 0.4153,
+      "citation_recall": 0.0,
+      "citation_precision": 0.0,
+      "article_recall": 0.0,
+      "article_number_mention_recall": 0.0
+    },
+    "single_doc_lookup": {
+      "n": 13,
+      "token_f1": 0.383,
+      "citation_recall": 0.0,
+      "citation_precision": 0.0,
+      "article_recall": 0.0,
+      "article_number_mention_recall": 0.0769
+    },
+    "temporal_as_of": {
+      "n": 3,
+      "token_f1": 0.295,
+      "citation_recall": 0.0,
+      "citation_precision": 0.0,
+      "article_recall": 0.0,
+      "article_number_mention_recall": 0.0
+    }
+  },
+  "run_b_paired_comparison": {
+    "num_questions": 30,
+    "run_b_source": "reports/retrieval/mmr_dev_v2/run_b/l08_scored/results.jsonl",
+    "zero_shot_citation_recall": 0.0,
+    "zero_shot_citation_precision": 0.0,
+    "zero_shot_article_recall": 0.0,
+    "run_b_citation_recall": 0.7111,
+    "run_b_citation_precision": 0.6833,
+    "run_b_article_recall": 0.75,
+    "run_b_gate_pass": 30
+  },
+  "manual_rubric_status": "not_scored_yet"
+}
