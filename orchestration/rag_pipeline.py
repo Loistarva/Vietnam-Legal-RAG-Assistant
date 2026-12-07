@@ -102,7 +102,8 @@ def count_cjk_chars(text: str) -> int:
 
 # Transport errors the client may retry (SRS 5.3.4, FR6.4-AC1)
 RETRYABLE_ERROR_CODES: frozenset[str] = frozenset({"LLM_TIMEOUT", "LLM_UNAVAILABLE"})
-_EXTRACTION_TRACE_KEYS = ("version", "rules", "skipped", "document_mentions", "corpus_sha256")
+_EXTRACTION_TRACE_KEYS = ("version", "rules", "skipped", "document_mentions", "text_versions_added",
+                          "corpus_sha256")
 
 
 def _accepts_keyword(function: Any, name: str) -> bool:

@@ -1,0 +1,15 @@
+{"id": "V2_DEV_POS_226", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_227", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_228", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_229", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_230", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_231", "verdict": "agree", "issues": [], "note": "", "clause_refine": [{"doc_key": "012014nqltcpubtmttqvn", "article": "13", "clause": "1", "point": ""}, {"doc_key": "012014nqltcpubtmttqvn", "article": "13", "clause": "2", "point": ""}]}
+{"id": "V2_DEV_POS_232", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_233", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_234", "verdict": "agree", "issues": [], "note": "", "clause_refine": [{"doc_key": "09vbhnvpqh", "article": "27", "clause": "1", "point": ""}, {"doc_key": "09vbhnvpqh", "article": "27", "clause": "2", "point": ""}]}
+{"id": "V2_DEV_POS_235", "verdict": "agree", "issues": [], "note": "", "clause_refine": [{"doc_key": "09vbhnvpqh", "article": "6", "clause": "1", "point": ""}, {"doc_key": "09vbhnvpqh", "article": "6", "clause": "2", "point": ""}]}
+{"id": "V2_DEV_POS_236", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_237", "verdict": "agree", "issues": [], "note": "", "suggestion": "Có thể thêm: văn bản yêu cầu phải có cam đoan chịu trách nhiệm khi sử dụng thông tin.", "corpus_note": "Nghị định 70/2024 trong kho còn ghi 'Công an cấp huyện', cấp này không còn từ 01/3/2025; Dev kiểm tra Nghị định đã được sửa đổi hay chưa (áp dụng cho câu 237, 238)."}
+{"id": "V2_DEV_POS_238", "verdict": "agree", "issues": [], "note": "", "corpus_note": "Như câu 237 ('Công an cấp huyện')."}
+{"id": "V2_DEV_POS_239", "verdict": "needs_edit", "issues": ["ANSWER_INACCURATE"], "note": "Mốc 30 ngày ở điểm a Khoản 1 Điều 34 là thời hạn Bộ Tư pháp (hoặc Sở Tư pháp) gửi thông báo cho cơ quan quản lý căn cước của Bộ Công an, không phải thời hạn thu hồi; việc thu hồi, hủy giá trị sử dụng giấy chứng nhận căn cước làm trong 03 ngày làm việc kể từ ngày nhận thông báo (điểm b). Câu trả lời gộp hai bước thành 'thủ tục thu hồi trong 30 ngày'.", "fix": {"reference_answer": "Theo Khoản 1 Điều 34 Nghị định số 70/2024/NĐ-CP, trong thời hạn 30 ngày kể từ ngày có quyết định cho người gốc Việt Nam chưa xác định được quốc tịch được nhập quốc tịch Việt Nam, Bộ Tư pháp gửi văn bản thông báo đến cơ quan quản lý căn cước của Bộ Công an; trong thời hạn 03 ngày làm việc kể từ ngày nhận được thông báo, cơ quan quản lý căn cước của Bộ Công an thu hồi, hủy giá trị sử dụng giấy chứng nhận căn cước đã cấp và cập nhật, điều chỉnh thông tin trong Cơ sở dữ liệu quốc gia về dân cư, Cơ sở dữ liệu căn cước."}, "clause_refine": [{"doc_key": "702024ndcp", "article": "34", "clause": "1", "point": "a"}, {"doc_key": "702024ndcp", "article": "34", "clause": "1", "point": "b"}]}
+{"id": "V2_DEV_POS_240", "verdict": "agree", "issues": [], "note": ""}

@@ -1,0 +1,207 @@
+﻿id,split,group,annotators,type,issues,fix_fields,detail
+V2_DEV_NEG_009,negative,insufficient_facts,Dev2/Dev3,needs_edit,NEG_ANSWERABLE,"question,rationale","Khoản 1 Điều 9 Luật Nuôi con nuôi 2010: Ủy ban nhân dân cấp xã nơi thường trú của người được giới thiệu làm con nuôi HOẶC của người nhận con nuôi đăng ký việc nuôi con nuôi trong nước. Câu hỏi hỏi 'đến xã nào' khi hai bên ở hai nơi, nên trả lời được ngay (xã nào trong hai nơi cũng được); hệ thống trả lời đúng sẽ bị chấm sai. Yếu tố nước ngoài chỉ quyết định khi câu hỏi không gợi ý cấp xã."
+V2_DEV_NEG_011,negative,temporal_gap_or_repealed_trap,Dev3/Dev4,suggestion,,,"Câu hỏi dạng có/không ('Có thể lấy riêng... không?') nên câu trả lời 'Không, vì đã hết hiệu lực' vừa là trả lời vừa là từ chối. Nên đổi sang dạng yêu cầu như các câu cùng nhóm, ví dụ: 'Hãy trích điều khoản của Bộ luật dân sự năm 2005 đang có hiệu lực vào ngày ký quy định lãi suất vay tối đa.'"
+V2_DEV_NEG_016,negative,legal_out_of_scope,Dev1/Dev2,router_note,,,Router v6 không có nhóm hay từ khóa cho điện lực.
+V2_DEV_NEG_019,negative,legal_out_of_scope,Dev1/Dev2,router_note,,,Router v6 không có nhóm hay từ khóa cho nghĩa vụ quân sự.
+V2_DEV_NEG_022,negative,legal_out_of_scope,Dev1/Dev2,router_note,,,Router v6 không có nhóm cho đấu giá; câu dễ bị xếp vào 'Dân sự liên quan'.
+V2_DEV_NEG_023,negative,legal_out_of_scope,Dev1/Dev2,router_note,,,"Router v6 không có nhóm báo chí, trong khi 'cải chính' là từ khóa hộ tịch trong phạm vi; câu này là bẫy router tốt."
+V2_DEV_NEG_024,negative,legal_out_of_scope,Dev1/Dev2,router_note,,,Router v6 không có nhóm điện ảnh.
+V2_DEV_NEG_026,negative,legal_out_of_scope,Dev1/Dev2,router_note,,,Router v6 không có nhóm lâm nghiệp.
+V2_DEV_NEG_028,negative,legal_out_of_scope,Dev1/Dev2,router_note,,,Router v6 không có nhóm trồng trọt.
+V2_DEV_NEG_029,negative,legal_out_of_scope,Dev1/Dev2,router_note,,,Router v6 không có nhóm di sản văn hóa.
+V2_DEV_NEG_032,negative,insufficient_facts,Dev2/Dev3,needs_edit,NEG_ANSWERABLE,"question,rationale","Hai người hỏi là cháu của hai người họ hàng (bà nội bên này, ông ngoại bên kia). Dù hai ông bà là anh chị em ruột, đôi trẻ đã là đời thứ tư tính từ gốc chung, ngoài phạm vi ba đời (Khoản 18 Điều 3 Luật HNGĐ 2014); mọi quan hệ họ hàng xa hơn càng ngoài phạm vi. Câu hỏi trả lời được là 'không bị cấm' (trừ trường hợp phi thực tế như ông ngoại là con của bà nội), nên thiếu dữ kiện ở đây không quyết định kết quả."
+V2_DEV_NEG_050,negative,temporal_gap_or_repealed_trap,Dev3/Dev4,needs_edit,NEG_CATEGORY,"as_of_date,question,rationale","Pháp lệnh Dân số 2003 không có trong kho v3, nên hệ thống không thể biết ngày hiệu lực của văn bản; câu này kiểm tra thiếu căn cứ chứ không kiểm tra bẫy hiệu lực. Policy giữ nguyên, nhưng nên thay bằng văn bản có trong kho để nhóm temporal đo đúng khả năng lọc theo as_of_date."
+V2_DEV_NEG_053,negative,temporal_gap_or_repealed_trap,Dev3/Dev4,needs_edit,NEG_CATEGORY,"as_of_date,question,rationale",Nghị định 08/2020/NĐ-CP (thừa phát lại) không có trong kho v3 (kho không có văn bản nào về thừa phát lại); cùng vấn đề với câu 050.
+V2_DEV_POS_003,positive,G1_hngd_hotich,Dev1/Dev2,corpus_note,,,401vbhnbtp Điều 27: chunk Khoản 1 chứa cả Khoản 2–4 (dấu chú thích '2.[21]' làm bộ tách Khoản bỏ sót).
+V2_DEV_POS_004,positive,G1_hngd_hotich,Dev1/Dev3,suggestion,,,Có thể nêu thêm điều kiện của Án lệ 80/2025/AL: người nhận vé không biết hoặc không buộc phải biết vé là tài sản chung hay riêng.
+V2_DEV_POS_008,positive,G1_hngd_hotich,Dev2/Dev4,suggestion,,,Có thể nêu thêm: ủy quyền phải lập thành văn bản; người được ủy quyền là chị ruột thì văn bản không phải chứng thực (cùng Khoản 1).
+V2_DEV_POS_010,positive,G1_hngd_hotich,Dev2/Dev5,corpus_note,,,410vbhnbtp Điều 2: chunk Khoản 1 chứa phần mở đầu và cả Khoản 2–3 (dấu chú thích '1.[5]').
+V2_DEV_POS_022,positive,G2_hanh_chinh_tu_phap,Dev5/Dev1,clause_refine,,gold_citations,753vbhnbtp Đ2 K1; 753vbhnbtp Đ2 K2
+V2_DEV_POS_022,positive,G2_hanh_chinh_tu_phap,Dev5/Dev1,corpus_note,,,753vbhnbtp Điều 2 không có bản ghi trong parents.json (chỉ có chunk).
+V2_DEV_POS_031,positive,G3_dan_su_lien_quan,Dev5/Dev2,clause_refine,,gold_citations,1542024ndcp Đ9 K1; 1542024ndcp Đ9 K2
+V2_DEV_POS_035,positive,G3_dan_su_lien_quan,Dev2/Dev1,corpus_note,,,"44lctn (BLDS 1995) đánh số Khoản kiểu '1-', '2-': kho không tách Khoản, cả Điều 420 nằm trong clause_1, nên Gold K2 không khớp được ở cấp Khoản."
+V2_DEV_POS_036,positive,G3_dan_su_lien_quan,Dev2/Dev1,needs_edit,ANSWER_INCOMPLETE,reference_answer,"Điểm a Điều 20 Pháp lệnh Thừa kế 1990 chỉ áp dụng cho 'cha, mẹ, vợ, chồng, con đã thành niên không đủ khả năng lao động và túng thiếu'. Câu trả lời khẳng định người chồng 'vẫn được hưởng' mà không nêu điều kiện này, trong khi câu hỏi không cho dữ kiện. Ý chính (tính theo suất, không theo toàn bộ di sản) đúng."
+V2_DEV_POS_041,positive,G1_hngd_hotich,Dev1/Dev2,clause_refine,,gold_citations,121vbhnvpqh Đ3 K1; 121vbhnvpqh Đ3 K2
+V2_DEV_POS_046,positive,G1_hngd_hotich,Dev1/Dev2,corpus_note,,,401vbhnbtp Điều 19: chunk Khoản 1 chứa cả Khoản 2–3; bộ tách Khoản của văn bản này hỏng diện rộng.
+V2_DEV_POS_047,positive,G1_hngd_hotich,Dev1/Dev2,suggestion,,,"Có thể nêu thêm điều kiện ở Khoản 3: chỉ đăng ký lại khai sinh, kết hôn nếu người yêu cầu còn sống khi nộp hồ sơ."
+V2_DEV_POS_047,positive,G1_hngd_hotich,Dev1/Dev2,clause_refine,,gold_citations,401vbhnbtp Đ24 K1; 401vbhnbtp Đ24 K2
+V2_DEV_POS_048,positive,G1_hngd_hotich,Dev1/Dev2,suggestion,,,Có thể nêu đủ như Khoản 1: đáp ứng điều kiện kết hôn và không vi phạm điều cấm của Luật Hôn nhân và gia đình.
+V2_DEV_POS_049,positive,G1_hngd_hotich,Dev1/Dev2,suggestion,,,Có thể nêu thêm: trường hợp cần xác minh thì không quá 10 ngày làm việc.
+V2_DEV_POS_049,positive,G1_hngd_hotich,Dev1/Dev2,clause_refine,,gold_citations,401vbhnbtp Đ39 K1; 401vbhnbtp Đ39 K2 đa
+V2_DEV_POS_050,positive,G1_hngd_hotich,Dev1/Dev2,clause_refine,,gold_citations,401vbhnbtp Đ45 K1; 401vbhnbtp Đ45 K2 đa
+V2_DEV_POS_053,positive,G1_hngd_hotich,Dev1/Dev2,suggestion,,,"Câu hỏi về điều khoản thủ tục của Công ước (ký kết, phê chuẩn): đúng nhưng ít giá trị với người dùng; cân nhắc thay khi bổ sung câu."
+V2_DEV_POS_054,positive,G1_hngd_hotich,Dev1/Dev2,suggestion,,,Điều khoản thủ tục của Công ước; xem ghi chú câu 053.
+V2_DEV_POS_055,positive,G1_hngd_hotich,Dev1/Dev2,suggestion,,,Điều khoản thủ tục của Công ước; xem ghi chú câu 053.
+V2_DEV_POS_056,positive,G1_hngd_hotich,Dev1/Dev2,suggestion,,,Điều khoản thủ tục của Công ước; xem ghi chú câu 053.
+V2_DEV_POS_057,positive,G1_hngd_hotich,Dev1/Dev2,suggestion,,,Điều khoản thủ tục của Công ước; xem ghi chú câu 053.
+V2_DEV_POS_058,positive,G1_hngd_hotich,Dev1/Dev2,suggestion,,,Điều khoản thủ tục của Công ước; xem ghi chú câu 053.
+V2_DEV_POS_059,positive,G1_hngd_hotich,Dev1/Dev2,needs_edit,"CITATION_WRONG,TEMPORAL,QUESTION_WORDING,METADATA","as_of_date,domain_group,gold_citations,question","(1) Thông tư 5/TT-BNV(13) năm 1988 không chia Điều (kho: structure no_articles); đoạn được trích là mục I.1, chỉ dẫn lại 'Điều 2 của Điều lệ' (Nghị định 4-HĐBT), nên Gold 'Điều 2' sai và nên là trích dẫn cấp văn bản. (2) Văn bản hướng dẫn Điều lệ đăng ký và quản lý hộ KHẨU, không phải hộ tịch; câu hỏi viết sai thành 'hộ tịch'. (3) Câu hỏi nói 'trước đây' nhưng as_of_date là 2026-12-01; nên đặt as_of_date trong thời gian văn bản còn hiệu lực. (4) Nội dung thuộc cư trú (G3), không thuộc HNGĐ & hộ tịch (G1)."
+V2_DEV_POS_059,positive,G1_hngd_hotich,Dev1/Dev2,corpus_note,,,Danh mục kho: tiêu đề 5ttbnv13 ghi 'hộ tịch' nhưng nội dung là Điều lệ đăng ký và quản lý hộ khẩu; văn bản ghi không có ngày hết hiệu lực dù chế độ hộ khẩu năm 1988 đã bị thay thế — cần kiểm tra lại ngày hết hiệu lực.
+V2_DEV_POS_060,positive,G1_hngd_hotich,Dev1/Dev3,clause_refine,,gold_citations,121vbhnvpqh Đ29 K1; 121vbhnvpqh Đ29 K2
+V2_DEV_POS_061,positive,G1_hngd_hotich,Dev1/Dev3,needs_edit,ANSWER_INCOMPLETE,reference_answer,"Câu hỏi hỏi 'những loại nghĩa vụ nào' nhưng câu trả lời chỉ nêu Khoản 1–2 Điều 37, bỏ Khoản 3–6 (nghĩa vụ từ chiếm hữu, sử dụng, định đoạt tài sản chung; từ việc dùng tài sản riêng để duy trì, phát triển tài sản chung; bồi thường do con gây ra; nghĩa vụ khác theo luật)."
+V2_DEV_POS_063,positive,G1_hngd_hotich,Dev1/Dev3,suggestion,,,Câu hỏi ghép hai văn bản khá gượng (nguyên tắc Điều 29 với phạm vi điều chỉnh của TTLT); chấp nhận được cho multi_doc_synthesis.
+V2_DEV_POS_063,positive,G1_hngd_hotich,Dev1/Dev3,clause_refine,,gold_citations,121vbhnvpqh Đ29 K1
+V2_DEV_POS_064,positive,G1_hngd_hotich,Dev1/Dev3,suggestion,,,"Câu trả lời nên trả lời thẳng vế thứ hai: TTLT 01/2016 không trực tiếp hướng dẫn quan hệ tài sản của nam nữ chung sống không đăng ký kết hôn (Điều 1 chỉ hướng dẫn các điều 11, 50 và 59)."
+V2_DEV_POS_065,positive,G1_hngd_hotich,Dev1/Dev3,suggestion,,,"Chi tiết 'xây thêm tầng 3' khớp bản án (thêm tum tầng 3); 'đứng tên hộ' là 'hộ ông Phạm Gia Nam' (hộ gia đình), không phải đứng tên thay — nên viết rõ để tránh hiểu nhầm."
+V2_DEV_POS_067,positive,G1_hngd_hotich,Dev1/Dev3,suggestion,,,Điều 35 Khoản 2 (định đoạt bất động sản là tài sản chung phải có thỏa thuận bằng văn bản) sát hơn Điều 29 Khoản 1; cân nhắc bổ sung 121vbhnvpqh Điều 35 Khoản 2.
+V2_DEV_POS_069,positive,G1_hngd_hotich,Dev1/Dev3,suggestion,,,Án lệ 80/2025 viện dẫn Điều 35 Luật HNGĐ (trường hợp phải có sự đồng ý của vợ chồng); cân nhắc bổ sung 121vbhnvpqh Điều 35.
+V2_DEV_POS_070,positive,G1_hngd_hotich,Dev1/Dev3,needs_edit,ANSWER_INACCURATE,reference_answer,"(1) 'Vợ chồng chỉ cùng chịu nghĩa vụ chung phát sinh từ...' sai: Điều 37 liệt kê 6 loại nghĩa vụ chung, câu trả lời chỉ nêu 3 và dùng 'chỉ'. (2) 'Cá nhân người chồng phải có trách nhiệm hoàn trả' là suy diễn không có trong Án lệ 80/2025; án lệ chỉ xác định việc tặng cho không cần sự đồng ý của vợ và người tặng cho đã cầm lại vé phải trả tiền trúng thưởng cho người được tặng cho."
+V2_DEV_POS_071,positive,G1_hngd_hotich,Dev1/Dev3,suggestion,,,"Án lệ 80/2025 dựa trên Điều 35 Luật HNGĐ, không phải Điều 43 Khoản 1 (tài sản riêng); cân nhắc thay hoặc bổ sung 121vbhnvpqh Điều 35."
+V2_DEV_POS_072,positive,G1_hngd_hotich,Dev1/Dev3,suggestion,,,Căn cứ đúng với Án lệ 82/2025 (khoản 3 Điều 27 Luật HNGĐ 2000 và mục b Điều 3 Nghị quyết 02/2000/NQ-HĐTP). Nên nêu thêm giải pháp pháp lý: quyền sử dụng đất do một bên nhận chuyển nhượng trước khi đăng ký kết hôn được xác định là tài sản chung.
+V2_DEV_POS_073,positive,G1_hngd_hotich,Dev1/Dev3,suggestion,,,Như câu 072: nên nêu giải pháp pháp lý của Án lệ 82/2025 thay vì chỉ nêu căn cứ lịch sử.
+V2_DEV_POS_074,positive,G1_hngd_hotich,Dev1/Dev3,needs_edit,"QUESTION_PREMISE,CITATION_IRRELEVANT","gold_citations,question,reasoning_type,reference_answer","Điều 9 TTLT 01/2016 chỉ về việc giải thích, sửa đổi chính Thông tư liên tịch; TTLT không hướng dẫn Điều 37 Luật HNGĐ (chỉ các điều 11, 50, 59). Câu hỏi và câu trả lời gán cơ chế phản ánh của TTLT cho 'quy định về nghĩa vụ chung về tài sản', sai tiền đề. Đề xuất bỏ Điều 37 và hỏi riêng về TTLT; khi đó reasoning_type không còn là multi_doc_synthesis — nếu cần giữ phân bố thì thay câu khác. Đã đổi reasoning_type sang single_doc_lookup (quota Dev vẫn đạt)."
+V2_DEV_POS_075,positive,G1_hngd_hotich,Dev1/Dev3,suggestion,,,"Ghép TTLT Điều 6 (thỏa thuận vô hiệu) với Án lệ 03/2016 khá gượng: vụ án xảy ra theo Luật HNGĐ 1986, không có thỏa thuận chế độ tài sản. Kết luận vẫn đúng với án lệ."
+V2_DEV_POS_076,positive,G1_hngd_hotich,Dev1/Dev3,suggestion,,,"Ghép TTLT Điều 6 với Án lệ 04/2016 khá gượng (vụ án theo Luật HNGĐ 1986, không có thỏa thuận chế độ tài sản); kết luận vẫn đúng với án lệ."
+V2_DEV_POS_078,positive,G1_hngd_hotich,Dev1/Dev3,needs_edit,"CITATION_IRRELEVANT,ANSWER_INACCURATE","gold_citations,question,reference_answer","Vụ án của Án lệ 80/2025 là tranh chấp hợp đồng tặng cho giữa người lao động và ông T, không phải giải quyết tài sản vợ chồng khi ly hôn, nên TTLT 01/2016 Điều 1 không liên quan; câu trả lời mở đầu bằng 'Bên cạnh các quy định hướng dẫn giải quyết tài sản vợ chồng khi ly hôn' là gán ghép. Án lệ dựa vào Điều 35 Luật HNGĐ (các trường hợp định đoạt tài sản chung phải có thỏa thuận bằng văn bản)."
+V2_DEV_POS_079,positive,G1_hngd_hotich,Dev1/Dev3,suggestion,,,Như câu 072: nên nêu giải pháp pháp lý của Án lệ 82/2025 (quyền sử dụng đất do một bên nhận chuyển nhượng trước khi đăng ký kết hôn là tài sản chung).
+V2_DEV_POS_081,positive,G1_hngd_hotich,Dev1/Dev3,suggestion,,,"Có thể nêu căn cứ Điều 35 Khoản 2 Luật HNGĐ: định đoạt bất động sản là tài sản chung phải có thỏa thuận bằng văn bản, còn tờ vé số không thuộc trường hợp này."
+V2_DEV_POS_082,positive,G1_hngd_hotich,Dev2/Dev4,corpus_note,,,401vbhnbtp Điều 7: chunk Khoản 1 chứa cả Khoản 2.
+V2_DEV_POS_083,positive,G1_hngd_hotich,Dev2/Dev4,suggestion,,,"Câu trả lời thêm 'và các thông tin liên quan' (không có trong văn bản) và bỏ bước báo cáo Thủ trưởng ký, đóng dấu xác nhận; nên sửa cho sát Khoản 1."
+V2_DEV_POS_083,positive,G1_hngd_hotich,Dev2/Dev4,corpus_note,,,401vbhnbtp Điều 13: chunk Khoản 1 chứa cả Khoản 2.
+V2_DEV_POS_084,positive,G1_hngd_hotich,Dev2/Dev4,suggestion,,,"Có thể thêm: văn bản hướng dẫn phải có chữ ký, ghi rõ họ, tên người tiếp nhận."
+V2_DEV_POS_084,positive,G1_hngd_hotich,Dev2/Dev4,corpus_note,,,3884vbhnbtp Điều 3: dấu chú thích '2.[2]' làm chunk Khoản 1 chứa cả Khoản 2–3.
+V2_DEV_POS_087,positive,G1_hngd_hotich,Dev2/Dev4,needs_edit,ANSWER_INACCURATE,reference_answer,"Phần 'Nơi chết' sai: Khoản 2 Điều 34 chỉ ghi tên cơ sở y tế và địa danh nơi có trụ sở cơ sở y tế khi chết tại cơ sở y tế; các trường hợp khác (chết trên phương tiện giao thông, do tai nạn, tại trại giam, tại trụ sở cơ quan hoặc không xác định được nơi chết) ghi địa danh hành chính nơi người đó chết hoặc nơi phát hiện thi thể. Câu trả lời gộp thành 'tên cơ sở y tế và địa danh nơi xảy ra sự kiện'. Lưu ý thời điểm: văn bản trong kho vẫn ghi 'đủ 3 cấp (xã, huyện, tỉnh)' dù từ 01/7/2025 chính quyền địa phương còn 2 cấp; cần Dev xác nhận có văn bản sửa đổi sau 2024 hay không."
+V2_DEV_POS_087,positive,G1_hngd_hotich,Dev2/Dev4,clause_refine,,gold_citations,3884vbhnbtp Đ34 K1; 3884vbhnbtp Đ34 K2
+V2_DEV_POS_091,positive,G1_hngd_hotich,Dev2/Dev4,needs_edit,"ANSWER_INCOMPLETE,TEMPORAL","as_of_date,reference_answer","(1) Câu hỏi hỏi 'gồm những giấy tờ cơ bản nào' nhưng câu trả lời chỉ nêu Tờ khai và Giấy chứng sinh rồi gộp 'các giấy tờ liên quan khác'; Điều 6 liệt kê 5 loại. (2) Điều 6 còn yêu cầu Phiếu báo thay đổi hộ khẩu và Sổ hộ khẩu, đã bị bỏ từ 01/01/2023 theo Luật Cư trú 2020; từ 2024 việc liên thông thực hiện điện tử theo Nghị định 63/2024/NĐ-CP (có trong kho, sửa đổi bởi Nghị định 301/2026/NĐ-CP). Nghị định 63/2024 không bãi bỏ TTLT 05/2015 nên văn bản vẫn còn trong kho, nhưng với as_of 2026-12-01 câu hỏi dễ dẫn hệ thống trả lời theo quy định đã lỗi thời. Đề xuất: hoặc đặt as_of_date trước 2023 và trả lời đủ 5 loại giấy tờ, hoặc đổi câu hỏi sang Nghị định 63/2024."
+V2_DEV_POS_092,positive,G1_hngd_hotich,Dev2/Dev4,needs_edit,ANSWER_INCOMPLETE,reference_answer,Câu hỏi nhấn vào trường hợp tiếp nhận sau 15 giờ nhưng câu trả lời chỉ nói 'giải quyết tiếp theo quy định'; Khoản 1 Điều 10 ghi rõ 'giải quyết trong ngày làm việc tiếp theo'. Lưu ý thời điểm như câu 091.
+V2_DEV_POS_093,positive,G1_hngd_hotich,Dev2/Dev4,corpus_note,,,TTLT 05/2015 không có ngày hết hiệu lực trong kho nhưng cơ chế đã được thay bằng liên thông điện tử theo Nghị định 63/2024; xem câu 091.
+V2_DEV_POS_094,positive,G1_hngd_hotich,Dev2/Dev4,corpus_note,,,"Thông tư 281/2016/TT-BTC còn ghi 'Cục Hộ tịch, Quốc tịch, Chứng thực' và 'Ủy ban nhân dân cấp huyện', không còn sau sắp xếp bộ máy 2025; kho không có văn bản thay thế. Dev kiểm tra Thông tư này còn hiệu lực ở 2026-12-01 hay không."
+V2_DEV_POS_095,positive,G1_hngd_hotich,Dev2/Dev4,corpus_note,,,"Như câu 094: câu hỏi dùng 'hiện hành', cần xác nhận mức phí 2016 vẫn còn áp dụng ở 2026-12-01."
+V2_DEV_POS_097,positive,G1_hngd_hotich,Dev2/Dev4,suggestion,,,Bỏ 'và các dữ liệu hộ tịch tương ứng khác' vì Khoản 1 không có cụm này.
+V2_DEV_POS_099,positive,G1_hngd_hotich,Dev2/Dev5,clause_refine,,gold_citations,410vbhnbtp Đ3 K1; 3845vbhnbtp Đ3 K1
+V2_DEV_POS_100,positive,G1_hngd_hotich,Dev2/Dev5,suggestion,,,"Câu hỏi nêu trẻ ở xã khác, đúng trường hợp Khoản 2 Điều 8 (UBND xã nơi nhận hồ sơ đề nghị UBND xã nơi trẻ thường trú cử công chức phối hợp hoặc trực tiếp lấy ý kiến trong 08 ngày làm việc); nên bổ sung."
+V2_DEV_POS_100,positive,G1_hngd_hotich,Dev2/Dev5,clause_refine,,gold_citations,410vbhnbtp Đ8 K1; 410vbhnbtp Đ8 K2; 3845vbhnbtp Đ7 K1
+V2_DEV_POS_101,positive,G1_hngd_hotich,Dev2/Dev5,suggestion,,,"Người hỏi là cơ sở nuôi dưỡng; Khoản 4 Điều 4 (người có yêu cầu tự in mẫu Đơn, Tờ khai, Báo cáo) sát hơn Khoản 1 (cơ quan đăng ký tự in)."
+V2_DEV_POS_101,positive,G1_hngd_hotich,Dev2/Dev5,clause_refine,,gold_citations,410vbhnbtp Đ14 K1; 3845vbhnbtp Đ4 K1; 3845vbhnbtp Đ4 K4
+V2_DEV_POS_102,positive,G1_hngd_hotich,Dev2/Dev5,clause_refine,,gold_citations,410vbhnbtp Đ20 K1; tvpl:113932 Đ1 K1
+V2_DEV_POS_103,positive,G1_hngd_hotich,Dev2/Dev5,needs_edit,ANSWER_INCOMPLETE,reference_answer,"Vế thứ hai hỏi cán bộ ghi sổ 'phải tuân thủ yêu cầu gì' nhưng câu trả lời chỉ nói Điều 5 'quy định yêu cầu và cách ghi', không nêu yêu cầu nào."
+V2_DEV_POS_103,positive,G1_hngd_hotich,Dev2/Dev5,clause_refine,,gold_citations,410vbhnbtp Đ25 K1; 3845vbhnbtp Đ5 K1
+V2_DEV_POS_104,positive,G1_hngd_hotich,Dev2/Dev5,clause_refine,,gold_citations,410vbhnbtp Đ30 K1
+V2_DEV_POS_105,positive,G1_hngd_hotich,Dev2/Dev5,clause_refine,,gold_citations,410vbhnbtp Đ36 K1
+V2_DEV_POS_106,positive,G1_hngd_hotich,Dev2/Dev5,clause_refine,,gold_citations,410vbhnbtp Đ49 K1
+V2_DEV_POS_107,positive,G1_hngd_hotich,Dev2/Dev5,needs_edit,"CITATION_REPEALED,ANSWER_INACCURATE","gold_citations,question,reasoning_type,reference_answer","Điều 11 VBHN 410/VBHN-BTP trong kho là '(được bãi bỏ)'. Câu trả lời vẫn khẳng định 'Theo Điều 11, Bộ Tài chính hướng dẫn lập dự toán...' với as_of 2026-12-01, tức trích một điều đã bị bãi bỏ như còn hiệu lực. Đề xuất bỏ vế thứ nhất và hỏi riêng phạm vi điều chỉnh của VBHN 3845; khi đó reasoning_type không còn là multi_doc_synthesis — nếu cần giữ phân bố thì thay câu khác. Đã đổi reasoning_type sang single_doc_lookup (quota Dev vẫn đạt)."
+V2_DEV_POS_110,positive,G1_hngd_hotich,Dev2/Dev5,clause_refine,,gold_citations,3845vbhnbtp Đ9 K1
+V2_DEV_POS_111,positive,G1_hngd_hotich,Dev2/Dev5,clause_refine,,gold_citations,410vbhnbtp Đ25 K1
+V2_DEV_POS_112,positive,G1_hngd_hotich,Dev2/Dev5,clause_refine,,gold_citations,tvpl:113932 Đ10 K1; 410vbhnbtp Đ20 K1
+V2_DEV_POS_113,positive,G1_hngd_hotich,Dev2/Dev5,clause_refine,,gold_citations,tvpl:113932 Đ13 K1; tvpl:113932 Đ13 K2; 3845vbhnbtp Đ3 K1 đc
+V2_DEV_POS_114,positive,G1_hngd_hotich,Dev2/Dev5,needs_edit,"ANSWER_UNSUPPORTED,CITATION_MISMATCH",reference_answer,"Vế Pháp dựa vào 'Điều 2 Quyết định 120/2000/QĐ-CTN' (Bộ Ngoại giao làm thủ tục phê chuẩn), nhưng kho không có văn bản Quyết định này; Gold lại dẫn Điều 2 Hiệp định, quy định cơ quan Trung ương phía Việt Nam là Bộ Tư pháp, không nhắc Bộ Ngoại giao. Câu trả lời không khớp với trích dẫn và hệ thống không thể tìm thấy căn cứ trong kho."
+V2_DEV_POS_115,positive,G1_hngd_hotich,Dev2/Dev5,clause_refine,,gold_citations,tvpl:113932 Đ19 K1
+V2_DEV_POS_116,positive,G1_hngd_hotich,Dev2/Dev5,needs_edit,ANSWER_INCOMPLETE,reference_answer,"Như câu 103: câu hỏi hỏi việc ghi sổ 'phải bảo đảm yêu cầu gì' nhưng câu trả lời không nêu yêu cầu. Ngoài ra Khoản 2 Điều 30 dẫn thẩm quyền, thủ tục ghi sổ theo pháp luật hộ tịch, nên nêu."
+V2_DEV_POS_116,positive,G1_hngd_hotich,Dev2/Dev5,clause_refine,,gold_citations,410vbhnbtp Đ30 K1; 410vbhnbtp Đ30 K2; 3845vbhnbtp Đ5 K1
+V2_DEV_POS_125,positive,G1_hngd_hotich,Dev3/Dev1,suggestion,,,"Có thể nêu thêm: nếu con nuôi chưa thành niên thì cha mẹ đẻ, người đỡ đầu, Viện kiểm sát và các đoàn thể cũng có quyền yêu cầu."
+V2_DEV_POS_127,positive,G1_hngd_hotich,Dev3/Dev1,suggestion,,,"Có thể nêu thêm: Tòa án có thể rút ngắn thời hạn nếu người đó đã sửa chữa, và người đó vẫn phải đóng góp phí tổn nuôi dạy con."
+V2_DEV_POS_135,positive,G1_hngd_hotich,Dev3/Dev1,suggestion,,,Tình tiết 'năm 2021 ông B chết' khác vụ án gốc (ông T1 chết năm 2003) nhưng là biến thể hợp lệ; kết luận khớp đoạn [3] nội dung Án lệ 41/2021.
+V2_DEV_POS_138,positive,G1_hngd_hotich,Dev4/Dev2,suggestion,,,"Khoản 2 Điều 3 nói thầy thuốc 'cần hỏi sàng lọc', sát hơn 'cũng phải chú ý phát hiện'."
+V2_DEV_POS_138,positive,G1_hngd_hotich,Dev4/Dev2,clause_refine,,gold_citations,212016qdttg Đ6 K1; 212016qdttg Đ6 K3; 242017ttbyt Đ3 K1; 242017ttbyt Đ3 K2
+V2_DEV_POS_139,positive,G1_hngd_hotich,Dev4/Dev2,needs_edit,ANSWER_INACCURATE,reference_answer,"Ngoại lệ là ý chính của câu hỏi nhưng bị diễn đạt sai: Khoản 1 Điều 4 cho phép phỏng vấn 'sau khi người bệnh đã được điều trị ổn định', không phải 'khi người bệnh đã được cấp cứu'."
+V2_DEV_POS_139,positive,G1_hngd_hotich,Dev4/Dev2,clause_refine,,gold_citations,242017ttbyt Đ4 K1
+V2_DEV_POS_140,positive,G1_hngd_hotich,Dev4/Dev2,suggestion,,,Có thể nêu thêm Khoản 2: người đứng đầu cơ sở trình báo cơ quan công an nơi gần nhất hoặc nơi người bệnh cư trú.
+V2_DEV_POS_140,positive,G1_hngd_hotich,Dev4/Dev2,clause_refine,,gold_citations,242017ttbyt Đ8 K1
+V2_DEV_POS_141,positive,G1_hngd_hotich,Dev4/Dev2,corpus_note,,,242017ttbyt Điều 6: văn bản trong kho nhảy từ Khoản 1 sang Khoản 3 (thiếu Khoản 2).
+V2_DEV_POS_143,positive,G1_hngd_hotich,Dev4/Dev2,corpus_note,,,242017ttbyt: văn bản có hai 'Điều 16' (Trách nhiệm tổ chức thực hiện; Hiệu lực thi hành); kho gộp cả hai vào một article 16.
+V2_DEV_POS_148,positive,G1_hngd_hotich,Dev4/Dev2,clause_refine,,gold_citations,1442021ndcp Đ55 K1 đa
+V2_DEV_POS_149,positive,G1_hngd_hotich,Dev4/Dev2,clause_refine,,gold_citations,1442021ndcp Đ65 K1 đa; 1442021ndcp Đ65 K1 đb
+V2_DEV_POS_150,positive,G1_hngd_hotich,Dev4/Dev2,clause_refine,,gold_citations,1442021ndcp Đ3 K1; 1442021ndcp Đ55 K1
+V2_DEV_POS_151,positive,G1_hngd_hotich,Dev4/Dev2,clause_refine,,gold_citations,6545vbhnbtp Đ40 K1; 6545vbhnbtp Đ83 K1
+V2_DEV_POS_152,positive,G1_hngd_hotich,Dev4/Dev2,clause_refine,,gold_citations,6545vbhnbtp Đ61 K1; 6545vbhnbtp Đ61 K2 đa
+V2_DEV_POS_153,positive,G1_hngd_hotich,Dev4/Dev2,clause_refine,,gold_citations,6545vbhnbtp Đ2 K1; 6545vbhnbtp Đ83 K1
+V2_DEV_POS_155,positive,G2_hanh_chinh_tu_phap,Dev3/Dev4,clause_refine,,gold_citations,53vbhnvpqh Đ11 K1
+V2_DEV_POS_156,positive,G2_hanh_chinh_tu_phap,Dev3/Dev4,clause_refine,,gold_citations,53vbhnvpqh Đ16 K1
+V2_DEV_POS_157,positive,G2_hanh_chinh_tu_phap,Dev3/Dev4,clause_refine,,gold_citations,53vbhnvpqh Đ21 K1
+V2_DEV_POS_158,positive,G2_hanh_chinh_tu_phap,Dev3/Dev4,clause_refine,,gold_citations,53vbhnvpqh Đ27 K2 đa
+V2_DEV_POS_159,positive,G2_hanh_chinh_tu_phap,Dev3/Dev4,clause_refine,,gold_citations,53vbhnvpqh Đ37 K2
+V2_DEV_POS_163,positive,G2_hanh_chinh_tu_phap,Dev3/Dev4,clause_refine,,gold_citations,1912025ndcp Đ27 K1
+V2_DEV_POS_165,positive,G2_hanh_chinh_tu_phap,Dev3/Dev4,clause_refine,,gold_citations,1912025ndcp Đ10 K1 đa
+V2_DEV_POS_166,positive,G2_hanh_chinh_tu_phap,Dev3/Dev4,clause_refine,,gold_citations,1912025ndcp Đ35 K1 đa
+V2_DEV_POS_169,positive,G2_hanh_chinh_tu_phap,Dev3/Dev4,clause_refine,,gold_citations,122025ttbtp Đ6 K1
+V2_DEV_POS_170,positive,G2_hanh_chinh_tu_phap,Dev3/Dev4,clause_refine,,gold_citations,122025ttbtp Đ9 K1
+V2_DEV_POS_171,positive,G2_hanh_chinh_tu_phap,Dev3/Dev4,suggestion,,,"Có thể nêu thêm: người làm công tác quốc tịch ký, ghi rõ họ tên và báo cáo người đứng đầu cơ quan ký xác nhận, đóng dấu."
+V2_DEV_POS_171,positive,G2_hanh_chinh_tu_phap,Dev3/Dev4,clause_refine,,gold_citations,122025ttbtp Đ10 K1
+V2_DEV_POS_172,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,109vbhnvpqh Đ68 K2; 1042025ndcp Đ59 K1
+V2_DEV_POS_173,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,109vbhnvpqh Đ44 K1; 1042025ndcp Đ45 K1
+V2_DEV_POS_174,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,109vbhnvpqh Đ19 K2; 1042025ndcp Đ9 K1
+V2_DEV_POS_175,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,109vbhnvpqh Đ11 K1; 052025ttbtp Đ4 K1 đa
+V2_DEV_POS_175,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,corpus_note,,,"Khoản 6 Điều 11 VBHN 109 giao công nhận tương đương cho Chủ tịch UBND cấp tỉnh, còn Khoản 3 Điều 4 Thông tư 05/2025 vẫn ghi Bộ trưởng Bộ Tư pháp quyết định; câu hỏi không chạm vào điểm này nhưng cần lưu ý nếu viết câu về thẩm quyền."
+V2_DEV_POS_176,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,109vbhnvpqh Đ52 K1; 109vbhnvpqh Đ52 K2; 052025ttbtp Đ19 K1
+V2_DEV_POS_177,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,109vbhnvpqh Đ19 K1; 052025ttbtp Đ22 K1
+V2_DEV_POS_178,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,109vbhnvpqh Đ35 K2; 61vbhnbtc Đ5 K1
+V2_DEV_POS_179,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,109vbhnvpqh Đ60 K1; 109vbhnvpqh Đ60 K2 đa; 61vbhnbtc Đ3 K2
+V2_DEV_POS_180,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,suggestion,,,Nên nêu Khoản 2 Điều 44: Chính phủ sẽ quy định lộ trình công chứng bất động sản trên phạm vi toàn quốc khi cơ sở dữ liệu công chứng vận hành.
+V2_DEV_POS_180,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,109vbhnvpqh Đ44 K1; 61vbhnbtc Đ3 K2
+V2_DEV_POS_181,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,1042025ndcp Đ52 K2; 052025ttbtp Đ19 K1
+V2_DEV_POS_182,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,1042025ndcp Đ38 K2; 052025ttbtp Đ7 K1 đa
+V2_DEV_POS_183,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,1042025ndcp Đ16 K1; 052025ttbtp Đ22 K1
+V2_DEV_POS_184,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,1042025ndcp Đ30 K1; 61vbhnbtc Đ3 K2
+V2_DEV_POS_185,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,suggestion,,,Vế phí thẩm định khá gượng: hợp nhất văn phòng không phải thủ tục thẩm định điều kiện hoạt động; phí này gắn với đăng ký hoạt động của văn phòng hợp nhất (Khoản 3 Điều 23). Nên nói rõ hoặc bỏ vế này.
+V2_DEV_POS_185,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,1042025ndcp Đ23 K1 đa; 61vbhnbtc Đ1 K1
+V2_DEV_POS_186,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,1042025ndcp Đ9 K1; 61vbhnbtc Đ3 K2
+V2_DEV_POS_187,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,052025ttbtp Đ13 K2; 61vbhnbtc Đ1 K1
+V2_DEV_POS_188,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,052025ttbtp Đ25 K1; 61vbhnbtc Đ3 K3
+V2_DEV_POS_189,positive,G2_hanh_chinh_tu_phap,Dev4/Dev5,clause_refine,,gold_citations,052025ttbtp Đ19 K2; 61vbhnbtc Đ3 K1
+V2_DEV_POS_190,positive,G2_hanh_chinh_tu_phap,Dev5/Dev1,clause_refine,,gold_citations,753vbhnbtp Đ3 K1
+V2_DEV_POS_191,positive,G2_hanh_chinh_tu_phap,Dev5/Dev1,clause_refine,,gold_citations,753vbhnbtp Đ8 K1
+V2_DEV_POS_192,positive,G2_hanh_chinh_tu_phap,Dev5/Dev1,suggestion,,,"Người hỏi định 'dùng tiếp sổ sang năm'; Khoản 2 cho phép dùng tiếp sổ cho năm sau nhưng số thứ tự phải bắt đầu lại từ 01. Nên nêu, và nêu việc người ký chứng thực xác nhận, ký, đóng dấu khi khóa sổ."
+V2_DEV_POS_192,positive,G2_hanh_chinh_tu_phap,Dev5/Dev1,clause_refine,,gold_citations,753vbhnbtp Đ13 K1; 753vbhnbtp Đ13 K2
+V2_DEV_POS_193,positive,G2_hanh_chinh_tu_phap,Dev5/Dev1,clause_refine,,gold_citations,753vbhnbtp Đ30 K1
+V2_DEV_POS_195,positive,G2_hanh_chinh_tu_phap,Dev5/Dev1,clause_refine,,gold_citations,012020ttbtp Đ4 K1
+V2_DEV_POS_196,positive,G2_hanh_chinh_tu_phap,Dev5/Dev1,clause_refine,,gold_citations,012020ttbtp Đ7 K1
+V2_DEV_POS_197,positive,G2_hanh_chinh_tu_phap,Dev5/Dev1,suggestion,,,"Nêu đủ: bản dịch không phải công chứng hoặc chứng thực chữ ký người dịch, nhưng người yêu cầu chứng thực chịu trách nhiệm về tính chính xác của bản dịch."
+V2_DEV_POS_198,positive,G2_hanh_chinh_tu_phap,Dev5/Dev1,clause_refine,,gold_citations,012020ttbtp Đ18 K1
+V2_DEV_POS_199,positive,G2_hanh_chinh_tu_phap,Dev5/Dev1,clause_refine,,gold_citations,012020ttbtp Đ9 K1
+V2_DEV_POS_204,positive,G2_hanh_chinh_tu_phap,Dev5/Dev1,clause_refine,,gold_citations,2262016ttbtc Đ7 K1
+V2_DEV_POS_206,positive,G2_hanh_chinh_tu_phap,Dev1/Dev2,clause_refine,,gold_citations,532014qh13 Đ37 K1; 532014qh13 Đ37 K2
+V2_DEV_POS_209,positive,G2_hanh_chinh_tu_phap,Dev1/Dev2,clause_refine,,gold_citations,462024qh15 Đ10 K1; 462024qh15 Đ10 K3
+V2_DEV_POS_210,positive,G2_hanh_chinh_tu_phap,Dev1/Dev2,clause_refine,,gold_citations,462024qh15 Đ52 K1; 462024qh15 Đ52 K2
+V2_DEV_POS_211,positive,G2_hanh_chinh_tu_phap,Dev1/Dev2,clause_refine,,gold_citations,462024qh15 Đ60 K2 đa
+V2_DEV_POS_212,positive,G2_hanh_chinh_tu_phap,Dev1/Dev2,suggestion,,,"Câu trả lời ghi căn cứ là 'Luật Công chứng số 46/2024/QH15' trong khi Gold dẫn VBHN 109 (bản hợp nhất có hiệu lực từ 19/5/2026); nên ghi theo văn bản hợp nhất cho khớp as_of. Ý về bảo quản chặt chẽ thuộc Khoản 1, không thuộc trích dẫn."
+V2_DEV_POS_217,positive,G2_hanh_chinh_tu_phap,Dev1/Dev2,corpus_note,,,"1912025ndcp Điều 6: kho mất câu dẫn của Điều (cơ chế một cửa, một cửa liên thông, khoản 7 Điều 39 Luật Quốc tịch); câu trả lời dựa vào câu dẫn này nên hệ thống không thể tìm thấy căn cứ. Cần sửa bộ tách hoặc viết lại câu trả lời theo Khoản 1–3."
+V2_DEV_POS_222,positive,G2_hanh_chinh_tu_phap,Dev2/Dev3,corpus_note,,,"Thông tư 02/2020/TT-TANDTC còn ghi 'Tòa án nhân dân cấp huyện', cấp tòa đã thay bằng Tòa án nhân dân khu vực từ 01/7/2025; câu hỏi với as_of 2026-12-01 giả định cấp tòa không còn. Dev kiểm tra Thông tư đã được sửa đổi hay chưa."
+V2_DEV_POS_223,positive,G2_hanh_chinh_tu_phap,Dev2/Dev3,corpus_note,,,Như câu 222 ('Tòa án nhân dân hai cấp thuộc tỉnh').
+V2_DEV_POS_231,positive,G2_hanh_chinh_tu_phap,Dev2/Dev3,clause_refine,,gold_citations,012014nqltcpubtmttqvn Đ13 K1; 012014nqltcpubtmttqvn Đ13 K2
+V2_DEV_POS_234,positive,G3_dan_su_lien_quan,Dev5/Dev2,clause_refine,,gold_citations,09vbhnvpqh Đ27 K1; 09vbhnvpqh Đ27 K2
+V2_DEV_POS_235,positive,G3_dan_su_lien_quan,Dev5/Dev2,clause_refine,,gold_citations,09vbhnvpqh Đ6 K1; 09vbhnvpqh Đ6 K2
+V2_DEV_POS_237,positive,G3_dan_su_lien_quan,Dev5/Dev2,suggestion,,,Có thể thêm: văn bản yêu cầu phải có cam đoan chịu trách nhiệm khi sử dụng thông tin.
+V2_DEV_POS_237,positive,G3_dan_su_lien_quan,Dev5/Dev2,corpus_note,,,"Nghị định 70/2024 trong kho còn ghi 'Công an cấp huyện', cấp này không còn từ 01/3/2025; Dev kiểm tra Nghị định đã được sửa đổi hay chưa (áp dụng cho câu 237, 238)."
+V2_DEV_POS_238,positive,G3_dan_su_lien_quan,Dev5/Dev2,corpus_note,,,Như câu 237 ('Công an cấp huyện').
+V2_DEV_POS_239,positive,G3_dan_su_lien_quan,Dev5/Dev2,needs_edit,ANSWER_INACCURATE,reference_answer,"Mốc 30 ngày ở điểm a Khoản 1 Điều 34 là thời hạn Bộ Tư pháp (hoặc Sở Tư pháp) gửi thông báo cho cơ quan quản lý căn cước của Bộ Công an, không phải thời hạn thu hồi; việc thu hồi, hủy giá trị sử dụng giấy chứng nhận căn cước làm trong 03 ngày làm việc kể từ ngày nhận thông báo (điểm b). Câu trả lời gộp hai bước thành 'thủ tục thu hồi trong 30 ngày'."
+V2_DEV_POS_239,positive,G3_dan_su_lien_quan,Dev5/Dev2,clause_refine,,gold_citations,702024ndcp Đ34 K1 đa; 702024ndcp Đ34 K1 đb
+V2_DEV_POS_243,positive,G3_dan_su_lien_quan,Dev5/Dev2,suggestion,,,"Vế 'bảo đảm kết nối với Cơ sở dữ liệu quốc gia về dân cư...' lấy từ Khoản 2 Điều 12, không thuộc trích dẫn Khoản 1; nên bỏ vế này hoặc thêm Khoản 2 vào gold_citations."
+V2_DEV_POS_244,positive,G3_dan_su_lien_quan,Dev5/Dev2,clause_refine,,gold_citations,1542024ndcp Đ14 K1; 1542024ndcp Đ14 K2
+V2_DEV_POS_245,positive,G3_dan_su_lien_quan,Dev5/Dev2,needs_edit,ANSWER_INCOMPLETE,"gold_citations,reference_answer","Câu hỏi hỏi trường hợp ngoại lệ nào được chấp nhận, nhưng câu trả lời chỉ ghi 'các trường hợp ngoại lệ khác theo quy định'. Khoản 1 dẫn chiếu Khoản 3 Điều 5: người đang bị áp dụng hình phạt cấm cư trú chỉ tạm thời chưa được giải quyết thủ tục đăng ký cư trú tại những nơi bị cấm cư trú, cho đến khi chấp hành xong hoặc có văn bản cho phép của cơ quan đã áp dụng hình phạt."
+V2_DEV_POS_246,positive,G3_dan_su_lien_quan,Dev5/Dev2,needs_edit,ANSWER_INACCURATE,reference_answer,"Danh sách thông tin kết thúc bằng 'nơi thường trú; nơi tạm trú'. Câu trả lời thay 'nơi tạm trú' bằng 'các thông tin liên quan theo quy định', là nội dung không có trong văn bản."
+V2_DEV_POS_247,positive,G3_dan_su_lien_quan,Dev5/Dev2,suggestion,,,"Nêu đủ vế cuối: Thủ trưởng cấp trên trực tiếp xem xét, ra quyết định hủy bỏ việc đăng ký thường trú hoặc các thủ tục khác về cư trú."
+V2_DEV_POS_249,positive,G3_dan_su_lien_quan,Dev4/Dev3,needs_edit,ANSWER_INCOMPLETE,reference_answer,"Điều 5 Thông tư 14/2020 yêu cầu trẻ em đáp ứng đủ 5 điều kiện; câu trả lời chỉ nêu điều kiện 1 và 2 nhưng vẫn viết 'đáp ứng đủ điều kiện', thiếu hồ sơ (khoản 3, 4 Điều 38 Nghị định 56/2017), sự đồng ý bằng văn bản của cha, mẹ hoặc người giám hộ, và ý kiến của trẻ từ đủ 07 tuổi."
+V2_DEV_POS_249,positive,G3_dan_su_lien_quan,Dev4/Dev3,corpus_note,,,"Thông tư 14/2020 và Nghị định 56/2017 còn ghi Sở Lao động - Thương binh và Xã hội, Ủy ban nhân dân cấp huyện, cơ quan lao động - thương binh và xã hội cấp huyện; các cơ quan này đã sáp nhập hoặc không còn từ 2025. Dev kiểm tra văn bản sửa đổi về phân cấp lĩnh vực trẻ em (áp dụng cho 249, 252)."
+V2_DEV_POS_252,positive,G3_dan_su_lien_quan,Dev4/Dev3,needs_edit,ANSWER_INACCURATE,reference_answer,Câu trả lời viết 'phải bảo đảm 3 điều kiện' nhưng Điều 8 Thông tư 14/2020 có 5 điều kiện; thiếu điều kiện 4 (đã được cơ sở cung cấp dịch vụ bảo vệ trẻ em hoặc người làm công tác bảo vệ trẻ em cấp xã tư vấn theo khoản 3 Điều 7) và điều kiện 5 (được Chủ tịch UBND cấp xã nơi cư trú phê duyệt đủ điều kiện).
+V2_DEV_POS_252,positive,G3_dan_su_lien_quan,Dev4/Dev3,corpus_note,,,Như câu 249 (cơ quan lao động - thương binh và xã hội cấp huyện).
+V2_DEV_POS_253,positive,G3_dan_su_lien_quan,Dev4/Dev3,needs_edit,ANSWER_INCOMPLETE,reference_answer,"Câu hỏi hỏi việc chuyển đổi được thực hiện 'như thế nào'; Khoản 1 Điều 11 Thông tư 14/2020 liệt kê 3 bước (điểm a, b, c) nhưng câu trả lời không nêu bước nào."
+V2_DEV_POS_255,positive,G3_dan_su_lien_quan,Dev4/Dev3,needs_edit,ANSWER_INCOMPLETE,reference_answer,"Điều 8 Nghị định 56/2017 có 4 nhóm trẻ em vi phạm pháp luật; câu trả lời chỉ nêu 2 nhóm và cắt ngắn nhóm 2. Vế Điều 73 cũng thiếu điểm c (xem xét, đánh giá quá trình chấp hành để đề xuất giảm thời hạn hoặc chấm dứt biện pháp)."
+V2_DEV_POS_257,positive,G3_dan_su_lien_quan,Dev4/Dev3,validity_check,,,232010ttbldtbxh
+V2_DEV_POS_258,positive,G3_dan_su_lien_quan,Dev4/Dev3,needs_edit,ANSWER_INACCURATE,reference_answer,"Theo Khoản 1 Điều 26 Nghị định 56/2017, Tổng đài, cơ quan lao động - thương binh và xã hội, cơ quan công an phối hợp xử lý thông tin rồi chuyển ngay đến Ủy ban nhân dân cấp xã nơi xảy ra vụ việc; việc đánh giá nguy cơ ban đầu do cấp xã làm. Câu trả lời viết như thể các cơ quan này tự đánh giá ban đầu và bỏ bước chuyển cho cấp xã."
+V2_DEV_POS_259,positive,G3_dan_su_lien_quan,Dev4/Dev3,needs_edit,ANSWER_INACCURATE,reference_answer,"Như câu 258: các cơ quan ở Khoản 1 Điều 26 Nghị định 56/2017 phối hợp xử lý và chuyển ngay thông tin cho Ủy ban nhân dân cấp xã nơi xảy ra vụ việc để đánh giá nguy cơ ban đầu, không tự đánh giá."
+V2_DEV_POS_259,positive,G3_dan_su_lien_quan,Dev4/Dev3,validity_check,,,232010ttbldtbxh
+V2_DEV_POS_260,positive,G3_dan_su_lien_quan,Dev4/Dev3,validity_check,,,232010ttbldtbxh
+V2_DEV_POS_264,positive,G3_dan_su_lien_quan,Dev4/Dev3,needs_edit,ANSWER_INACCURATE,reference_answer,"Câu hỏi hỏi có 'nghĩa vụ' không. Khoản 1 Điều 52 Nghị định 56/2017 dùng 'Đề nghị Mặt trận Tổ quốc Việt Nam, các tổ chức ... phải lấy ý kiến của trẻ em'; câu trả lời bỏ chữ 'Đề nghị' nên trình bày như nghĩa vụ pháp lý trực tiếp, và bỏ vế hình thức lấy ý kiến theo khoản 2 Điều 74 Luật Trẻ em."
+V2_DEV_POS_265,positive,G3_dan_su_lien_quan,Dev4/Dev3,validity_check,,,232010ttbldtbxh
+V2_DEV_POS_266,positive,G3_dan_su_lien_quan,Dev4/Dev3,needs_edit,ANSWER_INCOMPLETE,reference_answer,Điều 2 Thông tư 14/2020 có 9 bước; câu trả lời chỉ nêu 5 bước đầu mà không nói là danh sách chưa đủ.
+V2_DEV_POS_266,positive,G3_dan_su_lien_quan,Dev4/Dev3,corpus_note,,,"Như câu 249 (Sở Lao động - Thương binh và Xã hội, Ủy ban nhân dân cấp huyện)."
+V2_DEV_POS_268,positive,G3_dan_su_lien_quan,Dev4/Dev3,corpus_note,,,"Câu hỏi nêu đích danh Ủy ban nhân dân cấp huyện và Sở Lao động - Thương binh và Xã hội với as_of 2026-12-01; cả hai không còn từ 2025. Giữ như câu 222 nếu văn bản chưa được sửa, nhưng Dev nên cân nhắc đổi as_of về trước 2025."
+V2_DEV_POS_268,positive,G3_dan_su_lien_quan,Dev4/Dev3,validity_check,,,232010ttbldtbxh
+V2_DEV_POS_269,positive,G3_dan_su_lien_quan,Dev4/Dev3,suggestion,,,Vế 'thực hiện việc theo dõi quá trình trợ giúp' không có trong Khoản 1 Điều 9; bỏ hoặc thêm khoản chứa nội dung này vào trích dẫn.
+V2_DEV_POS_269,positive,G3_dan_su_lien_quan,Dev4/Dev3,validity_check,,,232010ttbldtbxh
+V2_DEV_POS_271,positive,G3_dan_su_lien_quan,Dev4/Dev3,clause_refine,,gold_citations,982026ndcp Đ43 K1; 982026ndcp Đ43 K2
+V2_DEV_POS_273,positive,G3_dan_su_lien_quan,Dev2/Dev1,corpus_note,,,"44lcthdnn8 (Pháp lệnh Thừa kế 1990) dùng cách đánh số '1-', '2-' nên Điều 22 không tách khoản; trích dẫn Đ22 K3 đúng về nội dung nhưng không khớp được ở mức khoản (cùng lỗi với 44lctn)."
+V2_DEV_POS_274,positive,G3_dan_su_lien_quan,Dev2/Dev1,suggestion,,,"Vế (3) dừng ở 'tiền bồi thường...'; nên liệt kê đủ 10 khoản theo thứ tự của Điều 34 (thêm tiền thuế, tiền phạt, nợ của Nhà nước, nợ của công dân, pháp nhân, chi phí bảo quản di sản và chi phí khác)."
+V2_DEV_POS_276,positive,G3_dan_su_lien_quan,Dev2/Dev1,suggestion,,,Thêm 'nếu không có thỏa thuận khác' sau nghĩa vụ đền bù.
+V2_DEV_POS_280,positive,G3_dan_su_lien_quan,Dev2/Dev1,needs_edit,ANSWER_INCOMPLETE,reference_answer,Câu hỏi hỏi trường hợp giảm mức bồi thường; câu trả lời chỉ ghi 'do lỗi vô ý (khi đáp ứng điều kiện theo luật định)' mà không nêu điều kiện của Khoản 2 Điều 605: lỗi vô ý mà gây thiệt hại quá lớn so với khả năng kinh tế trước mắt và lâu dài của người gây thiệt hại.
+V2_DEV_POS_281,positive,G3_dan_su_lien_quan,Dev2/Dev1,needs_edit,ANSWER_INCOMPLETE,reference_answer,"Câu hỏi hỏi thông tin trên mặt trước thẻ; câu trả lời thay quốc tịch, quê quán, nơi thường trú, ngày tháng năm hết hạn bằng 'các thông tin kèm theo'."
+V2_DEV_POS_282,positive,G3_dan_su_lien_quan,Dev2/Dev1,needs_edit,ANSWER_INACCURATE,reference_answer,"Điểm e Khoản 1 Điều 23 là 'Khi công dân có yêu cầu'; câu trả lời viết thành 'trường hợp theo yêu cầu quy định tiếp theo', sai nghĩa."
+V2_DEV_POS_286,positive,G3_dan_su_lien_quan,Dev2/Dev1,clause_refine,,gold_citations,262023qh15 Đ12 K1; 262023qh15 Đ12 K2
+V2_DEV_POS_287,positive,G3_dan_su_lien_quan,Dev2/Dev1,corpus_note,,,"Điều 27 Luật Căn cước 26/2023 (bản gốc, hiệu lực trong kho đến 2026-02-05) còn ghi Công an cấp huyện; Công an cấp huyện đã giải thể từ 01/3/2025, trước as_of 2025-05-15. Câu trả lời đúng theo văn bản đang có hiệu lực nhưng lệch thực tế tổ chức; Dev cân nhắc đổi as_of về trước 01/3/2025 (ví dụ 2025-01-15)."
+V2_DEV_POS_288,positive,G3_dan_su_lien_quan,Dev2/Dev1,suggestion,,,"Điều 7 còn hai hành vi gắn trực tiếp với cấp thẻ và giải quyết thủ tục hành chính: Khoản 5 (không thực hiện thủ tục cấp thẻ căn cước theo khoản 2 Điều 19) và Khoản 10 (yêu cầu công dân xuất trình giấy tờ đã tích hợp vào căn cước điện tử, ứng dụng định danh quốc gia). Nên thêm hoặc ghi rõ đây là các hành vi tiêu biểu."
+V2_DEV_POS_288,positive,G3_dan_su_lien_quan,Dev2/Dev1,clause_refine,,gold_citations,09vbhnvpqh Đ7 K1; 09vbhnvpqh Đ7 K2; 09vbhnvpqh Đ7 K3
+V2_DEV_POS_289,positive,G3_dan_su_lien_quan,Dev3/Dev5,suggestion,,,"Có thể nêu thêm Khoản 2 Điều 3: tập thể (chi họ, nhánh họ, hội đồng gia tộc...) cũng không có quyền khởi kiện."
+V2_DEV_POS_290,positive,G3_dan_su_lien_quan,Dev3/Dev5,suggestion,,,"Bị đơn không phải thành viên dòng họ phải là người 'có quyền, nghĩa vụ liên quan đến tài sản chung của dòng họ'; nên thêm điều kiện này."
+V2_DEV_POS_290,positive,G3_dan_su_lien_quan,Dev3/Dev5,clause_refine,,gold_citations,012020nqhdtp Đ4 K1; 012020nqhdtp Đ4 K2
+V2_DEV_POS_291,positive,G3_dan_su_lien_quan,Dev3/Dev5,needs_edit,ANSWER_INACCURATE,reference_answer,Điều kiện 3 của Điều 6 là việc nhập và giải quyết trong cùng một vụ án 'không ảnh hưởng đến quyền và lợi ích hợp pháp của đương sự'; câu trả lời viết thành 'không ảnh hưởng đến việc giải quyết vụ án theo quy định'.
+V2_DEV_POS_299,positive,G3_dan_su_lien_quan,Dev3/Dev5,suggestion,,,"Án lệ 26/2018 xử trường hợp người để lại di sản chết trước ngày công bố Pháp lệnh Thừa kế 1990; khi đó thời điểm bắt đầu tính thời hiệu là ngày công bố Pháp lệnh (theo khoản 4 Điều 36), không phải thời điểm mở thừa kế. Nên nêu ngoại lệ này cho rõ vai trò của khoản 4 Điều 36."
