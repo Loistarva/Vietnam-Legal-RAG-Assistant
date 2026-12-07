@@ -132,7 +132,7 @@ Không cần khởi động Elasticsearch, Qdrant hay Ollama:
 python scripts/run_rag_cli.py --mock "Nam phải đủ bao nhiêu tuổi thì được kết hôn?"
 
 # Khởi chạy API giả lập (Swagger UI tại http://127.0.0.1:8000/docs)
-$env:LEGAL_RAG_API_KEYS = "local-demo-key-123456"
+$env:LEGAL_RAG_API_KEYS = "<your-api-key>"
 $env:LEGAL_RAG_PIPELINE_MODE = "mock"
 python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
 
@@ -162,7 +162,7 @@ Chế độ live sử dụng Elasticsearch (BM25), Qdrant Server (Dense), Ollama
 ```bash
 curl -X POST http://127.0.0.1:8000/api/v1/ask \
   -H "Content-Type: application/json" \
-  -H "X-API-Key: local-demo-key-123456" \
+  -H "X-API-Key: $LEGAL_RAG_API_KEY" \
   -d '{
     "query": "Nam phải đủ bao nhiêu tuổi thì được kết hôn?",
     "as_of_date": "2026-12-07",
