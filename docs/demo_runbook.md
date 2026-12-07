@@ -11,19 +11,20 @@ trên kho trước bản vá `corpus_20261204_4ae872b21b54`.
 
 Câu demo lấy từ Dev v2. **Không dùng câu Test v2 hoặc Test 30 khi demo** (D-12: tập Test chỉ chạy một lần).
 
-**Thư mục chạy.** Chạy mọi lệnh ở mục 2 và mục 4 tại `D:\AI_PRJ\wt-gd3-w4live` (nhánh
-`feature/gd3-wave4-live-dev`, PR #98) cho tới khi #98 được merge vào `testing`. Repo chính
-`D:\AI_PRJ\Vietnam-Legal-RAG-Assistant` đang ở `testing`, chưa có cấu hình Corpus v3, Router v6 và Prompt v1.4.
-Sau khi #98 merge mới chuyển sang repo chính: `git pull`, rồi chép từ worktree các file không nằm trong git
-(`data/chunking_output_v3/release_20261207/chunks_v3.jsonl`, `data/chunking_output_v3/release_20261207/parents.json`,
-`data/indexes/`), hoặc tải chunk và parent bằng `python scripts/fetch_corpus_v3_staging.py --descriptor
-data/chunking_output_v3/release_20261207/chunks_asset.json`. Collection Qdrant server `vietnam_legal_chunks_0490d2d4744a`
-đã có trong `C:\tools\qdrant\storage`.
-Ghi commit đang chạy (`git rev-parse --short HEAD`) cạnh bảng kết quả ở mục 4.
+**Thư mục chạy.** Chạy mọi lệnh ở mục 2 và mục 4 tại repo chính `D:\AI_PRJ\Vietnam-Legal-RAG-Assistant` trên nhánh
+`main` sau khi `git pull --ff-only` (từ commit `aed2561` trở đi). Các file dữ liệu không nằm trong git cần chuẩn bị
+trước khi chạy API hoặc test (thiếu `chunks_v3.jsonl` / `parents.json` thì khoảng 80 test fail):
+- Tải chunk và parent bằng `python scripts/fetch_corpus_v3_staging.py --descriptor
+  data/chunking_output_v3/release_20261207/chunks_asset.json` (hoặc chép `chunks_v3.jsonl`, `parents.json` từ
+  `D:\AI_PRJ\wt-gd3-w4live\data\chunking_output_v3\release_20261207\`).
+- Chép file metadata của index `vietnam_legal_chunks_0490d2d4744a_metadata.json` vào `data/indexes/` (script tải ở trên
+  chỉ có chunk và parent, và `D:\AI_PRJ\wt-gd3-w4live\data\indexes\` chỉ có metadata kho cũ `4ae872b21b54`; lấy từ
+  `D:\AI_PRJ\wt-corpus-fix\data\indexes\vietnam_legal_chunks_0490d2d4744a_metadata.json`). Thiếu file này API live từ
+  chối khởi động với lỗi `Collection 'vietnam_legal_chunks_0490d2d4744a' không có file metadata`.
 
-Cấu hình tầng cloud (`configs/litellm_config_cloud.yaml`, `configs/litellm_client_cloud.yaml`,
-`deployment/litellm/start_proxy.ps1`) nằm ở PR #100. Cho tới khi #100 merge, chạy proxy tại `D:\AI_PRJ\wt-cloud-tier`
-và trỏ `LEGAL_RAG_LITELLM_CLIENT_CONFIG` tới file trong thư mục đó (mục 2 bước 5).
+Collection Qdrant server `vietnam_legal_chunks_0490d2d4744a` đã có trong `C:\tools\qdrant\storage`. Cấu hình tầng
+cloud (`configs/litellm_config_cloud.yaml`, `configs/litellm_client_cloud.yaml`, `deployment/litellm/start_proxy.ps1`)
+nằm ngay trong repo chính. Ghi commit đang chạy (`git rev-parse --short HEAD`) cạnh bảng kết quả ở mục 4.
 
 ## 1. Trước buổi demo (một ngày trước)
 
@@ -34,8 +35,8 @@ và trỏ `LEGAL_RAG_LITELLM_CLIENT_CONFIG` tới file trong thư mục đó (m�
    `data/chunking_output_v3/release_20261207/chunks_v3.jsonl`; Qdrant server (mục 2 bước 2) có collection này với
    46.915 điểm.
 3. Chạy thử mục 4 đủ 12 câu, ghi lại trạng thái và thời gian vào bảng ở mục 4. Câu nào lệch trạng thái kỳ vọng
-   thì thay bằng câu cùng nhóm, không sửa cấu hình. Chạy cả câu failure case (mục 3 bước 3): câu này chưa chạy lại
-   trên kho vá `corpus_20261207_0490d2d4744a`.
+   thì thay bằng câu cùng nhóm, không sửa cấu hình. Chạy cả câu failure case (mục 3 bước 3): đã chạy lại trên kho vá
+   `corpus_20261207_0490d2d4744a` (07/12, commit `6a30c7a` / cây `aed2561`) và vẫn trả ABSTAIN `LOW_CONFIDENCE` (1,9 s).
 4. Chụp màn hình từng câu thành công để dùng ở mục 6.
 5. Máy demo cần Internet và biến User `GEMINI_API_KEY` (key miễn phí Google AI Studio, `docs/operations/litellm_proxy.md`,
    mục "Tầng cloud"). Gói miễn phí không cam kết hạn mức: câu nào ở bước 3 mất 40–60 giây là Gemini lỗi và proxy đã
@@ -61,14 +62,14 @@ C:\tools\qdrant\qdrant.exe
 C:\tools\ollama\ollama.exe serve
 C:\tools\ollama\ollama.exe run qwen2.5:7b "xin chào"   # nạp model trước: Qwen là tầng dự phòng khi Gemini lỗi
 
-# 4. LiteLLM proxy (Gemini → Qwen 7B → Qwen 3B), tại D:\AI_PRJ\wt-cloud-tier cho tới khi #100 merge
+# 4. LiteLLM proxy (Gemini → Qwen 7B → Qwen 3B), tại thư mục repo
 powershell -NoProfile -File deployment\litellm\start_proxy.ps1 -Config configs\litellm_config_cloud.yaml
 # Chờ khoảng 30 s, tới khi http://127.0.0.1:4000/health/liveliness trả "I'm alive!".
 
 # 5. API (live), tại thư mục repo, venv D:\AI_PRJ\.venv-vlra
 $env:ELASTICSEARCH_URL = "http://localhost:9200"
 $env:QDRANT_URL = "http://127.0.0.1:6333"
-$env:QDRANT_PATH = "data/indexes/qdrant_storage"   # chỉ để đọc file metadata của index
+$env:QDRANT_PATH = "data/indexes/qdrant_storage"   # chỉ để đọc data/indexes/vietnam_legal_chunks_0490d2d4744a_metadata.json
 $env:EMBEDDING_DEVICE = "cpu"   # GPU 4 GB không chứa nổi Qwen + BGE-M3 + reranker (CUDA out of memory)
 $env:LEGAL_RAG_CLARIFICATION_CATALOG = "configs/missing_facts_taxonomy_v1_1.yaml"
 $env:LEGAL_RAG_API_KEYS = "<key demo>"   # mỗi key ≥ 16 ký tự
@@ -78,18 +79,31 @@ $env:LEGAL_RAG_QUERY_PREPARATION = "on"   # cắt lệnh chèn và vế phép t�
 # Ba biến sau đưa /ask qua proxy; không đặt thì API gọi thẳng Qwen (mục 6).
 $env:LEGAL_RAG_LITELLM_URL = "http://127.0.0.1:4000"
 $env:LEGAL_RAG_LITELLM_API_KEY = (Get-Content C:\tools\litellm\master_key.txt -Raw).Trim()
-$env:LEGAL_RAG_LITELLM_CLIENT_CONFIG = "D:\AI_PRJ\wt-cloud-tier\configs\litellm_client_cloud.yaml"   # sau khi #100 merge: configs/litellm_client_cloud.yaml
+$env:LEGAL_RAG_LITELLM_CLIENT_CONFIG = "configs/litellm_client_cloud.yaml"
 # Tóm tắt bản án dùng mặc định trong repo (configs/summarization.yaml, cấu hình Qwen mặc định của gateway) và luôn
 # gọi thẳng Qwen, không qua proxy. Không đặt LEGAL_RAG_SUMMARIZATION_CONFIG / LEGAL_RAG_SUMMARIZATION_MODEL_CONFIG.
 python -m uvicorn api.main:app --host 127.0.0.1 --port 8000
 
-# 6. Giao diện Streamlit
+# 6. Giao diện Streamlit (UI sprint 14, PR #96)
 $env:LEGAL_RAG_API_KEY = "<key demo>"
 $env:LEGAL_RAG_REQUEST_TIMEOUT_SECONDS = "180"
 $env:LEGAL_RAG_SUMMARY_API_URL = "http://127.0.0.1:8000/api/v1/summarize"
 $env:LEGAL_RAG_SUMMARY_TIMEOUT_SECONDS = "960"
 python -m streamlit run frontend/streamlit_app.py
 ```
+
+Giao diện Streamlit (#96):
+- Mở trang đầu (landing) rồi bấm **"Bắt đầu tra cứu ↓"** để vào màn hình làm việc.
+- Thanh bên mục **"Kết nối"**: radio **"Nguồn phản hồi"** (`Demo (mock)` / `API`, **mặc định `Demo (mock)`**) và, khi
+  chọn `API`, radio **"Môi trường API"** (`Local` / `Cloud`). Khi demo phải chọn **`API` → `Local`** trước câu đầu.
+- Thanh bên mục **"Chế độ"** chọn `Hỏi đáp pháp luật` hoặc `Tóm tắt bản án`; mục **"Lịch sử hỏi đáp"** lưu hội thoại
+  riêng cho `Local` và `Cloud`. Nút **"Cuộc trò chuyện mới"** xóa session hiện tại để mở phiên mới; bấm lại một hội
+  thoại cũ ở sidebar sẽ khôi phục cả lịch sử tin nhắn lẫn `session_id`.
+- Biến môi trường UI (`frontend/config.py`, `frontend/components/summary_panel.py`): `LEGAL_RAG_API_URL` hoặc
+  `LEGAL_RAG_LOCAL_API_URL` (mặc định `http://127.0.0.1:8000/api/v1/ask`), `LEGAL_RAG_CLOUD_API_URL` (bỏ trống thì khi
+  chọn `Cloud` UI báo cảnh báo và khóa ô nhập), `LEGAL_RAG_MOCK_URL`, `LEGAL_RAG_API_KEY`,
+  `LEGAL_RAG_REQUEST_TIMEOUT_SECONDS` (mặc định `180`), `LEGAL_RAG_SUMMARY_API_URL`, `LEGAL_RAG_SUMMARY_TIMEOUT_SECONDS`
+  (mặc định `960`). Tab tóm tắt ở môi trường `Local` dùng `LEGAL_RAG_SUMMARY_API_URL`; ở `Cloud` không dùng biến này.
 
 Kiểm tra: `GET http://127.0.0.1:8000/api/v1/health` trả trạng thái các thành phần; Swagger ở `/docs`.
 Bỏ trống `LEGAL_RAG_CLARIFICATION_CATALOG` thì câu hỏi lại chỉ có thông báo chung.
@@ -119,11 +133,15 @@ khôi phục snapshot. Ngày 06/12 bản server trùng bản nhúng trên 72 câ
      "Phân tích lỗi truy hồi").
    - Nếu ép đưa Điều 644 vào bằng chứng, Qwen 7B tính sai suất 2/3 mà Grounding Gate vẫn PASS, vì Gate chỉ kiểm trích
      dẫn, không kiểm phép tính. Vì vậy nhóm giữ ngưỡng và chấp nhận từ chối thay vì trả lời sai.
-4. Tóm tắt bản án: tab tóm tắt, tải `test/fixtures/summarization/short_judgment.txt`; chạy sau phần hỏi đáp để
-   không tranh RAM với câu hỏi. Chạy thử 07/12: `PASS`, 4 lần gọi model, **368 s** cho bản án 376 byte, vì tóm tắt
-   dùng context 32.768 nên Ollama nạp lại Qwen (6,8 GB, 65% trên CPU). Bản án thật dài hơn có thể vượt 960 s. Bấm
-   chạy rồi chuyển sang phần 5 trong lúc chờ; chuẩn bị sẵn ảnh chụp kết quả lượt chạy thử để dùng nếu hết giờ. Sau
-   tóm tắt, câu hỏi đáp đầu tiên lại chậm vì Ollama nạp lại Qwen với context 8.192.
+4. Tóm tắt bản án: ở sidebar chọn **Chế độ → Tóm tắt bản án**, tải `test/fixtures/summarization/short_judgment.txt`;
+   chạy sau phần hỏi đáp để không tranh RAM với câu hỏi. Tóm tắt chạy nền (`_SUMMARY_EXECUTOR`), khóa nút gửi và UI tự
+   cập nhật mỗi giây (`@st.fragment(run_every=1)`) kèm dòng *"Đang tóm tắt và kiểm chứng bản án…"* — **không bấm lại**.
+   Endpoint `/api/v1/summarize` dùng hàng đợi 1 slot (`FairSlots`, không chặn `/api/v1/health`) và giới hạn 5 yêu cầu/phút/IP
+   (vượt ngưỡng trả HTTP 429 `RATE_LIMITED` + `Retry-After`, UI hiện số giây cần chờ). Chạy thử 07/12 trên `6a30c7a`
+   (cây `aed2561`): `PASS`, tự cập nhật sau khoảng **4 phút** (lượt trước trên `c5b7237`: `PASS`, 4 lần gọi model,
+   **368 s** cho bản án 376 byte), vì tóm tắt dùng context 32.768 nên Ollama nạp lại Qwen (6,8 GB, 65% trên CPU). Bản án
+   thật dài hơn có thể vượt 960 s. Bấm chạy rồi chuyển sang phần 5 trong lúc chờ; chuẩn bị sẵn ảnh chụp kết quả lượt
+   chạy thử để dùng nếu hết giờ. Sau tóm tắt, câu hỏi đáp đầu tiên lại chậm vì Ollama nạp lại Qwen với context 8.192.
 5. Kết quả đo: Run B Dev v2 và Test v2 chính thức (bảng ở README, mục "Kết quả hiện tại"). Nêu rõ Gold Test v2 do
    Claude rà và Dev 5 xác nhận, không có rà chéo độc lập. Nêu rõ demo sinh câu trả lời bằng chuỗi Gemini → Qwen 7B →
    Qwen 3B, còn số Run B và Test v2 là của Qwen 7B gọi thẳng. So sánh hai cách trên Dev v2:
@@ -159,25 +177,35 @@ Nhập `as_of_date` đúng cột trên; câu 6 và 11 sai ngày thì kết quả
 Câu 12 trước đây là `V2_DEV_NEG_014` (án lệ vé số, "người vợ mặc nhiên được một nửa"). Với chuỗi cloud, Gemini trả
 SUCCESS và bác bỏ tiền đề bằng trích dẫn án lệ; chính sách BO-04 cần ABSTAIN nên câu này tính là sai, vì vậy đã thay.
 
-Kết quả chạy thử với chuỗi cloud ngày 07/12/2026 (commit `c5b7237`, proxy `configs/litellm_config_cloud.yaml` của
-#100, câu làm nóng mất 26 s; `reports/litellm_cloud_dev_v2/demo_dry_run_cloud_api.jsonl` ở #100). Câu 1–11 chạy qua
-API, khớp kỳ vọng 11/11. Câu 12 mới lấy từ lượt BO-04 Negative với chuỗi cloud trên cùng commit
-(`reports/litellm_cloud_dev_v2/negative/cloud_chain/`), chưa chạy qua API.
+Kết quả chạy thử với chuỗi cloud ngày 07/12/2026:
+- **Lượt chuẩn (commit `c5b7237`, máy ít tải)**: proxy `configs/litellm_config_cloud.yaml`, câu làm nóng mất 26 s
+  (`reports/litellm_cloud_dev_v2/demo_dry_run_cloud_api.jsonl`). Câu 1–11 chạy qua API, khớp kỳ vọng 11/11; câu 12 lấy
+  từ lượt BO-04 Negative (`reports/litellm_cloud_dev_v2/negative/cloud_chain/`).
+- **Lượt kiểm sau merge (commit `6a30c7a`, cùng cây với `aed2561`, chạy đủ 12 câu + failure case qua API và kiểm UI #96)**:
+  chạy khi vẫn mở Chrome/VS Code (RAM trống ~0,5 GB) nên câu làm nóng `V2_DEV_POS_011` mất 272 s và truy hồi 3 câu đầu
+  bị paging (21–133 s), sau đó truy hồi ổn định 0,9–2,7 s. Lượt đầu khớp **11/12** (câu 12 `V2_DEV_NEG_054` chạy trực
+  tiếp qua API trả đúng `ABSTAIN`, Gate FAIL `CITATION_INVALID` / `MISSING_CITATIONS`, 2,8 s; failure case trả đúng
+  `ABSTAIN LOW_CONFIDENCE`, 1,9 s). Hai câu bị Gemini fallback sang Qwen ở lượt đầu: câu 4 (`V2_DEV_POS_028`, 61,8 s,
+  vẫn `SUCCESS`) và câu 8 (`V2_DEV_NEG_008`, 46,2 s, Qwen trả `SUCCESS` thay vì hỏi lại); chạy lại hai câu này trên
+  Gemini trả đúng **12/12** (câu 4: `SUCCESS`, 1,5 s; câu 8: `NEEDS_CLARIFICATION`, 2,2 s). Giao diện #96 kiểm đạt:
+  session giữ qua 2 câu hỏi liên tiếp, mất khi bấm "Cuộc trò chuyện mới", khôi phục đúng `session_id` khi mở lại hội
+  thoại ở sidebar; tách lịch sử `Local`/`Cloud`; tab tóm tắt `PASS` (~4 phút) và hiện đúng `RATE_LIMITED` kèm số giây
+  `Retry-After` qua job nền.
 
-| # | Trạng thái | Thời gian | Ghi chú |
+| # | Trạng thái (`c5b7237` / `6a30c7a`) | Thời gian (`c5b7237` → `6a30c7a`) | Ghi chú |
 |---|---|---|---|
-| 1 | SUCCESS, Gate PASS | 3,2 s | |
-| 2 | SUCCESS, Gate PASS | 3,0 s | |
-| 3 | SUCCESS, Gate PASS | 2,6 s | |
-| 4 | SUCCESS, Gate PASS | 3,3 s | |
-| 5 | SUCCESS, Gate PASS | 2,7 s | |
-| 6 | SUCCESS, Gate PASS | 2,7 s | route `MIXED_REVIEW` |
-| 7 | NEEDS_CLARIFICATION | 2,7 s | |
-| 8 | NEEDS_CLARIFICATION | 3,2 s | |
-| 9 | ABSTAIN `ROUTE_POLICY` | < 0,1 s | Router từ chối |
-| 10 | ABSTAIN `ROUTE_POLICY` | < 0,1 s | Router từ chối |
-| 11 | ABSTAIN `LOW_CONFIDENCE` | 2,0 s | Confidence Filter từ chối |
-| 12 | ABSTAIN, Gate FAIL `CITATION_INVALID` | 3,0 s | Gemini trả lời nhưng không có trích dẫn hợp lệ (`MISSING_CITATIONS`), Grounding Gate chặn |
+| 1 | SUCCESS, Gate PASS | 3,2 s → 72,6 s (paging; LLM 1,6 s) | 2 trích dẫn trên `6a30c7a` |
+| 2 | SUCCESS, Gate PASS | 3,0 s → 133,2 s (paging; LLM 1,9 s) | 1 trích dẫn |
+| 3 | SUCCESS, Gate PASS | 2,6 s → 21,1 s (paging; LLM 1,5 s) | 2 trích dẫn |
+| 4 | SUCCESS, Gate PASS | 3,3 s → 61,8 s (fallback Qwen) / 1,5 s (chạy lại Gemini) | |
+| 5 | SUCCESS, Gate PASS | 2,7 s → 4,3 s | |
+| 6 | SUCCESS, Gate PASS | 2,7 s → 3,4 s | route `MIXED_REVIEW` |
+| 7 | NEEDS_CLARIFICATION | 2,7 s → 3,2 s | |
+| 8 | NEEDS_CLARIFICATION | 3,2 s → 46,2 s (fallback Qwen: SUCCESS) / 2,2 s (chạy lại Gemini: NEEDS_CLARIFICATION) | Nếu Gemini chuyển sang Qwen, câu 8 có thể trả SUCCESS |
+| 9 | ABSTAIN `ROUTE_POLICY` | < 0,1 s → < 0,1 s | Router từ chối |
+| 10 | ABSTAIN `ROUTE_POLICY` | < 0,1 s → < 0,1 s | Router từ chối |
+| 11 | ABSTAIN `LOW_CONFIDENCE` | 2,0 s → 2,5 s | Confidence Filter từ chối |
+| 12 | ABSTAIN, Gate FAIL `CITATION_INVALID` | 3,0 s → 2,8 s | Đã xác nhận qua API trên `6a30c7a` (`MISSING_CITATIONS`), Grounding Gate chặn |
 
 Kết quả gọi thẳng Qwen (dự phòng, mục 6), chạy thử qua API ngày 07/12/2026 (commit `23c4b90`, máy demo, sau câu làm
 nóng `V2_DEV_POS_011` mất 75 s; khi chạy có VS Code, trình duyệt và các phiên Claude mở, RAM trống khoảng 2 GB). Khớp
@@ -269,6 +297,7 @@ căn cứ…". Trên Dev v2, 36 câu pháp luật bị router xếp "không ch�
 | Câu đầu chậm hơn 2 phút | Model hoặc reranker đang nạp; chờ, các câu sau nhanh hơn. |
 | Câu đầu trả `INTERNAL_ERROR`, log API có `Dense retrieval failed` … `timed out` | Qdrant server còn nguội (tìm vét cạn lần đầu). Hỏi lại câu đó; vì vậy luôn làm nóng trước (mục 2). Lượt Test v2 trên Kaggle gặp đúng lỗi này ở câu đầu. |
 | `CUDA error: out of memory` trong log API | Kiểm `$env:EMBEDDING_DEVICE = "cpu"` trước khi chạy uvicorn; khởi động lại API. |
+| `Collection 'vietnam_legal_chunks_0490d2d4744a' không có file metadata` khi bật API | Chép `vietnam_legal_chunks_0490d2d4744a_metadata.json` từ `D:\AI_PRJ\wt-corpus-fix\data\indexes\` vào `data/indexes/` của repo chính; `fetch_corpus_v3_staging.py` chỉ tải chunk và parent. |
 | Lỗi Qdrant / collection không tồn tại | Kiểm Qdrant server (mục 2 bước 2) và `QDRANT_URL`; không trỏ API vào storage nhúng khi demo. |
 | ES không lên | Xem `C:\tools\es.log`; ES cần khoảng 1–2 GB RAM. |
 | Máy hết RAM, treo | Dừng Streamlit tab tóm tắt; chuyển sang mục 6. |
