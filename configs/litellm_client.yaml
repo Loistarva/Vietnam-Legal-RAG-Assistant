@@ -1,0 +1,11 @@
+model_alias: legal-rag-primary
+primary_model_name: qwen2.5:7b
+timeout_seconds: 260
+structured_output_mode: json_schema
+external_fallback_enabled: false
+temperature: 0.0
+max_tokens: 1024
+# Used only without a valid proxy cost header. Unlisted models default to zero.
+pricing_per_1k_tokens:
+  qwen2.5:7b: {input: 0.0, output: 0.0}
+  qwen2.5:3b: {input: 0.0, output: 0.0}

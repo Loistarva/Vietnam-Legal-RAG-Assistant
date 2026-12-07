@@ -1,0 +1,16 @@
+{
+  "description": "Document-level validity overrides applied after the Corpus v3 build by scripts/patch_corpus_v3_validity.py. Each entry replaces the status taken from VBPL metadata in data/staging/corpus_v3_20261130/corpus_final_manifest.csv; the patch also writes the same values into that manifest so a rebuild with scripts/build_corpus_v3_chunks.py gives the same chunks.",
+  "overrides": [
+    {
+      "doc_key": "022000nqhdtp",
+      "document_number": "02/2000/NQ-HĐTP",
+      "effective_to": "2015-01-01",
+      "source_status": "Hết hiệu lực toàn bộ",
+      "status_provenance": "tl_status_override",
+      "status_evidence": "Hướng dẫn Luật HNGĐ 22/2000/QH10; Luật HNGĐ 52/2014/QH13 Điều 132 khoản 1 (l_52_2014_qh13_art_132_clause_1): luật 2000 hết hiệu lực từ 01/01/2015. Nội dung về tuổi kết hôn (nam bước sang tuổi 20) trái Điều 8 khoản 1 luật 2014 (đủ 20 tuổi).",
+      "previous_status": "Còn hiệu lực, không có ngày hết hiệu lực (vbpl_metadata_by_number, vbpl:27341)",
+      "decided_by": "Dev 5 (tech lead)",
+      "decided_at": "2026-12-07"
+    }
+  ]
+}

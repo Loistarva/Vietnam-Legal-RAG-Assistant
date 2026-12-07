@@ -1,0 +1,18 @@
+# Keep synthetic evidence/log hashes reproducible on Windows and Linux.
+/logs/sample_request.jsonl text eol=lf
+/evaluation/quality/grounding_cases_sprint11.jsonl text eol=lf
+/test/fixtures/grounding/sprint11/*.json text eol=lf
+/reports/week11/*.log text eol=lf
+# Preserve the producer's exact checkout bytes for the sealed Test30 hash chain.
+/evaluation/results/precompute/test30_s12_001/*.json text eol=lf
+/evaluation/results/precompute/test30_s12_001/candidates.json text eol=crlf
+/evaluation/results/precompute/test30_s12_001/reranked.json text eol=crlf
+# Official A/B outputs: retain the producer bytes recorded in checksums.sha256.
+/evaluation/results/test/20261128_controlled_rag_qwen25_test30/*.jsonl text eol=lf
+/evaluation/results/test/20261128_controlled_rag_qwen25_test30/run_manifest.json text eol=crlf
+/evaluation/results/test/20261128_zero_shot_qwen25_test30/*.jsonl text eol=lf
+/evaluation/results/test/20261128_zero_shot_qwen25_test30/*_manifest.json text eol=lf
+/reports/week12/test30/*.json text eol=lf
+/reports/week12/test30/checksums.sha256 text eol=lf
+# Official Test v2 run (Kaggle, Linux): keep the producer bytes recorded in checksums.sha256.
+/reports/benchmark_v2/test_v2_official/run_20261206T160204Z/** text eol=lf

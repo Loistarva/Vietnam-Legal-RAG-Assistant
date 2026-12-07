@@ -1,0 +1,6 @@
+backend: memory
+ttl_seconds: 86400
+max_entries: 2000
+answer: {enabled: true}
+retrieval: {enabled: true}
+prompt: {enabled: true}

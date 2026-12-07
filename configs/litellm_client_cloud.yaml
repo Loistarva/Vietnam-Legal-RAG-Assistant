@@ -1,0 +1,17 @@
+# Client side of configs/litellm_config_cloud.yaml (production and demo; official runs call Qwen directly).
+# primary_model_name is the served name LiteLLM reports in x-litellm-model-name for the cloud tier;
+# any other served model is tagged fallback_status = "fallback" (FR6.3-AC1).
+model_alias: legal-rag-cloud
+primary_model_name: gemini/gemini-3.5-flash-lite
+# Cloud 45 s + Qwen 7B 150 s + Qwen 3B 90 s + 15 s margin (FR6.3-AC7).
+timeout_seconds: 300
+structured_output_mode: json_schema
+# The prompt leaves the machine, so mask PII first (FR6.7).
+external_fallback_enabled: true
+temperature: 0.0
+max_tokens: 1024
+# Used only without a valid proxy cost header. Gemini free tier costs nothing.
+pricing_per_1k_tokens:
+  gemini/gemini-3.5-flash-lite: {input: 0.0, output: 0.0}
+  qwen2.5:7b: {input: 0.0, output: 0.0}
+  qwen2.5:3b: {input: 0.0, output: 0.0}

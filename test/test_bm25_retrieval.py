@@ -3,6 +3,8 @@ from pathlib import Path
 import sys
 from unittest.mock import patch
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -86,13 +88,14 @@ class FakeBuildClient:
 
 class BM25RetrievalTest(unittest.TestCase):
     def test_bm25_index_builder_uses_shared_corpus_and_index_with_cli_overrides(self):
+        config = yaml.safe_load((ROOT / "retrieval/config.yaml").read_text(encoding="utf-8"))
         settings = load_settings()
         defaults = resolve_bm25_build_config(settings)
-        self.assertEqual(defaults["index_name"], settings["bm25"]["index"])
-        self.assertEqual(defaults["chunks_file"].name, "chunks.jsonl")
-        self.assertEqual(defaults["tokenizer"], settings["bm25"]["tokenizer"])
-        self.assertEqual(defaults["tokenizer_version"], str(settings["bm25"]["tokenizer_version"]))
-        self.assertEqual(defaults["text_field"], settings["bm25"]["text_field"])
+        self.assertEqual(defaults["index_name"], config["bm25"]["index"])
+        self.assertEqual(defaults["chunks_file"], ROOT / config["retrieval"]["corpus_path"])
+        self.assertEqual(defaults["tokenizer"], config["bm25"]["tokenizer"])
+        self.assertEqual(defaults["tokenizer_version"], str(config["bm25"]["tokenizer_version"]))
+        self.assertEqual(defaults["text_field"], config["bm25"]["text_field"])
         overridden = resolve_bm25_build_config(
             settings, chunks_override="custom/corpus.jsonl", index_override="bm25-test"
         )

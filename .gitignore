@@ -10,6 +10,8 @@ __pycache__/
 *.py[cod]
 *.pyo
 .pytest_cache/
+# Local pytest cache variants (some were created with different permissions).
+/.pytest-cache-*/
 
 # Local embedded Qdrant database and index artifacts
 /qdrant_data/
@@ -26,3 +28,44 @@ __pycache__/
 
 # Office lock files (created while a document is open)
 ~$*
+
+# Local secrets
+.env
+
+# Coordinator packets/keys and withdrawn unblinded AI material must never be published.
+/.local/
+/evaluation/results/test/blind_scoring_test30*/
+/evaluation/results/test/dev4_test30_ai_preliminary*/
+
+# Runtime logs are private; only the explicitly staged synthetic sample is versioned.
+/logs/
+/data/runtime/
+
+# Corpus v3 build outputs (SRS D-23): rebuilt by scripts/build_corpus_v3_chunks.py, SHA checked in the release registry
+/data/chunking_output_v3/chunks_v3.jsonl
+/data/chunking_output_v3/parents.json
+# Patched releases (scripts/patch_corpus_v3_validity.py)
+/data/chunking_output_v3/release_*/chunks_v3.jsonl
+/data/chunking_output_v3/release_*/parents.json
+
+# Corpus v3 raw staging (TL review of PR #88): fetched from the GitHub Release asset by
+# scripts/fetch_corpus_v3_staging.py; only the descriptor, manifest, text versions and README are tracked.
+/data/staging/corpus_v3_20261130/*
+!/data/staging/corpus_v3_20261130/README.md
+!/data/staging/corpus_v3_20261130/corpus_final_manifest.csv
+!/data/staging/corpus_v3_20261130/staging_asset.json
+!/data/staging/corpus_v3_20261130/text_versions.json
+# Partial download left by an interrupted scripts/fetch_corpus_v3_staging.py
+/data/staging/.fetch_*.zip
+# Benchmark v2: only the Dev split is tracked; Test v2 drafts, review sheets and the cluster plan stay local
+# (copy from branch data/corpus-v3-staging, PR #77) until the Test v2 freeze.
+/data/staging/benchmark_v2_20261201/drafts/test_*.jsonl
+/data/staging/benchmark_v2_20261201/drafts/review_sheet.csv
+/data/staging/benchmark_v2_20261201/templates/test_*.jsonl
+/data/staging/benchmark_v2_20261201/review_sheets/
+/data/staging/benchmark_v2_20261201/cluster_backlog.csv
+/data/staging/benchmark_v2_20261201/gold_fixes_*.json
+# Dev v2 top-10 rerank dump (1.65 MB, TL review of PR #89): regenerate with
+# scripts/run_corpus_v3_dev_regression.py --dump-rerank (see reports/retrieval/mmr_dev_v2/README.md)
+/reports/retrieval/mmr_dev_v2/dev_v2_rerank_top10.jsonl
+/reports/retrieval/mmr_dev_v2/run_b/dev_v2_precomputed_top10.json

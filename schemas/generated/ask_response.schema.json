@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "schema_version": "week10_v1.1",
+  "schema_version": "week14_v1.0",
   "$defs": {
     "AskTimings": {
       "additionalProperties": false,
@@ -96,6 +96,19 @@
           ],
           "default": null,
           "title": "Total Ms"
+        },
+        "cache_lookup_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cache Lookup Ms"
         }
       },
       "title": "AskTimings",
@@ -345,13 +358,68 @@
     }
   },
   "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ABSTAIN"
+          },
+          "error_code": {
+            "const": "CLARIFICATION_LIMIT"
+          }
+        },
+        "required": [
+          "status",
+          "error_code"
+        ]
+      },
+      "then": {
+        "properties": {
+          "grounding_status": {
+            "const": "NOT_RUN"
+          },
+          "abstention_message": {
+            "pattern": "\\S",
+            "type": "string"
+          }
+        },
+        "required": [
+          "grounding_status",
+          "abstention_message"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ERROR"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "error_code": {
+            "not": {
+              "const": "CLARIFICATION_LIMIT"
+            }
+          }
+        }
+      }
+    }
+  ],
   "description": "Đầu ra API chuẩn hóa tách bạch rạch ròi SUCCESS / ABSTAIN / NEEDS_CLARIFICATION / ERROR.",
   "properties": {
     "schema_version": {
-      "default": "week10_v1.1",
+      "default": "week14_v1.0",
       "enum": [
         "week10_v1.0",
-        "week10_v1.1"
+        "week10_v1.1",
+        "week14_v1.0"
       ],
       "title": "Schema Version",
       "type": "string"
@@ -372,6 +440,19 @@
       ],
       "default": null,
       "title": "Request Id"
+    },
+    "session_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "pattern": "\\S",
+      "title": "Session Id"
     },
     "as_of_date": {
       "title": "As Of Date",
@@ -492,11 +573,25 @@
       "anyOf": [
         {
           "enum": [
+            "UNSUPPORTED_FILE_TYPE",
+            "FILE_TOO_LARGE",
+            "EMPTY_DOCUMENT",
+            "DOCUMENT_PARSE_FAILED",
+            "OCR_REQUIRED",
+            "UNSUPPORTED_DOCUMENT_TYPE",
+            "DECISION_NOT_FOUND",
+            "DOCUMENT_LIMIT_EXCEEDED",
+            "SUMMARY_GENERATION_FAILED",
+            "SUMMARY_QA_FAILED",
+            "UPLOAD_TIMEOUT",
             "AUTH_REQUIRED",
             "INVALID_REQUEST",
+            "RATE_LIMITED",
+            "SESSION_NOT_FOUND",
             "ROUTE_POLICY",
             "RETRIEVAL_EMPTY",
             "LOW_CONFIDENCE",
+            "CLARIFICATION_LIMIT",
             "LLM_TIMEOUT",
             "LLM_UNAVAILABLE",
             "JSON_INVALID",

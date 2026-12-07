@@ -1,0 +1,26 @@
+# Corpus v1 (28 documents) FR2.2 config, frozen for tests whose fixtures use v1 document IDs.
+# The runtime config configs/metadata_extraction.yaml points at Corpus v3 since 06/12/2026.
+enabled: true
+registry_path: data/reference/document_versions.json
+alias_map_path: data/reference/document_aliases.json
+corpus_path: data/chunking_output/chunks.jsonl
+extraction_version: metadata_extraction_v1
+max_ids_per_field: 30
+fallback_on_empty: true
+# FR2.2 rule 2; set false when activating Corpus v3 (feature spec FR2.2, section 3.2).
+ambiguous_document_filter: true
+document_type_keywords:
+  nghị định: Nghị định
+  thông tư liên tịch: Thông tư liên tịch
+  thông tư: Thông tư
+  nghị quyết: Nghị quyết
+issuing_body_keywords:
+  chính phủ: Chính phủ
+  bộ tư pháp: Bộ Tư pháp
+  bộ y tế: Bộ Y tế
+  quốc hội: Quốc hội
+  hội đồng thẩm phán: Hội đồng Thẩm phán Tòa án nhân dân tối cao
+  tòa án nhân dân tối cao: Tòa án nhân dân tối cao
+  tandtc: Tòa án nhân dân tối cao
+  viện kiểm sát nhân dân tối cao: Viện kiểm sát nhân dân tối cao
+  vksndtc: Viện kiểm sát nhân dân tối cao

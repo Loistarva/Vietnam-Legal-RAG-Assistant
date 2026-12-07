@@ -65,16 +65,17 @@ def _canonical_v12_payload() -> ContextPayload:
 
 @pytest.mark.req("FR4.6")
 @pytest.mark.req("FR4.6-AC1")
-def test_official_v1_2_remains_default_and_byte_invariant():
+def test_official_versions_and_v1_2_hash_locks():
     assert OFFICIAL_PROMPT_A_VERSION == PROMPT_A_VERSION == "v1.2_zero_shot"
-    assert OFFICIAL_PROMPT_B_VERSION == PROMPT_B_VERSION == "v1.2_controlled_rag"
+    assert PROMPT_B_VERSION == "v1.2_controlled_rag"
+    assert OFFICIAL_PROMPT_B_VERSION == "v1.4_controlled_rag"
     assert PROMPT_B_V1_3_VERSION == "v1.3_controlled_rag"
 
     ctx = _canonical_v12_payload()
     prompt_a_1 = build_zero_shot_prompt(ctx.query, ctx.as_of_date)
     prompt_a_2 = build_zero_shot_prompt(ctx.query, ctx.as_of_date)
-    prompt_b_1 = build_controlled_rag_prompt(ctx)
-    prompt_b_2 = build_controlled_rag_prompt(ctx)
+    prompt_b_1 = build_controlled_rag_prompt(ctx, prompt_version=PROMPT_B_VERSION)
+    prompt_b_2 = build_controlled_rag_prompt(ctx, prompt_version=PROMPT_B_VERSION)
 
     assert prompt_a_1 == prompt_a_2
     assert prompt_b_1 == prompt_b_2
@@ -117,6 +118,7 @@ def test_prompt_v1_3_renders_as_of_effectivity_labels_and_closed_missing_facts()
     )
     future_law = _make_evidence(2, effective_from="2015-01-01", effective_to=None)
     undated = _make_evidence(3, effective_from=None, effective_to=None, validity_status="Còn hiệu lực")
+    open_start = _make_evidence(4, effective_from=None, effective_to="2020-01-01")
     ctx = ContextPayload(
         query_id="Q_V13_01",
         query="Quy định áp dụng năm 2010 và còn thiếu dữ kiện kết hôn?",
@@ -126,6 +128,8 @@ def test_prompt_v1_3_renders_as_of_effectivity_labels_and_closed_missing_facts()
     )
 
     assert "Còn hiệu lực tại 2010-06-01" in format_effectivity_at_as_of_date(active_hist, "2010-06-01")
+    assert "Còn hiệu lực tại 2015-01-01" in format_effectivity_at_as_of_date(open_start, "2015-01-01")
+    assert "Hết hiệu lực tại 2020-01-01" in format_effectivity_at_as_of_date(open_start, "2020-01-01")
     assert "Chưa có hiệu lực tại 2010-06-01" in format_effectivity_at_as_of_date(future_law, "2010-06-01")
     assert "Hết hiệu lực tại 2015-01-01" in format_effectivity_at_as_of_date(active_hist, "2015-01-01")
     assert "Chưa đủ mốc ngày hiệu lực" in format_effectivity_at_as_of_date(undated, "2010-06-01")

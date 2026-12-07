@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from retrieval.temporal import is_effective_at as _is_effective_at
 from retrieval.temporal import normalize_as_of_date, normalize_date
+from retrieval.metadata_filters import ID_LIST_FIELDS, metadata_matches, normalize_metadata_filters
 
 try:
     from qdrant_client import QdrantClient
@@ -24,6 +25,7 @@ try:
         Filter,
         IsEmptyCondition,
         IsNullCondition,
+        MatchAny,
         MatchValue,
         PayloadField,
         PointStruct,
@@ -350,7 +352,18 @@ class LegalVectorStore:
                 self.client = QdrantClient(url=url)
             elif self.persistent:
                 Path(storage_path).mkdir(parents=True, exist_ok=True)
-                self.client = QdrantClient(path=storage_path)
+                try:
+                    self.client = QdrantClient(path=storage_path)
+                except RuntimeError as exc:
+                    if "already accessed by another instance" not in str(exc):
+                        raise
+                    raise RuntimeError(
+                        "QDRANT_EMBEDDED_LOCKED: Qdrant local storage đang được tiến trình khác sử dụng. "
+                        "Đóng client/API/batch đang giữ storage trước khi mở lại. "
+                        "Để chạy API và batch đồng thời, migrate sang Qdrant server và cấu hình "
+                        "QDRANT_URL (xem docs/operations/qdrant_server.md). "
+                        "Không xóa file lock hoặc tự chuyển sang database rỗng."
+                    ) from exc
             else:
                 self.client = QdrantClient(":memory:")
             if recreate and self.collection_name in self._collection_names():
@@ -489,13 +502,21 @@ class LegalVectorStore:
         # No explicit date means today's date; `exclude_expired` remains accepted for
         # backwards compatibility but is no longer the legal validity rule.
         as_of_str = normalize_as_of_date(as_of_date)
+        metadata_filters = normalize_metadata_filters(filters)
 
         if self.use_qdrant and self.client is not None:
             # Lọc trước trong Qdrant (E1) nên lấy đúng top_k; vòng lặp dưới chỉ kiểm lại
-            query_filter = (
-                self.build_active_legal_filter(as_of_date=as_of_str)
-                if as_of_str else None
-            )
+            temporal_filter = self.build_active_legal_filter(as_of_date=as_of_str) if as_of_str else None
+            metadata_conditions = []
+            for key, value in metadata_filters.items():
+                if key in ID_LIST_FIELDS:
+                    condition = FieldCondition(key=ID_LIST_FIELDS[key], match=MatchAny(any=list(value)))
+                else:
+                    payload_key = key if key in ID_LIST_FIELDS.values() else f"metadata.{key}"
+                    condition = FieldCondition(key=payload_key, match=MatchValue(value=value))
+                metadata_conditions.append(condition)
+            query_filter = Filter(must=[*([temporal_filter] if temporal_filter is not None else []),
+                                        *metadata_conditions]) if (temporal_filter is not None or metadata_conditions) else None
             fetch_k = top_k
             if hasattr(self.client, "query_points"):
                 response = self.client.query_points(
@@ -518,7 +539,7 @@ class LegalVectorStore:
             filtered_hits = []
             for hit in hits:
                 payload = hit.payload or {}
-                if not is_effective_at(payload, as_of_str):
+                if not is_effective_at(payload, as_of_str) or not metadata_matches(payload, metadata_filters):
                     continue
 
                 filtered_hits.append(self._format_hit(payload, rank=len(filtered_hits) + 1, score=float(hit.score)))
@@ -530,7 +551,7 @@ class LegalVectorStore:
         candidates = []
         for item in self._memory_records:
             rec = item["record"]
-            if not is_effective_at(rec, as_of_str):
+            if not is_effective_at(rec, as_of_str) or not metadata_matches(rec, metadata_filters):
                 continue
 
             score = _cosine_similarity(query_vector, item["vector"])

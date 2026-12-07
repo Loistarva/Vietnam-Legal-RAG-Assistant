@@ -1,0 +1,15 @@
+{
+  "model": "qwen2.5:7b",
+  "model_digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+  "num_questions": 45,
+  "evaluated_questions": 45,
+  "error_count": 0,
+  "gate_pass_rate": 0.9333333333333333,
+  "non_vietnamese_answer_rate": 0.0,
+  "citation_precision": 0.6781,
+  "citation_recall": 0.5888,
+  "latency_ms": {
+    "p50": 32585.045,
+    "p95": 49534.561
+  }
+}

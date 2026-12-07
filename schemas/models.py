@@ -25,8 +25,8 @@ from pydantic import (
     model_validator,
 )
 
-SchemaVersionType = Literal["week10_v1.0", "week10_v1.1"]
-SCHEMA_VERSION: SchemaVersionType = "week10_v1.1"
+SchemaVersionType = Literal["week10_v1.0", "week10_v1.1", "week14_v1.0"]
+SCHEMA_VERSION: SchemaVersionType = "week14_v1.0"
 JSON_SCHEMA_DRAFT = "https://json-schema.org/draft/2020-12/schema"
 
 AsOfDateSource = Literal["benchmark", "query_text", "user_input", "system_today"]
@@ -35,8 +35,12 @@ RouteAction = Literal["LEGAL_RETRIEVAL", "FAST_PATH", "POLICY_ABSTENTION", "GENE
 ResponseStatus = Literal["SUCCESS", "NEEDS_CLARIFICATION", "ABSTAIN", "ERROR"]
 GroundingStatus = Literal["PASS", "FAIL", "NOT_RUN", "ABSTAIN", "NEEDS_CLARIFICATION"]
 EventStage = Literal[
+    "summarization_parse", "summarization_section", "summarization_plan", "summarization_generate",
+    "summarization_verify", "summarization_repair", "summarization_gate", "summarization_response",
     "api",
+    "session",
     "router",
+    "cache",
     "retrieval",
     "rerank",
     "confidence",
@@ -47,11 +51,17 @@ EventStage = Literal[
     "response",
 ]
 ErrorCode = Literal[
+    "UNSUPPORTED_FILE_TYPE", "FILE_TOO_LARGE", "EMPTY_DOCUMENT", "DOCUMENT_PARSE_FAILED",
+    "OCR_REQUIRED", "UNSUPPORTED_DOCUMENT_TYPE", "DECISION_NOT_FOUND", "DOCUMENT_LIMIT_EXCEEDED",
+    "SUMMARY_GENERATION_FAILED", "SUMMARY_QA_FAILED", "UPLOAD_TIMEOUT",
     "AUTH_REQUIRED",
     "INVALID_REQUEST",
+    "RATE_LIMITED",
+    "SESSION_NOT_FOUND",
     "ROUTE_POLICY",
     "RETRIEVAL_EMPTY",
     "LOW_CONFIDENCE",
+    "CLARIFICATION_LIMIT",
     "LLM_TIMEOUT",
     "LLM_UNAVAILABLE",
     "JSON_INVALID",
@@ -59,9 +69,30 @@ ErrorCode = Literal[
     "GROUNDING_FAIL",
     "INTERNAL_ERROR",
 ]
-_ABSTAIN_ERROR_CODES = {"ROUTE_POLICY", "RETRIEVAL_EMPTY", "LOW_CONFIDENCE", "GROUNDING_FAIL"}
+_ABSTAIN_ERROR_CODES = {
+    "ROUTE_POLICY",
+    "RETRIEVAL_EMPTY",
+    "LOW_CONFIDENCE",
+    "CLARIFICATION_LIMIT",
+    "GROUNDING_FAIL",
+}
 # Gate FAIL vì JSON hỏng / citation sai vẫn abstain (Sprint 10 mục 4), giữ mã cụ thể.
 _GATE_FAIL_ERROR_CODES = {"JSON_INVALID", "CITATION_INVALID"}
+SESSION_ID_REGEX = re.compile(r"^s_[A-Za-z0-9_-]{32}$")
+MAX_METADATA_FILTER_IDS = 30
+MAX_SESSION_LOOKUP_IDS = 50
+# JSON Schema mirrors of the validators below (they still run and keep the Vietnamese messages).
+# Inputs are stripped first (str_strip_whitespace), so "not blank" means "has a non-space character".
+_NON_BLANK_SCHEMA = {"pattern": r"\S"}
+_SESSION_ID_SCHEMA = {"pattern": SESSION_ID_REGEX.pattern}
+# Session timestamps as written by datetime.isoformat(): date, "T", time with seconds, optional zone.
+# The pattern bounds each field (month 01-12, day 01-31, hour 00-23); Pydantic also rejects
+# impossible calendar dates such as 02-30, which a JSON Schema pattern cannot express.
+ISO_TIMESTAMP_REGEX = re.compile(
+    r"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,6})?"
+    r"(Z|[+-]([01]\d|2[0-3]):[0-5]\d)?$"
+)
+_ISO_TIMESTAMP_SCHEMA = {"pattern": ISO_TIMESTAMP_REGEX.pattern}
 
 _ROUTER_ROUTE_MAP: dict[str, RouteType] = {
     "LEGAL_HNGD": "LEGAL_IN_SCOPE",
@@ -121,8 +152,8 @@ def _non_empty_field(value: str, field_name: str) -> str:
 
 
 class StrictBaseModel(BaseModel):
-    """Base model forbidding unknown fields and stripping string inputs."""
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    """Base model forbidding unknown fields, stripping strings, and blocking NaN/Inf."""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True, allow_inf_nan=False)
 
 
 class CandidateChunk(StrictBaseModel):
@@ -343,14 +374,30 @@ class RouteDecision(StrictBaseModel):
         return _check_iso_date(v, "as_of_date", required=False)
 
 
+_FILTER_SINGLE_LIST_PAIRS = (("document_id", "document_ids"), ("article_id", "article_ids"), ("clause_id", "clause_ids"))
+# Array keywords next to anyOf apply only when the value is an array, so null stays valid.
+_FILTER_ID_LIST_SCHEMA = {"minItems": 1, "maxItems": MAX_METADATA_FILTER_IDS, "uniqueItems": True,
+                          "items": {"type": "string", **_NON_BLANK_SCHEMA}}
+
+
 class MetadataFilters(StrictBaseModel):
-    """Serializable exact-match filters shared by BM25 and Dense retrieval."""
-    document_type: str | None = None
-    document_number: str | None = None
-    document_id: str | None = None
-    article_id: str | None = None
-    clause_id: str | None = None
-    validity_status: str | None = None
+    """Serializable exact-match and list-membership filters shared by BM25 and Dense retrieval."""
+    # Mirror the validators below in JSON Schema: a single field and its list may not both be non-null.
+    model_config = ConfigDict(**StrictBaseModel.model_config, json_schema_extra={"allOf": [
+        {"not": {"required": [single, plural],
+                 "properties": {single: {"type": "string"}, plural: {"type": "array"}}}}
+        for single, plural in _FILTER_SINGLE_LIST_PAIRS
+    ]})
+
+    document_type: str | None = Field(default=None, json_schema_extra=_NON_BLANK_SCHEMA)
+    document_number: str | None = Field(default=None, json_schema_extra=_NON_BLANK_SCHEMA)
+    document_id: str | None = Field(default=None, json_schema_extra=_NON_BLANK_SCHEMA)
+    article_id: str | None = Field(default=None, json_schema_extra=_NON_BLANK_SCHEMA)
+    clause_id: str | None = Field(default=None, json_schema_extra=_NON_BLANK_SCHEMA)
+    validity_status: str | None = Field(default=None, json_schema_extra=_NON_BLANK_SCHEMA)
+    document_ids: list[str] | None = Field(default=None, json_schema_extra=_FILTER_ID_LIST_SCHEMA)
+    article_ids: list[str] | None = Field(default=None, json_schema_extra=_FILTER_ID_LIST_SCHEMA)
+    clause_ids: list[str] | None = Field(default=None, json_schema_extra=_FILTER_ID_LIST_SCHEMA)
 
     @field_validator(
         "document_type", "document_number", "document_id", "article_id", "clause_id", "validity_status",
@@ -360,6 +407,31 @@ class MetadataFilters(StrictBaseModel):
         if value is None:
             return None
         return _non_empty_field(value, info.field_name)
+
+    @field_validator("document_ids", "article_ids", "clause_ids")
+    @classmethod
+    def validate_filter_id_lists(cls, value: list[str] | None, info) -> list[str] | None:
+        if value is None:
+            return None
+        if not value:
+            raise ValueError(f"Trường '{info.field_name}' phải có ít nhất 1 phần tử khi được truyền")
+        if len(value) > MAX_METADATA_FILTER_IDS:
+            raise ValueError(
+                f"Trường '{info.field_name}' không được vượt quá {MAX_METADATA_FILTER_IDS} phần tử"
+            )
+        cleaned = [_non_empty_field(item, info.field_name) for item in value]
+        if len(set(cleaned)) != len(cleaned):
+            raise ValueError(f"Trường '{info.field_name}' không được chứa giá trị trùng lặp")
+        return cleaned
+
+    @model_validator(mode="after")
+    def validate_exclusive_single_and_list_fields(self) -> "MetadataFilters":
+        for single_field, list_field in _FILTER_SINGLE_LIST_PAIRS:
+            if getattr(self, single_field) is not None and getattr(self, list_field) is not None:
+                raise ValueError(
+                    f"Không được truyền đồng thời '{single_field}' và '{list_field}' trong MetadataFilters"
+                )
+        return self
 
 
 class RetrievalLatencyBreakdown(StrictBaseModel):
@@ -527,9 +599,30 @@ class ContextPayload(StrictBaseModel):
                 "provision_status": item.provision_status,
             }
 
-        # source_map luôn dựng từ evidence_items; nếu truyền vào thì phải giống hệt
-        if self.source_map and self.source_map != built_map:
-            raise ValueError("source_map không khớp evidence_items; hãy bỏ trống để tự dựng")
+        # source_map luôn dựng từ evidence_items; chuẩn hóa các khóa optional bị thiếu từ
+        # bản ghi week10_v1.0 hoặc payload dump(exclude_none=True) về None trước khi đối chiếu,
+        # nhưng vẫn từ chối nếu sai giá trị, thiếu trường nguồn bắt buộc, thừa entry hoặc dư khóa lạ.
+        optional_source_keys = (
+            "effective_from",
+            "effective_to",
+            "source_url",
+            "document_number",
+            "document_title",
+            "article_number",
+            "clause_number",
+            "point_ref",
+            "breadcrumb",
+            "provision_status",
+        )
+        if self.source_map:
+            normalized_source_map: dict[int, dict[str, Any]] = {}
+            for idx, entry in self.source_map.items():
+                entry_copy = dict(entry)
+                for opt_key in optional_source_keys:
+                    entry_copy.setdefault(opt_key, None)
+                normalized_source_map[idx] = entry_copy
+            if normalized_source_map != built_map:
+                raise ValueError("source_map không khớp evidence_items; hãy bỏ trống để tự dựng")
         self.source_map = built_map
 
         return self
@@ -583,6 +676,7 @@ class LLMResponse(StrictBaseModel):
     abstention_reason: str | None = None
     needs_clarification: bool = False
     missing_facts: list[str] = Field(default_factory=list)
+    dropped_missing_facts_count: int = Field(default=0, ge=0)
 
     # Runtime metadata bắt buộc
     model: str = "qwen2.5:7b"
@@ -775,6 +869,7 @@ class RAGOutputRecord(StrictBaseModel):
 class AskTimings(LatencyBreakdown):
     """Thời gian từng bước và tổng thời gian cho API AskResponse (D3.1)."""
     total_ms: float | None = Field(default=None, ge=0)
+    cache_lookup_ms: float | None = Field(default=None, ge=0)
 
 
 class ErrorDetail(StrictBaseModel):
@@ -790,9 +885,22 @@ class ErrorDetail(StrictBaseModel):
 
 class AskResponse(StrictBaseModel):
     """Đầu ra API chuẩn hóa tách bạch rạch ròi SUCCESS / ABSTAIN / NEEDS_CLARIFICATION / ERROR."""
+    # week14_v1.0 rule mirrored in JSON Schema; the older week10 status rules live only in the validator.
+    model_config = ConfigDict(**StrictBaseModel.model_config, json_schema_extra={"allOf": [{
+        "if": {"properties": {"status": {"const": "ABSTAIN"}, "error_code": {"const": "CLARIFICATION_LIMIT"}},
+               "required": ["status", "error_code"]},
+        "then": {"properties": {"grounding_status": {"const": "NOT_RUN"},
+                                "abstention_message": {"type": "string", **_NON_BLANK_SCHEMA}},
+                 "required": ["grounding_status", "abstention_message"]},
+    }, {
+        "if": {"properties": {"status": {"const": "ERROR"}}, "required": ["status"]},
+        "then": {"properties": {"error_code": {"not": {"const": "CLARIFICATION_LIMIT"}}}},
+    }]})
+
     schema_version: SchemaVersionType = SCHEMA_VERSION
     query_id: str = Field(..., min_length=1)
     request_id: str | None = None
+    session_id: str | None = Field(default=None, json_schema_extra=_NON_BLANK_SCHEMA)
     as_of_date: str
     as_of_date_source: AsOfDateSource
     status: ResponseStatus
@@ -814,12 +922,12 @@ class AskResponse(StrictBaseModel):
     def validate_required_fields(cls, v: str, info) -> str:
         return _non_empty_field(v, info.field_name)
 
-    @field_validator("request_id")
+    @field_validator("request_id", "session_id")
     @classmethod
-    def validate_optional_request_id(cls, v: str | None) -> str | None:
+    def validate_optional_request_id(cls, v: str | None, info) -> str | None:
         if v is None:
             return None
-        return _non_empty_field(v, "request_id")
+        return _non_empty_field(v, info.field_name)
 
     @field_validator("as_of_date")
     @classmethod
@@ -879,6 +987,15 @@ class AskResponse(StrictBaseModel):
                     raise ValueError(
                         f"status='ABSTAIN' với error_code='{self.error_code}' bắt buộc grounding_status='FAIL'"
                     )
+            elif self.error_code == "CLARIFICATION_LIMIT":
+                if self.grounding_status != "NOT_RUN":
+                    raise ValueError(
+                        "status='ABSTAIN' với error_code='CLARIFICATION_LIMIT' bắt buộc grounding_status='NOT_RUN'"
+                    )
+                if not self.abstention_message or not self.abstention_message.strip():
+                    raise ValueError(
+                        "status='ABSTAIN' với error_code='CLARIFICATION_LIMIT' bắt buộc có abstention_message không rỗng"
+                    )
             elif self.error_code is not None and self.error_code not in _ABSTAIN_ERROR_CODES:
                 raise ValueError(
                     f"status='ABSTAIN' chỉ nhận error_code thuộc {sorted(_ABSTAIN_ERROR_CODES)}, "
@@ -907,6 +1024,8 @@ class AskResponse(StrictBaseModel):
                 raise ValueError("status='ERROR' bắt buộc phải có answer=None")
             if self.error_code is None:
                 raise ValueError("status='ERROR' bắt buộc phải có error_code")
+            if self.error_code == "CLARIFICATION_LIMIT":
+                raise ValueError("error_code='CLARIFICATION_LIMIT' chỉ dùng với status='ABSTAIN'")
             if self.grounding_status == "PASS":
                 raise ValueError("status='ERROR' không thể có grounding_status='PASS'")
             if (
@@ -947,6 +1066,368 @@ class LogEvent(StrictBaseModel):
         except ValueError as exc:
             raise ValueError(f"Trường 'timestamp' phải chuẩn ISO-8601, nhận được: '{text}'") from exc
         return text
+
+
+def _validate_session_id(value: str, field_name: str = "session_id") -> str:
+    cleaned = _non_empty_field(value, field_name)
+    if not SESSION_ID_REGEX.match(cleaned):
+        raise ValueError(f"Trường '{field_name}' không khớp mẫu mã phiên hợp lệ (^s_[A-Za-z0-9_-]{{32}}$)")
+    return cleaned
+
+
+def _validate_iso_timestamp(value: str, field_name: str) -> str:
+    text = _non_empty_field(value, field_name)
+    if not ISO_TIMESTAMP_REGEX.match(text):
+        raise ValueError(f"Trường '{field_name}' phải chuẩn ISO-8601 dạng YYYY-MM-DDTHH:MM:SS, nhận được: '{text}'")
+    try:
+        datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError(f"Trường '{field_name}' phải chuẩn ISO-8601, nhận được: '{text}'") from exc
+    return text
+
+
+class SessionLookupRequest(StrictBaseModel):
+    """POST /api/v1/sessions/lookup request body (FR7.5, week14_v1.0)."""
+    schema_version: SchemaVersionType = SCHEMA_VERSION
+    session_ids: list[str] = Field(..., json_schema_extra={
+        "minItems": 1, "maxItems": MAX_SESSION_LOOKUP_IDS, "uniqueItems": True,
+        "items": {"type": "string", **_SESSION_ID_SCHEMA},
+    })
+
+    @field_validator("session_ids")
+    @classmethod
+    def validate_session_ids(cls, value: list[str]) -> list[str]:
+        if not value:
+            raise ValueError("session_ids không được rỗng")
+        if len(value) > MAX_SESSION_LOOKUP_IDS:
+            raise ValueError(f"session_ids không được vượt quá {MAX_SESSION_LOOKUP_IDS} phần tử")
+        cleaned = [_validate_session_id(item, "session_ids") for item in value]
+        if len(set(cleaned)) != len(cleaned):
+            raise ValueError("session_ids không được chứa giá trị trùng lặp")
+        return cleaned
+
+
+class SessionSummary(StrictBaseModel):
+    """Metadata summary of one active session (FR7.5, week14_v1.0)."""
+    session_id: str = Field(..., json_schema_extra=_SESSION_ID_SCHEMA)
+    title: str = Field(..., min_length=1, json_schema_extra=_NON_BLANK_SCHEMA)
+    created_at: str = Field(..., json_schema_extra=_ISO_TIMESTAMP_SCHEMA)
+    last_turn_at: str = Field(..., json_schema_extra=_ISO_TIMESTAMP_SCHEMA)
+    turn_count: int = Field(..., ge=0)
+
+    @field_validator("session_id")
+    @classmethod
+    def validate_sid(cls, value: str) -> str:
+        return _validate_session_id(value, "session_id")
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str) -> str:
+        return _non_empty_field(value, "title")
+
+    @field_validator("created_at", "last_turn_at")
+    @classmethod
+    def validate_ts(cls, value: str, info) -> str:
+        return _validate_iso_timestamp(value, info.field_name)
+
+
+class SessionLookupResponse(StrictBaseModel):
+    """POST /api/v1/sessions/lookup response body (FR7.5, week14_v1.0)."""
+    schema_version: SchemaVersionType = SCHEMA_VERSION
+    sessions: list[SessionSummary] = Field(default_factory=list)
+
+
+class SessionTurnsRequest(StrictBaseModel):
+    """POST /api/v1/sessions/turns request body (FR7.5, week14_v1.0)."""
+    schema_version: SchemaVersionType = SCHEMA_VERSION
+    session_id: str = Field(..., json_schema_extra=_SESSION_ID_SCHEMA)
+
+    @field_validator("session_id")
+    @classmethod
+    def validate_sid(cls, value: str) -> str:
+        return _validate_session_id(value, "session_id")
+
+
+class SessionTurnVersions(StrictBaseModel):
+    """Configuration versions stored with a turn (FR7.2 versions_json); null when the branch ran no RAG."""
+    prompt_version: str | None = None
+    corpus_version: str | None = None
+    retrieval_config_version: str | None = None
+    threshold_config_version: str | None = None
+    model: str | None = None
+
+
+class SessionTurn(StrictBaseModel):
+    """One stored conversation turn returned by /api/v1/sessions/turns (FR7.2, FR7.5)."""
+    turn_index: int = Field(..., ge=1)
+    query_id: str = Field(..., min_length=1, json_schema_extra=_NON_BLANK_SCHEMA)
+    asked_at: str = Field(..., json_schema_extra=_ISO_TIMESTAMP_SCHEMA)
+    question: str = Field(..., min_length=1, json_schema_extra=_NON_BLANK_SCHEMA)
+    display: dict[str, Any]
+    clarification_round: int = Field(default=0, ge=0)
+    versions: SessionTurnVersions
+
+    @field_validator("query_id", "question")
+    @classmethod
+    def validate_text(cls, value: str, info) -> str:
+        return _non_empty_field(value, info.field_name)
+
+    @field_validator("asked_at")
+    @classmethod
+    def validate_asked_at(cls, value: str) -> str:
+        return _validate_iso_timestamp(value, "asked_at")
+
+
+class SessionTurnsResponse(StrictBaseModel):
+    """POST /api/v1/sessions/turns response body (FR7.5, week14_v1.0)."""
+    schema_version: SchemaVersionType = SCHEMA_VERSION
+    session_id: str = Field(..., json_schema_extra=_SESSION_ID_SCHEMA)
+    title: str = Field(..., min_length=1, json_schema_extra=_NON_BLANK_SCHEMA)
+    turns: list[SessionTurn] = Field(default_factory=list)
+
+    @field_validator("session_id")
+    @classmethod
+    def validate_sid(cls, value: str) -> str:
+        return _validate_session_id(value, "session_id")
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str) -> str:
+        return _non_empty_field(value, "title")
+
+
+class SessionDeleteRequest(StrictBaseModel):
+    """POST /api/v1/sessions/delete request body (FR7.4, FR7.5, week14_v1.0)."""
+    schema_version: SchemaVersionType = SCHEMA_VERSION
+    session_id: str = Field(..., json_schema_extra=_SESSION_ID_SCHEMA)
+
+    @field_validator("session_id")
+    @classmethod
+    def validate_sid(cls, value: str) -> str:
+        return _validate_session_id(value, "session_id")
+
+
+class SummaryBase(StrictBaseModel):
+    # Source quotes/paragraph text must retain whitespace for exact offsets.
+    model_config = ConfigDict(extra="forbid", strict=True, str_strip_whitespace=False, allow_inf_nan=False)
+
+
+class SourceRef(SummaryBase):
+    document_id: str = Field(min_length=1)
+    paragraph_id: str = Field(min_length=1)
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+    quote: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if self.end <= self.start:
+            raise ValueError("SourceRef requires start < end")
+        return self
+
+
+class JudgmentParagraph(SummaryBase):
+    paragraph_id: str
+    page: int = Field(ge=1)
+    text: str = Field(min_length=1)
+    char_start: int = Field(ge=0)
+    char_end: int = Field(gt=0)
+    section: Literal["HEADER", "CASE_CONTENT", "COURT_REASONING", "DECISION", "UNKNOWN"] = "UNKNOWN"
+    protected: bool = False
+
+
+class ParsedDocument(SummaryBase):
+    document_id: str
+    document_sha256: str
+    normalized_text_sha256: str
+    normalized_text: str
+    paragraphs: list[JudgmentParagraph] = Field(min_length=1)
+    parser_version: str = "judgment_parser_v1"
+
+    @model_validator(mode="after")
+    def check_mapping(self):
+        ids = [p.paragraph_id for p in self.paragraphs]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Duplicate paragraph IDs")
+        for p in self.paragraphs:
+            if self.normalized_text[p.char_start:p.char_end] != p.text:
+                raise ValueError("Invalid paragraph offset")
+        return self
+
+
+class ContextBatch(SummaryBase):
+    batch_id: str
+    sources: list[SourceRef] = Field(min_length=1)
+
+
+class ContextPlan(SummaryBase):
+    path: Literal["FAST_PATH", "LONG_PATH"]
+    batches: list[ContextBatch] = Field(min_length=1)
+    source_coverage_status: Literal["COMPLETE", "INCOMPLETE"]
+    estimated_calls: int = Field(ge=1)
+
+
+class JudgmentFact(SummaryBase):
+    fact_id: str = Field(pattern=r"^[A-Za-z0-9_:-]{1,80}$")
+    text: str = Field(min_length=1)
+    assertion_type: Literal["PLAINTIFF_STATEMENT", "DEFENDANT_STATEMENT", "COURT_FINDING", "COURT_DECISION"]
+    importance: Literal["CRITICAL", "IMPORTANT", "SUPPORTING"]
+    source_refs: list[SourceRef] = Field(min_length=1)
+
+
+class FactLedger(SummaryBase):
+    facts: list[JudgmentFact]
+
+
+class SummaryItem(SummaryBase):
+    item_id: str = Field(pattern=r"^[A-Za-z0-9_:-]{1,80}$")
+    text: str = Field(min_length=1)
+    fact_ids: list[str] = Field(default_factory=list)
+    source_refs: list[SourceRef] = Field(min_length=1)
+
+
+def _summary_field_json_schema(schema: dict[str, Any]) -> None:
+    # Ollama's grammar chooses anyOf before sibling properties. Each alternative
+    # must therefore define the complete object, including the array/item types.
+    # Reuse Pydantic's reference so custom ref_template and $defs remapping work.
+    item_schema = schema["properties"]["items"]["items"]
+    title = schema.get("title", "SummaryField")
+    schema.clear()
+    schema.update(title=title, anyOf=[
+        {
+            "type": "object", "additionalProperties": False, "required": ["status", "items"],
+            "properties": {
+                "status": {"type": "string", "enum": statuses},
+                "items": {"type": "array", "items": dict(item_schema), bound: size},
+            },
+        }
+        for statuses, bound, size in (
+            (["PRESENT"], "minItems", 1),
+            (["NOT_STATED", "NOT_APPLICABLE", "UNRESOLVED"], "maxItems", 0),
+        )
+    ])
+
+
+class SummaryField(SummaryBase):
+    model_config = ConfigDict(json_schema_extra=_summary_field_json_schema)
+    status: Literal["PRESENT", "NOT_STATED", "NOT_APPLICABLE", "UNRESOLVED"]
+    items: list[SummaryItem] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def consistent(self):
+        if (self.status == "PRESENT") != bool(self.items):
+            raise ValueError("PRESENT requires items; other states require no items")
+        return self
+
+
+class StructuredSummary(SummaryBase):
+    facts: SummaryField
+    legal_issues: SummaryField
+    arguments: SummaryField
+    court_reasoning: SummaryField
+    decision: SummaryField
+
+    def all_items(self) -> list[SummaryItem]:
+        return [item for name in type(self).model_fields for item in getattr(self, name).items]
+
+
+class SummaryGeneration(SummaryBase):
+    ledger: FactLedger
+    summary: StructuredSummary
+
+
+class InventoryResult(SummaryBase):
+    complete: bool
+    facts: list[JudgmentFact]
+
+
+class VerificationIssue(SummaryBase):
+    issue_type: Literal["SOURCE_INVALID", "NUMBER_MISMATCH", "FACT_INVALID", "ID_DUPLICATE",
+                        "DECISION_MISSING", "CLAIM_UNSUPPORTED", "CRITICAL_OMISSION", "SEMANTIC_ERROR",
+                        "VERIFICATION_INCOMPLETE", "STYLE_WARNING"]
+    severity: Literal["CRITICAL", "MAJOR", "MINOR", "INFO"]
+    target_id: str = Field(pattern=r"^[A-Za-z0-9_:-]{1,80}$")
+    repairable: bool = False
+
+    @model_validator(mode="after")
+    def severity_floor(self):
+        if self.issue_type in {"DECISION_MISSING", "CRITICAL_OMISSION", "VERIFICATION_INCOMPLETE"}:
+            self.severity = "CRITICAL"
+        elif self.issue_type != "STYLE_WARNING" and self.severity in {"MINOR", "INFO"}:
+            self.severity = "MAJOR"
+        return self
+
+
+class SemanticVerdict(SummaryBase):
+    complete: bool
+    supported_item_ids: list[str]
+    covered_fact_ids: list[str]
+    issues: list[VerificationIssue]
+
+
+class VerificationReport(SummaryBase):
+    verification_complete: bool
+    issues: list[VerificationIssue]
+    verified_batch_ids: list[str]
+
+
+class GateDecision(SummaryBase):
+    status: Literal["PASS", "PASS_WITH_WARNINGS", "REPAIR_REQUIRED", "QA_FAILED"]
+    repair_targets: list[str] = Field(default_factory=list)
+
+
+class ItemReplacement(SummaryBase):
+    target_id: str
+    replacement: SummaryItem
+
+
+class SummaryPatch(SummaryBase):
+    replacements: list[ItemReplacement] = Field(min_length=1)
+
+
+class SummarySource(SummaryBase):
+    paragraph_id: str
+    page: int
+    text: str
+
+
+class SummarizationResponse(SummaryBase):
+    schema_version: Literal["week12_v1.0"] = "week12_v1.0"
+    task_type: Literal["legal_judgment_summarization"] = "legal_judgment_summarization"
+    request_id: str
+    document_id: str
+    status: Literal["PASS", "PASS_WITH_WARNINGS", "QA_FAILED"]
+    summary: StructuredSummary | None
+    verification_report: VerificationReport
+    sources: list[SummarySource] = Field(default_factory=list)
+    error_code: Literal["SUMMARY_QA_FAILED"] | None = None
+    provenance: dict[str, Any] = Field(default_factory=dict)
+    disclaimer: str = "Bản tóm tắt do AI tạo, cần đối chiếu bản án gốc; không thay thế tư vấn pháp lý."
+
+    @model_validator(mode="after")
+    def release_invariants(self):
+        if self.status == "QA_FAILED":
+            if self.summary is not None or self.error_code != "SUMMARY_QA_FAILED":
+                raise ValueError("QA_FAILED must hide summary and carry reason")
+        else:
+            if self.summary is None or self.error_code is not None:
+                raise ValueError("Released response requires summary")
+            if not self.verification_report.verification_complete:
+                raise ValueError("Incomplete verification")
+            if any(i.severity in {"CRITICAL", "MAJOR"} for i in self.verification_report.issues):
+                raise ValueError("Blocking issues")
+            if self.summary.decision.status != "PRESENT":
+                raise ValueError("Decision unresolved")
+        return self
+
+
+SUMMARY_SCHEMA_MODELS: dict[str, type[StrictBaseModel]] = {
+    "summarization_response.schema.json": SummarizationResponse,
+    "structured_summary.schema.json": StructuredSummary,
+    "fact_ledger.schema.json": FactLedger,
+    "verification_report.schema.json": VerificationReport,
+    "summary_patch.schema.json": SummaryPatch,
+}
 
 
 CANONICAL_SCHEMA_MODELS: dict[str, type[StrictBaseModel]] = {
@@ -998,6 +1479,13 @@ def export_json_schemas(output_dir: str | Path | None = None) -> dict[str, Path]
             **model_cls.model_json_schema(),
         }
         file_path = generated_dir / filename
+        file_path.write_text(json.dumps(schema_dict, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        written_paths[f"generated/{filename}"] = file_path
+
+    for filename, model_cls in SUMMARY_SCHEMA_MODELS.items():
+        file_path = generated_dir / filename
+        schema_dict = {"$schema": JSON_SCHEMA_DRAFT, "schema_version": "week12_v1.0",
+                       **model_cls.model_json_schema()}
         file_path.write_text(json.dumps(schema_dict, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         written_paths[f"generated/{filename}"] = file_path
 

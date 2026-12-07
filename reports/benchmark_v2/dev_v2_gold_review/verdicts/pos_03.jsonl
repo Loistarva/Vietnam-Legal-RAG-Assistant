@@ -1,0 +1,15 @@
+{"id": "V2_DEV_POS_031", "verdict": "agree", "issues": [], "note": "", "clause_refine": [{"doc_key": "1542024ndcp", "article": "9", "clause": "1", "point": ""}, {"doc_key": "1542024ndcp", "article": "9", "clause": "2", "point": ""}]}
+{"id": "V2_DEV_POS_032", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_033", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_034", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_035", "verdict": "agree", "issues": [], "note": "", "corpus_note": "44lctn (BLDS 1995) đánh số Khoản kiểu '1-', '2-': kho không tách Khoản, cả Điều 420 nằm trong clause_1, nên Gold K2 không khớp được ở cấp Khoản."}
+{"id": "V2_DEV_POS_036", "verdict": "needs_edit", "issues": ["ANSWER_INCOMPLETE"], "note": "Điểm a Điều 20 Pháp lệnh Thừa kế 1990 chỉ áp dụng cho 'cha, mẹ, vợ, chồng, con đã thành niên không đủ khả năng lao động và túng thiếu'. Câu trả lời khẳng định người chồng 'vẫn được hưởng' mà không nêu điều kiện này, trong khi câu hỏi không cho dữ kiện. Ý chính (tính theo suất, không theo toàn bộ di sản) đúng.", "fix": {"reference_answer": "Phần tối thiểu tính theo suất của một người thừa kế theo pháp luật (ít nhất hai phần ba suất đó, như khi di sản được chia theo pháp luật), không tính theo toàn bộ di sản. Theo điểm a Điều 20 Pháp lệnh Thừa kế 1990, người chồng chỉ được hưởng phần này nếu không đủ khả năng lao động và túng thiếu."}}
+{"id": "V2_DEV_POS_037", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_038", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_039", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_040", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_041", "verdict": "agree", "issues": [], "note": "", "clause_refine": [{"doc_key": "121vbhnvpqh", "article": "3", "clause": "1", "point": ""}, {"doc_key": "121vbhnvpqh", "article": "3", "clause": "2", "point": ""}]}
+{"id": "V2_DEV_POS_042", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_043", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_044", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_045", "verdict": "agree", "issues": [], "note": ""}

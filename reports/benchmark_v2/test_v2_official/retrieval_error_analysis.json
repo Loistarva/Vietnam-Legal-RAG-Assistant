@@ -1,0 +1,1166 @@
+{
+  "description": "Retrieval error analysis on Test v2 official (reranked Top-10 from the log, Dev v2 matcher: document + Article). Analysis only; no parameter is tuned on Test v2 (D-12).",
+  "inputs": {
+    "reports/benchmark_v2/test_v2_official/run_20261206T160204Z/results.jsonl": "d5c353021385a0e8208d5c159d36d64db2f7530b6b0d73c388c134f955dc8db8",
+    "data/benchmark/test_v2/test_positive.jsonl": "b0cbb00d932278ede335607d4d3926be59231e3fbfe13bf5cc6d69bbd747f57f",
+    "data/chunking_output_v3/chunks_v3.jsonl": "4ae872b21b54761678e0331a15a3e6625ef9be7c8a60a7420162a1029da46827",
+    "data/chunking_output_v3/document_versions_v3.json": "65cf38d8b80e24f65970433c362b35a7062f88a75f4d68c1c2a326e56bc7d3c9",
+    "data/staging/corpus_v3_20261130/corpus_final_manifest.csv": "6edb659f9e73337caf76e9270537935b5bd51999e1f59d4c3f7269898aa3023f",
+    "data/staging/benchmark_v2_20261201/drafts/dev_positive.jsonl": "64cf8298c9577779866f0256a563e67dbbc99fb6228eafc49c6e4d3868f4c9a7",
+    "reports/retrieval/mmr_dev_v2/dev_v2_rerank_top10.jsonl": "f89ee146504f9ef43f4f04f8f053f22927c95061cbf49d01ddcc7ee19ed45b5c"
+  },
+  "definitions": {
+    "article_rank_6_10": "Gold document and Article matched at ranks 6-10",
+    "same_doc_other_article": "Gold document in the top 5, Gold Article not in the top 10",
+    "doc_rank_6_10_only": "Gold document only at ranks 6-10, Gold Article not in the top 10",
+    "doc_absent_top10": "Gold document not in the top 10",
+    "top5_distinct_articles": "distinct (document, Article) pairs among the top 5 chunks",
+    "gold_document_number_in_question": "Gold citations whose document number appears in the question"
+  },
+  "test_v2": {
+    "questions_with_retrieval": 144,
+    "gold_citations": 238,
+    "missed_at_5": {
+      "citations": 61,
+      "questions": 46,
+      "by_category": {
+        "article_rank_6_10": 14,
+        "same_doc_other_article": 15,
+        "doc_rank_6_10_only": 5,
+        "doc_absent_top10": 27
+      },
+      "by_domain_group": {
+        "G1_hngd_hotich": {
+          "article_rank_6_10": 6,
+          "same_doc_other_article": 9,
+          "doc_rank_6_10_only": 3,
+          "doc_absent_top10": 18
+        },
+        "G2_hanh_chinh_tu_phap": {
+          "article_rank_6_10": 6,
+          "same_doc_other_article": 0,
+          "doc_rank_6_10_only": 2,
+          "doc_absent_top10": 4
+        },
+        "G3_dan_su_lien_quan": {
+          "article_rank_6_10": 2,
+          "same_doc_other_article": 6,
+          "doc_rank_6_10_only": 0,
+          "doc_absent_top10": 5
+        }
+      }
+    },
+    "recall_by_gold_document_type": {
+      "Văn bản hợp nhất": {
+        "gold_citations": 68,
+        "recall@5": 0.7941,
+        "recall@10": 0.8235
+      },
+      "Nghị định": {
+        "gold_citations": 42,
+        "recall@5": 0.6667,
+        "recall@10": 0.7619
+      },
+      "Nghị quyết": {
+        "gold_citations": 28,
+        "recall@5": 0.7857,
+        "recall@10": 0.8214
+      },
+      "Luật": {
+        "gold_citations": 20,
+        "recall@5": 0.95,
+        "recall@10": 0.95
+      },
+      "Án lệ": {
+        "gold_citations": 18,
+        "recall@5": 0.7778,
+        "recall@10": 0.7778
+      },
+      "Điều ước quốc tế": {
+        "gold_citations": 17,
+        "recall@5": 0.6471,
+        "recall@10": 0.7647
+      },
+      "Thông tư": {
+        "gold_citations": 16,
+        "recall@5": 0.625,
+        "recall@10": 0.8125
+      },
+      "Quyết định": {
+        "gold_citations": 14,
+        "recall@5": 0.5714,
+        "recall@10": 0.6429
+      },
+      "Thông tư liên tịch": {
+        "gold_citations": 12,
+        "recall@5": 0.75,
+        "recall@10": 0.8333
+      },
+      "Pháp lệnh": {
+        "gold_citations": 2,
+        "recall@5": 1.0,
+        "recall@10": 1.0
+      },
+      "Bộ luật": {
+        "gold_citations": 1,
+        "recall@5": 0.0,
+        "recall@10": 0.0
+      }
+    },
+    "top5_distinct_articles": {
+      "mean": 3.7361,
+      "questions_with_at_most_2": 22
+    },
+    "gold_document_number_in_question": {
+      "citations": 0,
+      "found@5": 0
+    },
+    "not_reached_retrieval": [
+      {
+        "query_id": "V2_TEST_POS_001",
+        "domain_group": "G1_hngd_hotich",
+        "status": "ERROR",
+        "route": "LEGAL_IN_SCOPE",
+        "refusal_source": null,
+        "abstention_reason": null,
+        "error_code": "INTERNAL_ERROR"
+      },
+      {
+        "query_id": "V2_TEST_POS_048",
+        "domain_group": "G1_hngd_hotich",
+        "status": "ABSTAIN",
+        "route": "MIXED_REVIEW",
+        "refusal_source": "router",
+        "abstention_reason": "MIXED_LEGAL_SCOPE",
+        "error_code": "ROUTE_POLICY"
+      },
+      {
+        "query_id": "V2_TEST_POS_054",
+        "domain_group": "G1_hngd_hotich",
+        "status": "ABSTAIN",
+        "route": "MIXED_REVIEW",
+        "refusal_source": "router",
+        "abstention_reason": "MIXED_LEGAL_SCOPE",
+        "error_code": "ROUTE_POLICY"
+      },
+      {
+        "query_id": "V2_TEST_POS_099",
+        "domain_group": "G2_hanh_chinh_tu_phap",
+        "status": "ABSTAIN",
+        "route": "LEGAL_OUT_OF_SCOPE",
+        "refusal_source": "router",
+        "abstention_reason": "LEGAL_OUT_OF_SCOPE_MATCH",
+        "error_code": "ROUTE_POLICY"
+      },
+      {
+        "query_id": "V2_TEST_POS_114",
+        "domain_group": "G2_hanh_chinh_tu_phap",
+        "status": "ABSTAIN",
+        "route": "LEGAL_OUT_OF_SCOPE",
+        "refusal_source": "router",
+        "abstention_reason": "LEGAL_OUT_OF_SCOPE_MATCH",
+        "error_code": "ROUTE_POLICY"
+      },
+      {
+        "query_id": "V2_TEST_POS_133",
+        "domain_group": "G3_dan_su_lien_quan",
+        "status": "ABSTAIN",
+        "route": "LEGAL_OUT_OF_SCOPE",
+        "refusal_source": "router",
+        "abstention_reason": "LEGAL_OUT_OF_SCOPE_MATCH",
+        "error_code": "ROUTE_POLICY"
+      }
+    ],
+    "misses": [
+      {
+        "query_id": "V2_TEST_POS_006",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "tvpl:144510",
+        "gold_article": "2",
+        "gold_document_type": "Điều ước quốc tế",
+        "status": "ABSTAIN",
+        "top5": [
+          "376qdbtp:6",
+          "1848qdbtp:pl14",
+          "376qdbtp:5",
+          "522010qh12:15",
+          "522010qh12:15"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_008",
+        "domain_group": "G1_hngd_hotich",
+        "category": "same_doc_other_article",
+        "gold_document": "1672013ndcp",
+        "gold_article": "2",
+        "gold_document_type": "Nghị định",
+        "status": "ABSTAIN",
+        "top5": [
+          "1672013ndcp:43",
+          "1672013ndcp:29",
+          "1672013ndcp:5",
+          "1672013ndcp:11",
+          "1672013ndcp:28"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_016",
+        "domain_group": "G2_hanh_chinh_tu_phap",
+        "category": "doc_absent_top10",
+        "gold_document": "162025ttbtc",
+        "gold_article": "5",
+        "gold_document_type": "Thông tư",
+        "status": "SUCCESS",
+        "top5": [
+          "02vbhnvpqh:45",
+          "1012026ttbca:13",
+          "1072025qh15:1",
+          "2162026ndcp:22",
+          "2162026ndcp:25"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_017",
+        "domain_group": "G2_hanh_chinh_tu_phap",
+        "category": "article_rank_6_10",
+        "gold_document": "2162026ndcp",
+        "gold_article": "15",
+        "gold_document_type": "Nghị định",
+        "status": "SUCCESS",
+        "top5": [
+          "062013ttbtp:14",
+          "02vbhnvpqh:38",
+          "02vbhnvpqh:42",
+          "1072025qh15:1",
+          "02vbhnvpqh:2"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_018",
+        "domain_group": "G2_hanh_chinh_tu_phap",
+        "category": "doc_absent_top10",
+        "gold_document": "1012026ttbca",
+        "gold_article": "2",
+        "gold_document_type": "Thông tư",
+        "status": "SUCCESS",
+        "top5": [
+          "02vbhnvpqh:30",
+          "042012ttltbtptandtcvksndtcbcabqp:16",
+          "042012ttltbtptandtcvksndtcbcabqp:4",
+          "042012ttltbtptandtcvksndtcbcabqp:2",
+          "062013ttbtp:11"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_023",
+        "domain_group": "G3_dan_su_lien_quan",
+        "category": "same_doc_other_article",
+        "gold_document": "16vbhnvpqh",
+        "gold_article": "2",
+        "gold_document_type": "Văn bản hợp nhất",
+        "status": "SUCCESS",
+        "top5": [
+          "16vbhnvpqh:16",
+          "062011ndcp:5",
+          "062011ndcp:5",
+          "062011ndcp:5",
+          "062012ttbvhttdl:4"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_025",
+        "domain_group": "G3_dan_su_lien_quan",
+        "category": "article_rank_6_10",
+        "gold_document": "2052025qh15",
+        "gold_article": "2",
+        "gold_document_type": "Nghị quyết",
+        "status": "SUCCESS",
+        "top5": [
+          "99vbhnvpqh:265",
+          "99vbhnvpqh:263",
+          "2052025qh15:14",
+          "2052025qh15:15",
+          "2052025qh15:16"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_026",
+        "domain_group": "G3_dan_su_lien_quan",
+        "category": "doc_absent_top10",
+        "gold_document": "042017nqhdtp",
+        "gold_article": "2",
+        "gold_document_type": "Nghị quyết",
+        "status": "SUCCESS",
+        "top5": [
+          "2052025qh15:14",
+          "2052025qh15:4",
+          "2052025qh15:13",
+          "2052025qh15:2",
+          "2052025qh15:14"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_026",
+        "domain_group": "G3_dan_su_lien_quan",
+        "category": "same_doc_other_article",
+        "gold_document": "2052025qh15",
+        "gold_article": "10",
+        "gold_document_type": "Nghị quyết",
+        "status": "SUCCESS",
+        "top5": [
+          "2052025qh15:14",
+          "2052025qh15:4",
+          "2052025qh15:13",
+          "2052025qh15:2",
+          "2052025qh15:14"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_030",
+        "domain_group": "G3_dan_su_lien_quan",
+        "category": "same_doc_other_article",
+        "gold_document": "1252021ndcp",
+        "gold_article": "5",
+        "gold_document_type": "Nghị định",
+        "status": "SUCCESS",
+        "top5": [
+          "762026ndcp:8",
+          "982026ndcp:40",
+          "1252021ndcp:16",
+          "1252021ndcp:16",
+          "1252021ndcp:17"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_043",
+        "domain_group": "G1_hngd_hotich",
+        "category": "same_doc_other_article",
+        "gold_document": "121vbhnvpqh",
+        "gold_article": "116",
+        "gold_document_type": "Văn bản hợp nhất",
+        "status": "SUCCESS",
+        "top5": [
+          "anle622023al:al",
+          "anle622023al:al",
+          "121vbhnvpqh:111",
+          "anle622023al:al",
+          "012024nqhdtp:7"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_044",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "anle542022al",
+        "gold_article": "Nội dung án lệ",
+        "gold_document_type": "Án lệ",
+        "status": "SUCCESS",
+        "top5": [
+          "121vbhnvpqh:83",
+          "121vbhnvpqh:81",
+          "121vbhnvpqh:81",
+          "121vbhnvpqh:81",
+          "121vbhnvpqh:82"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_047",
+        "domain_group": "G1_hngd_hotich",
+        "category": "same_doc_other_article",
+        "gold_document": "1002015qh13",
+        "gold_article": "2",
+        "gold_document_type": "Bộ luật",
+        "status": "NEEDS_CLARIFICATION",
+        "top5": [
+          "1002015qh13:186",
+          "122017qh14:1",
+          "121vbhnvpqh:119",
+          "121vbhnvpqh:107",
+          "121vbhnvpqh:117"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_049",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "anle542022al",
+        "gold_article": "Nội dung án lệ",
+        "gold_document_type": "Án lệ",
+        "status": "NEEDS_CLARIFICATION",
+        "top5": [
+          "022013ndcp:17",
+          "352013qh13:18",
+          "132022qh15:18",
+          "132022qh15:18",
+          "012014nqltcpubtmttqvn:11"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_049",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "121vbhnvpqh",
+        "gold_article": "81",
+        "gold_document_type": "Văn bản hợp nhất",
+        "status": "NEEDS_CLARIFICATION",
+        "top5": [
+          "022013ndcp:17",
+          "352013qh13:18",
+          "132022qh15:18",
+          "132022qh15:18",
+          "012014nqltcpubtmttqvn:11"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_052",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "022013ndcp",
+        "gold_article": "7",
+        "gold_document_type": "Nghị định",
+        "status": "SUCCESS",
+        "top5": [
+          "022000nqhdtp:0",
+          "anle622023al:al",
+          "012024nqhdtp:7",
+          "121vbhnvpqh:82",
+          "121vbhnvpqh:82"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_053",
+        "domain_group": "G1_hngd_hotich",
+        "category": "article_rank_6_10",
+        "gold_document": "121vbhnvpqh",
+        "gold_article": "72",
+        "gold_document_type": "Văn bản hợp nhất",
+        "status": "SUCCESS",
+        "top5": [
+          "012024nqhdtp:6",
+          "121vbhnvpqh:81",
+          "121vbhnvpqh:81",
+          "121vbhnvpqh:81",
+          "022000nqhdtp:0"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_053",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "anle542022al",
+        "gold_article": "Nội dung án lệ",
+        "gold_document_type": "Án lệ",
+        "status": "SUCCESS",
+        "top5": [
+          "012024nqhdtp:6",
+          "121vbhnvpqh:81",
+          "121vbhnvpqh:81",
+          "121vbhnvpqh:81",
+          "022000nqhdtp:0"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_055",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "anle542022al",
+        "gold_article": "Nội dung án lệ",
+        "gold_document_type": "Án lệ",
+        "status": "SUCCESS",
+        "top5": [
+          "99vbhnvpqh:397",
+          "99vbhnvpqh:397",
+          "012016ttlttandtcvksndtcbtp:7",
+          "022000nqhdtp:0",
+          "121vbhnvpqh:85"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_055",
+        "domain_group": "G1_hngd_hotich",
+        "category": "article_rank_6_10",
+        "gold_document": "121vbhnvpqh",
+        "gold_article": "81",
+        "gold_document_type": "Văn bản hợp nhất",
+        "status": "SUCCESS",
+        "top5": [
+          "99vbhnvpqh:397",
+          "99vbhnvpqh:397",
+          "012016ttlttandtcvksndtcbtp:7",
+          "022000nqhdtp:0",
+          "121vbhnvpqh:85"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_056",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "121vbhnvpqh",
+        "gold_article": "116",
+        "gold_document_type": "Văn bản hợp nhất",
+        "status": "SUCCESS",
+        "top5": [
+          "352013qh13:29",
+          "012024nqhdtp:7",
+          "352013qh13:27",
+          "152014ndcp:4",
+          "152014ndcp:4"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_056",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "022013ndcp",
+        "gold_article": "17",
+        "gold_document_type": "Nghị định",
+        "status": "SUCCESS",
+        "top5": [
+          "352013qh13:29",
+          "012024nqhdtp:7",
+          "352013qh13:27",
+          "152014ndcp:4",
+          "152014ndcp:4"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_057",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "012016ttlttandtcvksndtcbtp",
+        "gold_article": "2",
+        "gold_document_type": "Thông tư liên tịch",
+        "status": "SUCCESS",
+        "top5": [
+          "1872qdbtp:pl24",
+          "4449vbhnbng:9",
+          "1872qdbtp:pl27",
+          "401vbhnbtp:30",
+          "1872qdbtp:pl4"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_057",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "121vbhnvpqh",
+        "gold_article": "8",
+        "gold_document_type": "Văn bản hợp nhất",
+        "status": "SUCCESS",
+        "top5": [
+          "1872qdbtp:pl24",
+          "4449vbhnbng:9",
+          "1872qdbtp:pl27",
+          "401vbhnbtp:30",
+          "1872qdbtp:pl4"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_058",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "tvpl:144510",
+        "gold_article": "12",
+        "gold_document_type": "Điều ước quốc tế",
+        "status": "SUCCESS",
+        "top5": [
+          "1848qdbtp:pl7",
+          "964vbhnbtp:2",
+          "410vbhnbtp:34",
+          "1848qdbtp:pl6",
+          "964vbhnbtp:4"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_058",
+        "domain_group": "G1_hngd_hotich",
+        "category": "same_doc_other_article",
+        "gold_document": "964vbhnbtp",
+        "gold_article": "6",
+        "gold_document_type": "Văn bản hợp nhất",
+        "status": "SUCCESS",
+        "top5": [
+          "1848qdbtp:pl7",
+          "964vbhnbtp:2",
+          "410vbhnbtp:34",
+          "1848qdbtp:pl6",
+          "964vbhnbtp:4"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_059",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "tvpl:113932",
+        "gold_article": "11",
+        "gold_document_type": "Điều ước quốc tế",
+        "status": "SUCCESS",
+        "top5": [
+          "376qdbtp:7",
+          "410vbhnbtp:16",
+          "1848qdbtp:pl14",
+          "376qdbtp:7",
+          "062025ndcp:1"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_062",
+        "domain_group": "G1_hngd_hotich",
+        "category": "article_rank_6_10",
+        "gold_document": "tvpl:144510",
+        "gold_article": "39",
+        "gold_document_type": "Điều ước quốc tế",
+        "status": "SUCCESS",
+        "top5": [
+          "tvpl:113932:15",
+          "tvpl:153636:41",
+          "39lpqt:0",
+          "39lpqt:0",
+          "tvpl:144510:24"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_063",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "tvpl:144510",
+        "gold_article": "30",
+        "gold_document_type": "Điều ước quốc tế",
+        "status": "SUCCESS",
+        "top5": [
+          "964vbhnbtp:10a",
+          "112021ttbtp:1",
+          "3845vbhnbtp:7",
+          "964vbhnbtp:2",
+          "964vbhnbtp:6"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_065",
+        "domain_group": "G1_hngd_hotich",
+        "category": "article_rank_6_10",
+        "gold_document": "tvpl:144510",
+        "gold_article": "12",
+        "gold_document_type": "Điều ước quốc tế",
+        "status": "SUCCESS",
+        "top5": [
+          "242006lpqt:7",
+          "712004lpqt:7",
+          "712004lpqt:8",
+          "242006lpqt:8",
+          "712004lpqt:8"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_066",
+        "domain_group": "G1_hngd_hotich",
+        "category": "same_doc_other_article",
+        "gold_document": "309qdbtp",
+        "gold_article": "1",
+        "gold_document_type": "Quyết định",
+        "status": "SUCCESS",
+        "top5": [
+          "309qdbtp:pl1",
+          "309qdbtp:pl1",
+          "4449vbhnbng:26",
+          "309qdbtp:pl1",
+          "309qdbtp:pl1"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_071",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "02vbhnbyt",
+        "gold_article": "16",
+        "gold_document_type": "Văn bản hợp nhất",
+        "status": "SUCCESS",
+        "top5": [
+          "121vbhnvpqh:97",
+          "121vbhnvpqh:98",
+          "121vbhnvpqh:96",
+          "121vbhnvpqh:97",
+          "121vbhnvpqh:98"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_071",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "02vbhnbyt",
+        "gold_article": "16",
+        "gold_document_type": "Văn bản hợp nhất",
+        "status": "SUCCESS",
+        "top5": [
+          "121vbhnvpqh:97",
+          "121vbhnvpqh:98",
+          "121vbhnvpqh:96",
+          "121vbhnvpqh:97",
+          "121vbhnvpqh:98"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_074",
+        "domain_group": "G1_hngd_hotich",
+        "category": "same_doc_other_article",
+        "gold_document": "02vbhnbyt",
+        "gold_article": "22",
+        "gold_document_type": "Văn bản hợp nhất",
+        "status": "SUCCESS",
+        "top5": [
+          "02vbhnbyt:8",
+          "02vbhnbyt:10",
+          "7358qdbyt:pl2",
+          "02vbhnbyt:8",
+          "7358qdbyt:pl2"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_075",
+        "domain_group": "G1_hngd_hotich",
+        "category": "same_doc_other_article",
+        "gold_document": "1092026ndcp",
+        "gold_article": "2",
+        "gold_document_type": "Nghị định",
+        "status": "SUCCESS",
+        "top5": [
+          "1092026ndcp:48",
+          "1092026ndcp:46",
+          "1092026ndcp:37",
+          "6545vbhnbtp:62",
+          "6545vbhnbtp:63"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_078",
+        "domain_group": "G1_hngd_hotich",
+        "category": "same_doc_other_article",
+        "gold_document": "3673qdbtp",
+        "gold_article": "1",
+        "gold_document_type": "Quyết định",
+        "status": "SUCCESS",
+        "top5": [
+          "163qdbtp:2",
+          "3673qdbtp:2",
+          "163qdbtp:pl1",
+          "163qdbtp:pl1",
+          "163qdbtp:pl1"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_078",
+        "domain_group": "G1_hngd_hotich",
+        "category": "same_doc_other_article",
+        "gold_document": "163qdbtp",
+        "gold_article": "1",
+        "gold_document_type": "Quyết định",
+        "status": "SUCCESS",
+        "top5": [
+          "163qdbtp:2",
+          "3673qdbtp:2",
+          "163qdbtp:pl1",
+          "163qdbtp:pl1",
+          "163qdbtp:pl1"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_079",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_rank_6_10_only",
+        "gold_document": "3671qdbtp",
+        "gold_article": "1",
+        "gold_document_type": "Quyết định",
+        "status": "SUCCESS",
+        "top5": [
+          "1848qdbtp:pl14",
+          "1848qdbtp:pl43",
+          "1848qdbtp:pl8",
+          "1848qdbtp:pl3",
+          "1848qdbtp:pl23"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_079",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_rank_6_10_only",
+        "gold_document": "3671qdbtp",
+        "gold_article": "2",
+        "gold_document_type": "Quyết định",
+        "status": "SUCCESS",
+        "top5": [
+          "1848qdbtp:pl14",
+          "1848qdbtp:pl43",
+          "1848qdbtp:pl8",
+          "1848qdbtp:pl3",
+          "1848qdbtp:pl23"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_081",
+        "domain_group": "G1_hngd_hotich",
+        "category": "article_rank_6_10",
+        "gold_document": "309qdbtp",
+        "gold_article": "1",
+        "gold_document_type": "Quyết định",
+        "status": "SUCCESS",
+        "top5": [
+          "309qdbtp:pl1",
+          "309qdbtp:pl1",
+          "309qdbtp:pl1",
+          "309qdbtp:pl3",
+          "309qdbtp:pl1"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_081",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "1202025ndcp",
+        "gold_article": "4",
+        "gold_document_type": "Nghị định",
+        "status": "SUCCESS",
+        "top5": [
+          "309qdbtp:pl1",
+          "309qdbtp:pl1",
+          "309qdbtp:pl1",
+          "309qdbtp:pl3",
+          "309qdbtp:pl1"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_081",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_absent_top10",
+        "gold_document": "1202025ndcp",
+        "gold_article": "8",
+        "gold_document_type": "Nghị định",
+        "status": "SUCCESS",
+        "top5": [
+          "309qdbtp:pl1",
+          "309qdbtp:pl1",
+          "309qdbtp:pl1",
+          "309qdbtp:pl3",
+          "309qdbtp:pl1"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_083",
+        "domain_group": "G1_hngd_hotich",
+        "category": "article_rank_6_10",
+        "gold_document": "012016ttlttandtcvksndtcbtp",
+        "gold_article": "4",
+        "gold_document_type": "Thông tư liên tịch",
+        "status": "SUCCESS",
+        "top5": [
+          "anle532022al:al",
+          "anle532022al:al",
+          "anle532022al:al",
+          "012001ttlttandtcvksndtcbtp:0",
+          "anle532022al:al"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_083",
+        "domain_group": "G1_hngd_hotich",
+        "category": "doc_rank_6_10_only",
+        "gold_document": "012016ttlttandtcvksndtcbtp",
+        "gold_article": "2",
+        "gold_document_type": "Thông tư liên tịch",
+        "status": "SUCCESS",
+        "top5": [
+          "anle532022al:al",
+          "anle532022al:al",
+          "anle532022al:al",
+          "012001ttlttandtcvksndtcbtp:0",
+          "anle532022al:al"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_096",
+        "domain_group": "G2_hanh_chinh_tu_phap",
+        "category": "doc_rank_6_10_only",
+        "gold_document": "2162026ndcp",
+        "gold_article": "19",
+        "gold_document_type": "Nghị định",
+        "status": "SUCCESS",
+        "top5": [
+          "1012026ttbca:16",
+          "1012026ttbca:12",
+          "1012026ttbca:15",
+          "1172026ttbca:5",
+          "1172026ttbca:17"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_097",
+        "domain_group": "G2_hanh_chinh_tu_phap",
+        "category": "article_rank_6_10",
+        "gold_document": "162025ttbtc",
+        "gold_article": "3",
+        "gold_document_type": "Thông tư",
+        "status": "SUCCESS",
+        "top5": [
+          "1012026ttbca:20",
+          "1012026ttbca:13",
+          "1012026ttbca:14",
+          "5960vbhnbtp:4",
+          "1012026ttbca:13"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_098",
+        "domain_group": "G2_hanh_chinh_tu_phap",
+        "category": "doc_rank_6_10_only",
+        "gold_document": "2162026ndcp",
+        "gold_article": "19",
+        "gold_document_type": "Nghị định",
+        "status": "SUCCESS",
+        "top5": [
+          "1072025qh15:1",
+          "02vbhnvpqh:38",
+          "02vbhnvpqh:37",
+          "02vbhnvpqh:37",
+          "062013ttbtp:14"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_100",
+        "domain_group": "G2_hanh_chinh_tu_phap",
+        "category": "article_rank_6_10",
+        "gold_document": "1012026ttbca",
+        "gold_article": "3",
+        "gold_document_type": "Thông tư",
+        "status": "SUCCESS",
+        "top5": [
+          "2262016ttbtc:6",
+          "2812016ttbtc:6",
+          "2442016ttbtc:6",
+          "162025ttbtc:6",
+          "61vbhnbtc:5"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_101",
+        "domain_group": "G2_hanh_chinh_tu_phap",
+        "category": "doc_absent_top10",
+        "gold_document": "162025ttbtc",
+        "gold_article": "3",
+        "gold_document_type": "Thông tư",
+        "status": "SUCCESS",
+        "top5": [
+          "02vbhnvpqh:3",
+          "02vbhnvpqh:2",
+          "1012026ttbca:13",
+          "5960vbhnbtp:pl6",
+          "5960vbhnbtp:pl16"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_102",
+        "domain_group": "G2_hanh_chinh_tu_phap",
+        "category": "article_rank_6_10",
+        "gold_document": "162025ttbtc",
+        "gold_article": "7",
+        "gold_document_type": "Thông tư",
+        "status": "SUCCESS",
+        "top5": [
+          "1012026ttbca:11",
+          "1012026ttbca:3",
+          "1012026ttbca:3",
+          "1012026ttbca:11",
+          "1012026ttbca:13"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_112",
+        "domain_group": "G2_hanh_chinh_tu_phap",
+        "category": "doc_absent_top10",
+        "gold_document": "1022025qh15",
+        "gold_article": "11",
+        "gold_document_type": "Luật",
+        "status": "SUCCESS",
+        "top5": [
+          "922008ndcp:3",
+          "922008ndcp:3",
+          "99vbhnvpqh:152",
+          "3262016nqubtvqh14:43",
+          "3262016nqubtvqh14:44"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_112",
+        "domain_group": "G2_hanh_chinh_tu_phap",
+        "category": "article_rank_6_10",
+        "gold_document": "1582026ndcp",
+        "gold_article": "3",
+        "gold_document_type": "Nghị định",
+        "status": "SUCCESS",
+        "top5": [
+          "922008ndcp:3",
+          "922008ndcp:3",
+          "99vbhnvpqh:152",
+          "3262016nqubtvqh14:43",
+          "3262016nqubtvqh14:44"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_112",
+        "domain_group": "G2_hanh_chinh_tu_phap",
+        "category": "article_rank_6_10",
+        "gold_document": "1582026ndcp",
+        "gold_article": "3",
+        "gold_document_type": "Nghị định",
+        "status": "SUCCESS",
+        "top5": [
+          "922008ndcp:3",
+          "922008ndcp:3",
+          "99vbhnvpqh:152",
+          "3262016nqubtvqh14:43",
+          "3262016nqubtvqh14:44"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_123",
+        "domain_group": "G3_dan_su_lien_quan",
+        "category": "article_rank_6_10",
+        "gold_document": "062011ndcp",
+        "gold_article": "2",
+        "gold_document_type": "Nghị định",
+        "status": "SUCCESS",
+        "top5": [
+          "121vbhnvpqh:108",
+          "121vbhnvpqh:117",
+          "121vbhnvpqh:116",
+          "121vbhnvpqh:81",
+          "16vbhnvpqh:11"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_130",
+        "domain_group": "G3_dan_su_lien_quan",
+        "category": "same_doc_other_article",
+        "gold_document": "99vbhnvpqh",
+        "gold_article": "106",
+        "gold_document_type": "Văn bản hợp nhất",
+        "status": "SUCCESS",
+        "top5": [
+          "022020nqhdtp:7",
+          "99vbhnvpqh:120",
+          "022020nqhdtp:7",
+          "1062025qh15:39",
+          "99vbhnvpqh:120"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_131",
+        "domain_group": "G3_dan_su_lien_quan",
+        "category": "same_doc_other_article",
+        "gold_document": "99vbhnvpqh",
+        "gold_article": "316",
+        "gold_document_type": "Văn bản hợp nhất",
+        "status": "SUCCESS",
+        "top5": [
+          "042017nqhdtp:6",
+          "042017nqhdtp:6",
+          "042017nqhdtp:6",
+          "99vbhnvpqh:192",
+          "99vbhnvpqh:317"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_132",
+        "domain_group": "G3_dan_su_lien_quan",
+        "category": "doc_absent_top10",
+        "gold_document": "042017nqhdtp",
+        "gold_article": "4",
+        "gold_document_type": "Nghị quyết",
+        "status": "NEEDS_CLARIFICATION",
+        "top5": [
+          "2052025qh15:6",
+          "2052025qh15:6",
+          "2052025qh15:5",
+          "2052025qh15:5",
+          "2052025qh15:6"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_135",
+        "domain_group": "G3_dan_su_lien_quan",
+        "category": "doc_absent_top10",
+        "gold_document": "042017nqhdtp",
+        "gold_article": "7",
+        "gold_document_type": "Nghị quyết",
+        "status": "SUCCESS",
+        "top5": [
+          "022020nqhdtp:7",
+          "99vbhnvpqh:120",
+          "1062025qh15:80",
+          "1062025qh15:80",
+          "1062025qh15:80"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_136",
+        "domain_group": "G3_dan_su_lien_quan",
+        "category": "doc_absent_top10",
+        "gold_document": "99vbhnvpqh",
+        "gold_article": "106",
+        "gold_document_type": "Văn bản hợp nhất",
+        "status": "SUCCESS",
+        "top5": [
+          "2052025qh15:9",
+          "2052025qh15:13",
+          "2052025qh15:9",
+          "2052025qh15:8",
+          "2052025qh15:13"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_141",
+        "domain_group": "G3_dan_su_lien_quan",
+        "category": "doc_absent_top10",
+        "gold_document": "042017nqhdtp",
+        "gold_article": "4",
+        "gold_document_type": "Nghị quyết",
+        "status": "SUCCESS",
+        "top5": [
+          "99vbhnvpqh:420",
+          "812025qh15:2",
+          "99vbhnvpqh:420",
+          "99vbhnvpqh:131",
+          "852025qh15:1"
+        ]
+      },
+      {
+        "query_id": "V2_TEST_POS_150",
+        "domain_group": "G3_dan_su_lien_quan",
+        "category": "same_doc_other_article",
+        "gold_document": "762026ndcp",
+        "gold_article": "5",
+        "gold_document_type": "Nghị định",
+        "status": "SUCCESS",
+        "top5": [
+          "152012qh13:39",
+          "1092026ndcp:89",
+          "762026ndcp:9",
+          "1252021ndcp:17",
+          "2822025ndcp:55"
+        ]
+      }
+    ]
+  },
+  "dev_v2_article_collapse_simulation": {
+    "note": "Dev v2 only; candidate fix for after the demo, not applied",
+    "num_questions": 300,
+    "baseline": {
+      "cit_recall@5": 0.8403,
+      "cit_recall@10": 0.8875
+    },
+    "article_collapsed": {
+      "cit_recall@5": 0.8681
+    },
+    "questions_up": 15,
+    "questions_down": 0
+  }
+}

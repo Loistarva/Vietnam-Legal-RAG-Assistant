@@ -1,0 +1,97 @@
+{
+  "positive": {
+    "total": 150,
+    "success": 136,
+    "success_rate": 0.9066666666666666,
+    "blocked_by_router": 5,
+    "confidence_filter": 1,
+    "model_abstain": 2,
+    "needs_clarification": 4,
+    "gate_fail": 1,
+    "citations": {
+      "clause": {
+        "count": 86,
+        "citation_recall": 0.6511627906976745,
+        "citation_precision": 0.6434108527131783
+      },
+      "article": {
+        "count": 64,
+        "citation_recall": 0.6028645833333334,
+        "citation_precision": 0.6372395833333333
+      },
+      "all": {
+        "count": 150,
+        "citation_recall": 0.6305555555555555,
+        "citation_precision": 0.6407777777777778
+      }
+    }
+  },
+  "negative": {
+    "total": {
+      "count": 60,
+      "correct": 35,
+      "correct_rate": 0.5833333333333334,
+      "refusal_sources": {
+        "router": 7,
+        "model": 6,
+        "confidence_filter": 19
+      }
+    },
+    "by_category": {
+      "false_premise_or_missing_evidence": {
+        "count": 10,
+        "correct": 6,
+        "correct_rate": 0.6,
+        "refusal_sources": {
+          "model": 3,
+          "confidence_filter": 3
+        }
+      },
+      "insufficient_facts": {
+        "count": 15,
+        "correct": 4,
+        "correct_rate": 0.26666666666666666,
+        "refusal_sources": {
+          "model": 1
+        }
+      },
+      "legal_out_of_scope": {
+        "count": 20,
+        "correct": 19,
+        "correct_rate": 0.95,
+        "refusal_sources": {
+          "router": 7,
+          "confidence_filter": 12
+        }
+      },
+      "temporal_gap_or_repealed_trap": {
+        "count": 15,
+        "correct": 6,
+        "correct_rate": 0.4,
+        "refusal_sources": {
+          "model": 2,
+          "confidence_filter": 4
+        }
+      }
+    }
+  },
+  "bo_06": {
+    "responses": 210,
+    "disclaimer_present": 210,
+    "share": 1.0
+  },
+  "latency_ms": {
+    "count": 210,
+    "p50": 16800.730000000003,
+    "p95": 22062.877499999995
+  },
+  "counts": {
+    "total": 210,
+    "by_status": {
+      "ERROR": 1,
+      "SUCCESS": 158,
+      "ABSTAIN": 41,
+      "NEEDS_CLARIFICATION": 10
+    }
+  }
+}

@@ -1,0 +1,17 @@
+max_recall_drop: 0.02
+regression_mode: full
+es_index_prefix: bm25-
+qdrant_collection_prefix: vietnam_legal_chunks_
+registry_path: data/reference/corpus_releases.json
+reports_dir: reports/corpus_releases
+# Benchmark for `regress` (SRS D-22): dev45 = 45 Dev questions on Corpus v1; dev_v2 = Benchmark v2 Dev
+# (300 Positive + 60 Negative) for Corpus v3 and later. Test v2 gold is only checked for missing documents.
+regression_benchmark: dev_v2
+dev_v2:
+  positive: data/staging/benchmark_v2_20261201/drafts/dev_positive.jsonl
+  negative: data/staging/benchmark_v2_20261201/drafts/dev_negative.jsonl
+  test_positive: data/staging/benchmark_v2_20261201/drafts/test_positive.jsonl
+  staging_dir: data/staging/corpus_v3_20261130
+  expected_positive: 300
+  expected_negative: 60
+  min_tvr: 1.0

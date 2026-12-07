@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 
 import jsonschema
+import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -61,22 +63,32 @@ class ParentContextResolverTest(unittest.TestCase):
         self.assertEqual(rows[0]["parent_text"], PARENTS[0]["text"])
         self.assertEqual(resolver.last_stats["upstream_parent_id_replaced"], 1)
 
+    @pytest.mark.req("FR4.1-AC2")
     def test_pipeline_output_with_parent_context_matches_schema(self):
         resolver = ParentContextResolver(PARENTS)
-        pipeline = RetrievalPipeline(FixtureRetriever([candidate("c1", 2), candidate("c3", 1)]),
+        pipeline = RetrievalPipeline(FixtureRetriever([
+            candidate("c1", 3), candidate("c3", 2), candidate("cx", 1, parent_id="missing"),
+        ]),
                                      retrieval_top_k=5, parent_resolver=resolver)
-        output = pipeline.run(QUERY, 2, query_id="HN_001")
+        output = pipeline.run(QUERY, 3, query_id="HN_001")
         jsonschema.validate(output, SCHEMA)
-        self.assertEqual([r["parent_id"] for r in output["results"]], ["p8", "p9"])
+        self.assertEqual([r["parent_id"] for r in output["results"]], ["p8", "p9", "missing"])
         self.assertEqual(output["stats"]["parent_context"]["parents_attached"], 2)
+        self.assertEqual(output["stats"]["parent_context"]["parents_missing"], 1)
+        self.assertEqual(output["stats"]["parent_context"]["missing_chunk_ids"], ["cx"])
         self.assertEqual(output["config"]["parent_context"]["max_context_chars"], resolver.max_context_chars)
+        self.assertEqual(output["stats"]["latency_breakdown"]["total_retrieval_ms"],
+                         output["stats"]["total_latency_ms"])
+        self.assertGreaterEqual(output["stats"]["latency_breakdown"]["parent_context_ms"], 0)
+        self.assertIsNone(output["stats"]["latency_breakdown"]["bm25_ms"])
+        self.assertIsNone(output["stats"]["latency_breakdown"]["dense_ms"])
 
     def test_repo_parents_cover_every_corpus_chunk(self):
         resolver = ParentContextResolver.from_config(load_parent_context_config(ROOT / "reranking" / "config.yaml"))
-        chunk_ids = [json.loads(line)["chunk_id"]
-                     for line in (ROOT / "data" / "chunking_output" / "chunks.jsonl").read_text(encoding="utf-8").splitlines()
-                     if line.strip()]
-        self.assertEqual([c for c in chunk_ids if c not in resolver.child_to_parent], [])
+        config = yaml.safe_load((ROOT / "retrieval/config.yaml").read_text(encoding="utf-8"))
+        with (ROOT / config["retrieval"]["corpus_path"]).open(encoding="utf-8") as stream:
+            chunk_ids = (json.loads(line)["chunk_id"] for line in stream if line.strip())
+            self.assertEqual([c for c in chunk_ids if c not in resolver.child_to_parent], [])
 
     def test_unknown_config_key_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -238,6 +250,57 @@ class RerankerTextModeAndMockWarningTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertTrue(any("fixture" in line for line in logs.output))
         self.assertTrue(any("mock" in line for line in logs.output))
+
+
+class LegacyParentResolverPipelineTest(unittest.TestCase):
+    def test_rag_pipeline_supports_legacy_parent_resolver_without_resolve_with_stats(self):
+        from orchestration.fakes import FixtureSource, ScriptedGenerator, mock_row
+        from orchestration.rag_pipeline import RAGPipeline, RunVersions
+        from reranking.confidence import load_confidence_config
+
+        class UnresolvedSource(FixtureSource):
+            def fetch(self, *, query_id: str, query: str, as_of_date: str):
+                envelope = super().fetch(query_id=query_id, query=query, as_of_date=as_of_date)
+                rows = [dict(r) for r in envelope["results"]]
+                for row in rows:
+                    row.pop("parent_text", None)
+                return {**envelope, "results": rows}
+
+        class LegacyResolverWithStats:
+            def __init__(self):
+                self.last_stats = {}
+
+            def resolve(self, results):
+                self.last_stats = {"parents_attached": len(results), "parents_missing": 0}
+                return [{**dict(r), "parent_text": f"[LEGACY_PARENT] {r['chunk_id']}"} for r in results]
+
+        class MinimalLegacyResolver:
+            def resolve(self, results):
+                return [{**dict(r), "parent_text": f"[MINIMAL_PARENT] {r['chunk_id']}"} for r in results]
+
+        confidence = load_confidence_config()
+        versions = RunVersions(corpus_version="mock:corpus", retrieval_config_version="mock:retrieval",
+                               threshold_config_version=confidence.threshold_config_version)
+        for resolver, prefix, expected_stats in (
+            (LegacyResolverWithStats(), "[LEGACY_PARENT]", {"parents_attached": 5, "parents_missing": 0}),
+            (MinimalLegacyResolver(), "[MINIMAL_PARENT]", None),
+        ):
+            with self.subTest(resolver=type(resolver).__name__):
+                assert not hasattr(resolver, "resolve_with_stats")
+                pipeline = RAGPipeline(
+                    UnresolvedSource(), ScriptedGenerator(), versions=versions,
+                    confidence=confidence, rerank_top_k=5, max_context_chars=6000,
+                    parent_resolver=resolver,
+                )
+                result = pipeline.run(
+                    query_id="legacy_parent_1",
+                    query="Nam phải đủ bao nhiêu tuổi để kết hôn?",
+                    as_of_date="2025-01-01",
+                    as_of_date_source="user_input",
+                )
+                expected_id = mock_row(1, score=0.95)["chunk_id"]
+                self.assertEqual(result.payload.evidence_items[0].content, f"{prefix} {expected_id}")
+                self.assertEqual(result.trace.get("parent_context"), expected_stats)
 
 
 if __name__ == "__main__":

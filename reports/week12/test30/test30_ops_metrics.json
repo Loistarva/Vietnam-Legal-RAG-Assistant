@@ -1,0 +1,119 @@
+{
+ "run_b": {
+  "records": 30,
+  "grounding_status": {
+   "PASS": 29,
+   "ABSTAIN": 1
+  },
+  "model_called": 29,
+  "latency_total_ms": {
+   "n": 29,
+   "p50": 36705.5,
+   "p95": 56290.1,
+   "mean": 40665.0
+  },
+  "latency_total_ms_excluding_first": {
+   "n": 28,
+   "p50": 34995.9,
+   "p95": 53911.1,
+   "mean": 36142.8
+  },
+  "latency_stage_ms": {
+   "eval_ms": {
+    "n": 29,
+    "p50": 29862.1,
+    "p95": 50136.3,
+    "mean": 32758.7
+   },
+   "llm_total_ms": {
+    "n": 29,
+    "p50": 36688.4,
+    "p95": 56284.2,
+    "mean": 40654.8
+   },
+   "load_ms": {
+    "n": 29,
+    "p50": 13.6,
+    "p95": 50.4,
+    "mean": 19.2
+   },
+   "prompt_eval_ms": {
+    "n": 29,
+    "p50": 2782.4,
+    "p95": 4339.4,
+    "mean": 3510.7
+   },
+   "ttft_model_ms": {
+    "n": 29,
+    "p50": 2806.8,
+    "p95": 4360.8,
+    "mean": 3529.9
+   }
+  },
+  "tokens_mean": {
+   "input": 2424.3,
+   "output": 245.1
+  },
+  "cost_per_query_usd": 0.0,
+  "cost_note": "Qwen2.5 7B chạy local qua Ollama, không có phí API; chi phí là thời gian máy (latency ở trên).",
+  "temporal_used_evidence_top5": {
+   "checked": 145,
+   "violations": 0,
+   "missing_date_metadata": 0,
+   "violating": [],
+   "temporal_violation_rate": 0.0
+  },
+  "temporal_cited_evidence": {
+   "checked": 66,
+   "violations": 0,
+   "missing_date_metadata": 0,
+   "violating": [],
+   "temporal_violation_rate": 0.0
+  },
+  "cjk": {
+   "answers_checked": 30,
+   "answers_with_cjk": [],
+   "emitted_pass_answers": 29,
+   "total_cjk_chars": 0
+  },
+  "first_query_note": "HN_005 latency_ms=167286.49"
+ },
+ "run_a": {
+  "records": 30,
+  "answers_none": [],
+  "latency_ms": {
+   "n": 30,
+   "p50": 25016.9,
+   "p95": 51683.2,
+   "mean": 31545.6
+  },
+  "keys": [
+   "answer",
+   "as_of_date",
+   "cjk_chars",
+   "context_truncated",
+   "context_used",
+   "done_reason",
+   "fallback_status",
+   "latency_breakdown",
+   "latency_ms",
+   "llm_calls",
+   "method",
+   "model",
+   "model_digest",
+   "num_ctx",
+   "num_predict",
+   "ollama_version",
+   "prompt_version",
+   "query_id",
+   "question",
+   "repeat_penalty",
+   "run_mode",
+   "temperature",
+   "token_usage",
+   "truncated"
+  ],
+  "answers_with_cjk": [],
+  "truncated": []
+ }
+}

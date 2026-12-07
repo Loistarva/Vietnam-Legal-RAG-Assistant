@@ -1,0 +1,36 @@
+Holdout: evaluation/router_holdout/router_holdout_d21_v1.jsonl, 37 cases, SHA-256 LF 977051a3cfbbe65d5cf6ff59027af958cea4bdd0d45c20c5d999da1a147becd6
+Router source SHA-256 LF: bb9dbff4b617e172683ca1d0bd6e31cda44305786e5c99e36bf75ccc5bbeaafe; scope SHA-256 LF: 13ee0ae26040bd797a5e7087d46d10bff35862d8d30cd10cf3604b5a22b80b20
+Exact matches: 0; validation errors: 0
+Review thresholds: character similarity >= 0.82 or token-bigram Jaccard >= 0.65
+
+test/agent/data/router_holdout.jsonl: 40 references, SHA-256 LF 3249ef0ef8df7c12a11d7f86813c29a4caf93faf0142fef28a09007bbfdfb02a
+
+test/agent/data/router_holdout_independent_v1.jsonl: 36 references, SHA-256 LF 1eb381b4fff0f5c211d106a82efd4fa7ca05c74816be43efae1904cbf7f4c331
+
+evaluation/router_holdout/router_holdout_week10_v1.jsonl: 36 references, SHA-256 LF 30490808054ae620fbd4ebd43feb13d2d701a6eef046875fac821a931d6f402d
+
+evaluation/router_holdout/router_holdout_week10_v2.jsonl: 36 references, SHA-256 LF d2cd4087b8d81048e63074b2fdb31aceadd3d18dedc678b956b801693c815e49
+
+evaluation/router_holdout/router_holdout_week10_v3.jsonl: 36 references, SHA-256 LF 22e1460d1b3ff85112fd51e588cfa8022ca062be9d8cc7988c9c861700b6603e
+
+evaluation/router_holdout/router_holdout_week10_v4.jsonl: 36 references, SHA-256 LF 1048ea99b8f05a965cc552d138046e2ee2783e956dfa3bb880939e6824eb549c
+
+evaluation/router_holdout/router_holdout_week10_v5.jsonl: 36 references, SHA-256 LF e15b154336cf45b3a836a6521a44c9ea4ab8d3f7066a4676384c6f7f54fd33e3
+
+data/benchmark/queries_dev.json: 270 references, SHA-256 LF 556bb2975f893f913ce76be46fe520f46263999bbee1b2c6a86a08f1c2b2ad70
+
+evaluation/negative_set/dev_negative_queries_v2.jsonl: 26 references, SHA-256 LF 0d42b21498b934af9496341ab7bea252ae3eb5eae7168649a522eb27d361988e
+
+test/agent/test_rule_router.py: 291 references, SHA-256 LF 4126cef065e0f453ae672a21460add269f4be147c33e7f34ca64ce39787af75a
+
+evaluation/router_holdout/router_holdout_week10_v6.jsonl: 36 references, SHA-256 LF b9eeb081552b0eaf87326fd86f9426818aee615c8e70b5fd96857c8effd670b8
+
+data/staging/benchmark_v2_20261201/drafts/dev_positive.jsonl: 300 references, SHA-256 LF 502ccea88d9bcba1eb285af0cd21cd45e7bfc182b562735bd6a87ef882649132
+
+data/staging/benchmark_v2_20261201/drafts/dev_negative.jsonl: 60 references, SHA-256 LF 13523f8e633cef286ac0c413add65e6b7f2b28dae315fc48310634b32e78c3dc
+
+test/agent/test_router_v6_scope.py: 66 references, SHA-256 LF 7faf586102382ac51767be5e0a678028863bfa258a2e6c97e95719c15fcb76c8
+
+agent/router/rule_router.py: 403 references, SHA-256 LF bb9dbff4b617e172683ca1d0bd6e31cda44305786e5c99e36bf75ccc5bbeaafe
+
+configs/legal_scope.yaml: 371 references, SHA-256 LF 13ee0ae26040bd797a5e7087d46d10bff35862d8d30cd10cf3604b5a22b80b20

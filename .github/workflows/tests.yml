@@ -16,6 +16,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Scan tracked snapshot for secrets (NFR3.3-AC1)
+        shell: bash
+        run: |
+          version=8.24.2
+          archive="gitleaks_${version}_linux_x64.tar.gz"
+          release="https://github.com/gitleaks/gitleaks/releases/download/v${version}"
+          expected_sha256="fa0500f6b7e41d28791ebc680f5dd9899cd42b58629218a5f041efa899151a8e"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 --retry-delay 2 -o "$archive" "$release/$archive"
+          printf '%s  %s\n' "$expected_sha256" "$archive" | sha256sum --check --strict
+          tar -xzf "$archive" gitleaks
+          snapshot="$(mktemp -d)"
+          git -C "$GITHUB_WORKSPACE" archive HEAD | tar -x -C "$snapshot"
+          "$RUNNER_TEMP/gitleaks" dir --redact=100 --no-banner --verbose "$snapshot"
+          fixture="$(mktemp -d)"
+          printf 'gh%s_%s\n' p "$(openssl rand -hex 18)" > "$fixture/synthetic.txt"
+          if "$RUNNER_TEMP/gitleaks" dir --config "$snapshot/.gitleaks.toml" --redact=100 --no-banner "$fixture"; then
+            echo "Gitleaks accepted a synthetic credential."
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
@@ -30,6 +53,11 @@ jobs:
 
       - name: Fetch pinned negative-set sources
         run: python scripts/validate_negative_set.py --fetch-sources
+
+      # The active corpus release (data/reference/corpus_releases.json) keeps chunks_v3.jsonl and parents.json out
+      # of git (D-4); the runtime configs point at them, so tests need them. Pinned by size and SHA-256.
+      - name: Fetch active Corpus v3 chunks and parents
+        run: python scripts/fetch_corpus_v3_staging.py --descriptor data/chunking_output_v3/release_20261207/chunks_asset.json
 
       - name: No tracked bytecode
         run: |
@@ -47,5 +75,8 @@ jobs:
       - name: Syntax check of scripts without tests
         run: python -m compileall -q scripts evaluation retrieval reranking embedding chunking parser
 
-      - name: pytest (testpaths in pytest.ini)
-        run: python -m pytest
+      - name: Verify SRS requirement markers (NFR6.2)
+        run: python scripts/check_req_markers.py
+
+      - name: pytest (testpaths in pytest.ini, offline)
+        run: python -m pytest -m "not live"

@@ -9,8 +9,9 @@ reranker:
   # (--reranker mock), output mang nhãn <retriever>_mock_reranker.
   backend: cross_encoder
   model: BAAI/bge-reranker-v2-m3
-  # Số chunk giữ lại sau reranking để đưa sang bước sinh câu trả lời.
-  rerank_top_k: 5
+  # Reranked candidates passed to confidence and maximum evidence items in the prompt.
+  rerank_output_k: 10
+  max_evidence: 5
   # Trần số candidate đưa vào Cross-Encoder (mục 13.2); phần dư bị cắt theo thứ hạng retrieval.
   # Số candidate thô lấy từ Hybrid là `retrieval_top_k` trong retrieval/config.yaml (Dev 4).
   max_candidates: 50
@@ -31,5 +32,5 @@ reranker:
 # max_context_chars (top-5 Hybrid trên Dev: trung vị khoảng 2.850, p90 khoảng 4.200 ký tự).
 parent_context:
   enabled: true
-  parents_file: data/chunking_output/parents.json
+  parents_file: data/chunking_output_v3/release_20261207/parents.json
   max_context_chars: 6000
