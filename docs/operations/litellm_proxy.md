@@ -48,7 +48,7 @@ Không chạy hai bài cùng lúc: primary và fallback dùng chung một Ollama
 
 Đúng khối External Foundation Models trong `architecture/system_architecture.drawio`: Gemini (cloud chính) → Qwen 2.5 7B → Qwen 2.5 3B (offline). Cấu hình: `configs/litellm_config_cloud.yaml` (proxy) và `configs/litellm_client_cloud.yaml` (client). Lượt official không dùng tầng này: chúng gọi thẳng Qwen (`FR6.3-AC5`). Số liệu Run B và Test v2 vì vậy là số của Qwen.
 
-Đo trên Dev v2 ngày 07/12 (`reports/litellm_cloud_dev_v2/README.md`): cùng bằng chứng, chuỗi cloud có Citation Recall 0,810 so với 0,743 của Qwen gọi thẳng, BO-04 đúng 47/60 so với 39/60, và sinh mỗi câu khoảng 1,5 s thay vì 36 s. Tech lead quyết định dùng chuỗi này cho API production và demo; không đặt ba biến `LEGAL_RAG_LITELLM_*` thì API vẫn gọi thẳng Qwen.
+Đo trên Dev v2 ngày 07/12 (`reports/litellm_cloud_dev_v2/README.md`): cùng bằng chứng trên 103 câu Positive, chuỗi cloud có Citation Recall 0,838 so với 0,790 của Qwen gọi thẳng (Gate PASS 102/103 so với 103/103), BO-04 đúng 47/60 so với 39/60, và sinh mỗi câu khoảng 1,4 s thay vì 33 s. Tech lead quyết định dùng chuỗi này cho API production và demo; không đặt ba biến `LEGAL_RAG_LITELLM_*` thì API vẫn gọi thẳng Qwen.
 
 **Key.** Lấy key Gemini miễn phí ở Google AI Studio (`aistudio.google.com/apikey`), không bật billing. Đặt vào biến môi trường User, không ghi vào repo:
 
