@@ -667,8 +667,9 @@ def render_qa(config, mode, api_url, missing_cloud_url, selected_date, assistant
                 )
             if result.get("session_id") is not None:
                 st.session_state["session_id"] = result["session_id"]
-            elif "session_id" in result or result.get("error_code") == "SESSION_NOT_FOUND":
-                # An explicit null session ID tells the client to discard the saved session.
+            elif "session_id" in result:
+                # An explicit null, whatever the status, means the server dropped the id (unknown or
+                # expired): start a new session. A body without the field keeps the current id.
                 st.session_state.pop("session_id", None)
             completion_label = (
                 "Đã có câu trả lời" if result.get("status") == "SUCCESS" else "Đã nhận phản hồi"

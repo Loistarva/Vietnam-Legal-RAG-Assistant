@@ -65,7 +65,8 @@ def test_general_chat_uses_agent_config_without_retrieval_or_llm():
         assert not re.search(r"\bđiều\b|\b\d+/\d{4}/", message, re.IGNORECASE)
     service, source, generator, _ = make_service(PublicRouterAdapter())
     response = service.run(AskRequest(query="Xin chào")).response
-    assert response.answer == configured_message
+    assert configured_message in GENERAL_CHAT_RESPONSES
+    assert response.answer in GENERAL_CHAT_RESPONSES  # greeting script (general_chat_v3)
     assert (response.status, response.grounding_status) == ("SUCCESS", "NOT_RUN")
     assert response.citations == [] and response.evidence == []
     assert (source.calls, generator.calls) == (0, 0)
@@ -107,7 +108,11 @@ def test_fast_path_and_policy_abstention_skip_retrieval_and_llm(route, action, m
     assert (source.calls, generator.calls) == (0, 0)
     assert response.status == status and response.route == route and response.grounding_status == "NOT_RUN"
     assert response.error_code == code
-    assert message in (response.answer or response.abstention_message)
+    if route == "NON_LEGAL":  # general_chat_v3 picks a script by message kind
+        from agent.config import GENERAL_CHAT_RESPONSES
+        assert response.answer in GENERAL_CHAT_RESPONSES
+    else:
+        assert message in response.abstention_message
     assert response.evidence == [] and response.citations == []
     assert [e.stage for e in sink.events] == ["router", "response"]
 

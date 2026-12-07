@@ -14,3 +14,5 @@
 /evaluation/results/test/20261128_zero_shot_qwen25_test30/*_manifest.json text eol=lf
 /reports/week12/test30/*.json text eol=lf
 /reports/week12/test30/checksums.sha256 text eol=lf
+# Official Test v2 run (Kaggle, Linux): keep the producer bytes recorded in checksums.sha256.
+/reports/benchmark_v2/test_v2_official/run_20261206T160204Z/** text eol=lf

@@ -23,23 +23,27 @@ from schemas.models import ContextPayload, EvidenceItem, MappedCitation
 PROMPT_A_VERSION: str = "v1.2_zero_shot"
 PROMPT_B_VERSION: str = "v1.2_controlled_rag"
 PROMPT_B_V1_3_VERSION: str = "v1.3_controlled_rag"
+PROMPT_B_V1_4_VERSION: str = "v1.4_controlled_rag"
 OFFICIAL_PROMPT_A_VERSION: str = PROMPT_A_VERSION
-OFFICIAL_PROMPT_B_VERSION: str = PROMPT_B_VERSION
+OFFICIAL_PROMPT_B_VERSION: str = PROMPT_B_V1_4_VERSION
 
 _PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 PROMPT_TEMPLATE_FILES: dict[str, Path] = {
     "v1.0_spec": _PROMPTS_DIR / "legal_rag_prompt_v1_0.md",
     PROMPT_B_V1_3_VERSION: _PROMPTS_DIR / "legal_rag_prompt_v1_3.md",
+    PROMPT_B_V1_4_VERSION: _PROMPTS_DIR / "legal_rag_prompt_v1_4.md",
 }
 EXPECTED_TEMPLATE_SHA256: dict[str, str] = {
     "v1.0_spec": "4e8e9bae20447b5b01caebeb7be0dbe994f137b52f4f4f5620b4fa6f83997669",
     PROMPT_B_V1_3_VERSION: "fca5e25399b63c8734e7d5a5be8a30d4dd18a80c9240679bbc776c82e881a211",
+    PROMPT_B_V1_4_VERSION: "451c8e4b5be34e7c66f1af06f7babf3670bddfee73817277b90ae1d4b691fbd7",
 }
 EXPECTED_V1_2_PROMPTS_SHA256: dict[str, str] = {
     PROMPT_A_VERSION: "c5c45e90894e9d58984f4c2b71a2fdaad75cf090a0323be1cde16bf2f918893b",
     PROMPT_B_VERSION: "5a19fe70f42efbb101945888d1f4cec8548f78a9a8b704bd31b68acfb4b75940",
 }
 EXPECTED_V1_3_PROMPT_SHA256: str = "f301d91b716354abbbf49cb95a8a2d493f648f524ae2f18dc34b18f5a49a1efb"
+EXPECTED_V1_4_PROMPT_SHA256: str = "3f1c21d751ffad731170760d18938ee74d3c024212a294cd7a45a03ba5fc5ad4"
 
 DEFAULT_MISSING_FACTS_CONFIG_PATH: Path = (
     Path(__file__).resolve().parents[1] / "configs" / "missing_facts_taxonomy.yaml"
@@ -167,6 +171,11 @@ MISSING_FACTS_CLARIFICATION_TEMPLATES: dict[str, str] = dict(
 )
 GENERIC_CLARIFICATION_MESSAGE: str = MISSING_FACTS_CONFIG.generic_clarification_message
 MISSING_FACTS_TAXONOMY: tuple[str, ...] = MISSING_FACTS_CONFIG.taxonomy
+MISSING_FACTS_CONFIG_V1_1 = load_missing_facts_config(
+    DEFAULT_MISSING_FACTS_CONFIG_PATH.with_name("missing_facts_taxonomy_v1_1.yaml")
+)
+MISSING_FACTS_TAXONOMY_V1_1 = MISSING_FACTS_CONFIG_V1_1.taxonomy
+MISSING_FACTS_TAXONOMY_V1_1_VERSION = MISSING_FACTS_CONFIG_V1_1.taxonomy_version
 _TEMPLATE_BLOCK_RE = re.compile(r"```text\r?\n(.*?)\r?\n```", re.DOTALL)
 
 # Quy tắc ngôn ngữ và nguồn luật (P45-1): Prompt B là quy tắc 6, Prompt A là quy tắc 5
@@ -190,6 +199,18 @@ CLARIFICATION_RULE_B: str = (
     "những kết luận khác nhau tùy dữ kiện còn thiếu, nên không thể trả lời nếu chưa hỏi lại người dùng.\n"
     "   - Nếu bằng chứng đã trả lời được câu hỏi theo quy định chung, hãy trả lời, nêu kèm các ngoại lệ có trong "
     "bằng chứng, và đặt \"needs_clarification\": false."
+)
+
+CLARIFICATION_RULE_B_V1_4: str = (
+    '   - Đặt "needs_clarification": true khi đồng thời: (a) câu hỏi xin kết luận cho hoàn cảnh cụ thể '
+    'của người hỏi hoặc người thân (ví dụ "tôi có được…", "trường hợp của chúng tôi…", "tôi phải nộp ở đâu…"); '
+    "và (b) theo các đoạn bằng chứng, kết luận khác nhau tùy một dữ kiện mà câu hỏi chưa nêu (ví dụ thời điểm, "
+    "độ tuổi, quan hệ, tình trạng hôn nhân, nơi cư trú, có yếu tố nước ngoài hay không, lý do làm thủ tục, "
+    "có ủy quyền hay không). Khi đó không tự giả định dữ kiện còn thiếu và không đưa ra kết luận cho hoàn cảnh "
+    "của người hỏi.\n"
+    '   - Đặt "needs_clarification": false và trả lời khi: câu hỏi hỏi quy định chung, không gắn với hoàn cảnh riêng; '
+    "hoặc các dữ kiện đã nêu đủ để xác định kết luận; hoặc mọi trường hợp trong bằng chứng dẫn tới cùng một kết luận. "
+    "Không hỏi lại chỉ vì có thể có ngoại lệ; khi trả lời, nêu kèm các ngoại lệ có trong bằng chứng."
 )
 
 # Cố định câu Disclaimer chuẩn theo yêu cầu Sprint 9
@@ -280,6 +301,12 @@ def build_zero_shot_prompt(
     return "\n".join(prompt_lines)
 
 
+def missing_facts_taxonomy_for(prompt_version: str) -> tuple[str, ...]:
+    if prompt_version == PROMPT_B_V1_4_VERSION:
+        return MISSING_FACTS_TAXONOMY_V1_1
+    return MISSING_FACTS_TAXONOMY
+
+
 def validate_missing_facts(
     missing_facts: Sequence[str],
     *,
@@ -366,7 +393,7 @@ def verify_prompt_template_integrity(
             )
 
     if template_paths is None and expected_hashes is None:
-        # Khóa bất biến SHA-256 cho prompt official v1.2 và prompt v1.3 dựng từ cấu hình
+        # Use the same canonical context for every rendered prompt hash.
         sample_ev = EvidenceItem(
             evidence_index=1,
             chunk_id="l_52_2014_qh13_art_8_clause_1_chunk_1",
@@ -392,6 +419,7 @@ def verify_prompt_template_integrity(
         hash_a = get_prompt_hash(build_zero_shot_prompt(sample_ctx.query, sample_ctx.as_of_date))
         hash_b = get_prompt_hash(_build_controlled_rag_prompt_v1_2(sample_ctx))
         hash_b13 = get_prompt_hash(build_controlled_rag_prompt_v1_3(sample_ctx))
+        hash_b14 = get_prompt_hash(build_controlled_rag_prompt_v1_4(sample_ctx))
         if hash_a != EXPECTED_V1_2_PROMPTS_SHA256[PROMPT_A_VERSION]:
             raise ValueError(
                 f"Nội dung official {PROMPT_A_VERSION} đã bị thay đổi nhưng chưa nâng phiên bản."
@@ -404,14 +432,16 @@ def verify_prompt_template_integrity(
             raise ValueError(
                 f"Nội dung {PROMPT_B_V1_3_VERSION} đã bị thay đổi nhưng chưa nâng phiên bản."
             )
+        if hash_b14 != EXPECTED_V1_4_PROMPT_SHA256:
+            raise ValueError(f"Rendered prompt {PROMPT_B_V1_4_VERSION} differs from its pinned SHA-256.")
         actual[PROMPT_A_VERSION] = hash_a
         actual[PROMPT_B_VERSION] = hash_b
         actual[f"{PROMPT_B_V1_3_VERSION}_rendered"] = hash_b13
+        actual[f"{PROMPT_B_V1_4_VERSION}_rendered"] = hash_b14
     return actual
 
 
-def _load_v1_3_template(template_path: Path | None = None) -> str:
-    path = template_path or PROMPT_TEMPLATE_FILES[PROMPT_B_V1_3_VERSION]
+def _load_prompt_template(path: Path) -> str:
     text = path.read_text(encoding="utf-8").replace("\r\n", "\n")
     match = _TEMPLATE_BLOCK_RE.search(text)
     if not match:
@@ -477,10 +507,39 @@ def build_controlled_rag_prompt_v1_3(
     config: MissingFactsConfig | None = None,
 ) -> str:
     """Xây dựng Prompt B phiên bản thử nghiệm v1.3 có nhãn hiệu lực tại as_of_date và danh mục đóng missing_facts."""
+    return _render_controlled_rag_prompt(
+        context_payload, prompt_version=PROMPT_B_V1_3_VERSION, clarification_rule=CLARIFICATION_RULE_B,
+        config=config or MISSING_FACTS_CONFIG, template_path=template_path,
+        missing_facts_taxonomy=missing_facts_taxonomy,
+    )
+
+
+def build_controlled_rag_prompt_v1_4(
+    context_payload: ContextPayload,
+    *,
+    missing_facts_taxonomy: Sequence[str] | None = None,
+    template_path: Path | None = None,
+    config: MissingFactsConfig | None = None,
+) -> str:
+    return _render_controlled_rag_prompt(
+        context_payload, prompt_version=PROMPT_B_V1_4_VERSION, clarification_rule=CLARIFICATION_RULE_B_V1_4,
+        config=config or MISSING_FACTS_CONFIG_V1_1, template_path=template_path,
+        missing_facts_taxonomy=missing_facts_taxonomy,
+    )
+
+
+def _render_controlled_rag_prompt(
+    context_payload: ContextPayload,
+    *,
+    prompt_version: str,
+    clarification_rule: str,
+    config: MissingFactsConfig,
+    template_path: Path | None,
+    missing_facts_taxonomy: Sequence[str] | None,
+) -> str:
     if not context_payload.evidence_items:
         raise ValueError("Empty retrieval: không có bằng chứng để tạo prompt.")
-    cfg = config or MISSING_FACTS_CONFIG
-    allowed_facts = list(cfg.taxonomy if missing_facts_taxonomy is None else missing_facts_taxonomy)
+    allowed_facts = list(config.taxonomy if missing_facts_taxonomy is None else missing_facts_taxonomy)
     if not allowed_facts:
         raise ValueError("Danh mục đóng missing_facts không được để rỗng.")
     validate_missing_facts(allowed_facts, allowed=allowed_facts)
@@ -489,19 +548,18 @@ def build_controlled_rag_prompt_v1_3(
     evidence_blocks = [
         format_evidence_item(item, as_of_date=as_of_date) for item in context_payload.evidence_items
     ]
-    descriptions = cfg.descriptions if config is not None else MISSING_FACTS_DESCRIPTIONS
     catalog_lines = [
-        f"     * `{code}`: {descriptions.get(code, code)}"
+        f"     * `{code}`: {config.descriptions.get(code, code)}"
         for code in allowed_facts
     ]
-    template = _load_v1_3_template(template_path)
+    template = _load_prompt_template(template_path or PROMPT_TEMPLATE_FILES[prompt_version])
     return template.format(
-        prompt_version=PROMPT_B_V1_3_VERSION,
+        prompt_version=prompt_version,
         disclaimer=STANDARD_DISCLAIMER,
         as_of_date=as_of_date,
         evidence_count=len(context_payload.evidence_items),
         context_str="\n\n".join(evidence_blocks),
-        clarification_rule=CLARIFICATION_RULE_B,
+        clarification_rule=clarification_rule,
         missing_facts_catalog="\n".join(catalog_lines),
         language_rule=LANGUAGE_RULE_B,
         query=context_payload.query.strip(),
@@ -512,17 +570,17 @@ def build_controlled_rag_prompt(
     context_payload: ContextPayload,
     *,
     prompt_version: str = OFFICIAL_PROMPT_B_VERSION,
-    missing_facts_taxonomy: Sequence[str] = MISSING_FACTS_TAXONOMY,
+    missing_facts_taxonomy: Sequence[str] | None = None,
 ) -> str:
-    """
-    Xây dựng Prompt B cho Run B (Controlled RAG với ngữ cảnh tối đa 5 EvidenceItem).
-    Mặc định dùng bản official v1.2 bất biến; truyền ``prompt_version=PROMPT_B_V1_3_VERSION``
-    để dựng prompt thử nghiệm v1.3.
-    """
+    """Build the selected version of Prompt B from its evidence and missing facts taxonomy."""
     if prompt_version == PROMPT_B_VERSION:
         return _build_controlled_rag_prompt_v1_2(context_payload)
     if prompt_version == PROMPT_B_V1_3_VERSION:
         return build_controlled_rag_prompt_v1_3(
+            context_payload, missing_facts_taxonomy=missing_facts_taxonomy
+        )
+    if prompt_version == PROMPT_B_V1_4_VERSION:
+        return build_controlled_rag_prompt_v1_4(
             context_payload, missing_facts_taxonomy=missing_facts_taxonomy
         )
     raise ValueError(f"Phiên bản Prompt B không được hỗ trợ: {prompt_version!r}")

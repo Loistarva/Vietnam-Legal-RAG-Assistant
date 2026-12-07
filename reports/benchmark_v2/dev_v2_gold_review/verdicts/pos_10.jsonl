@@ -1,0 +1,15 @@
+{"id": "V2_DEV_POS_136", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_137", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_138", "verdict": "agree", "issues": [], "note": "", "clause_refine": [{"doc_key": "212016qdttg", "article": "6", "clause": "1", "point": ""}, {"doc_key": "212016qdttg", "article": "6", "clause": "3", "point": ""}, {"doc_key": "242017ttbyt", "article": "3", "clause": "1", "point": ""}, {"doc_key": "242017ttbyt", "article": "3", "clause": "2", "point": ""}], "suggestion": "Khoản 2 Điều 3 nói thầy thuốc 'cần hỏi sàng lọc', sát hơn 'cũng phải chú ý phát hiện'."}
+{"id": "V2_DEV_POS_139", "verdict": "needs_edit", "issues": ["ANSWER_INACCURATE"], "note": "Ngoại lệ là ý chính của câu hỏi nhưng bị diễn đạt sai: Khoản 1 Điều 4 cho phép phỏng vấn 'sau khi người bệnh đã được điều trị ổn định', không phải 'khi người bệnh đã được cấp cứu'.", "fix": {"reference_answer": "Điều 4 Thông tư 24/2017/TT-BYT yêu cầu người bệnh được sàng lọc, phỏng vấn ở nơi riêng tư, yên tĩnh (phòng hoặc buồng khám riêng), khi không có các thành viên trong gia đình để bảo đảm khách quan và an toàn khi cung cấp thông tin. Trường hợp người bệnh cấp cứu không thể tự trả lời phỏng vấn thì việc phỏng vấn được tiến hành sau khi người bệnh đã được điều trị ổn định."}, "clause_refine": [{"doc_key": "242017ttbyt", "article": "4", "clause": "1", "point": ""}]}
+{"id": "V2_DEV_POS_140", "verdict": "agree", "issues": [], "note": "", "suggestion": "Có thể nêu thêm Khoản 2: người đứng đầu cơ sở trình báo cơ quan công an nơi gần nhất hoặc nơi người bệnh cư trú.", "clause_refine": [{"doc_key": "242017ttbyt", "article": "8", "clause": "1", "point": ""}]}
+{"id": "V2_DEV_POS_141", "verdict": "agree", "issues": [], "note": "", "corpus_note": "242017ttbyt Điều 6: văn bản trong kho nhảy từ Khoản 1 sang Khoản 3 (thiếu Khoản 2)."}
+{"id": "V2_DEV_POS_142", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_143", "verdict": "agree", "issues": [], "note": "", "corpus_note": "242017ttbyt: văn bản có hai 'Điều 16' (Trách nhiệm tổ chức thực hiện; Hiệu lực thi hành); kho gộp cả hai vào một article 16."}
+{"id": "V2_DEV_POS_144", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_145", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_146", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_147", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_148", "verdict": "agree", "issues": [], "note": "", "clause_refine": [{"doc_key": "1442021ndcp", "article": "55", "clause": "1", "point": "a"}]}
+{"id": "V2_DEV_POS_149", "verdict": "agree", "issues": [], "note": "", "clause_refine": [{"doc_key": "1442021ndcp", "article": "65", "clause": "1", "point": "a"}, {"doc_key": "1442021ndcp", "article": "65", "clause": "1", "point": "b"}]}
+{"id": "V2_DEV_POS_150", "verdict": "agree", "issues": [], "note": "", "clause_refine": [{"doc_key": "1442021ndcp", "article": "3", "clause": "1", "point": ""}, {"doc_key": "1442021ndcp", "article": "55", "clause": "1", "point": ""}]}

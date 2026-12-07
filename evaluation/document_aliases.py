@@ -11,7 +11,11 @@ import re
 import unicodedata
 
 ROOT = Path(__file__).resolve().parents[1]
+# Rule versions. v1 builds the 28-document registry (data/reference/document_versions.json);
+# its output must not change. v2 builds the Corpus v3 registry: 16 document types, documents
+# without a number, `doc_key` instead of `file_code`. build_alias_map lists the differences.
 VERSION = "document_aliases_v1"
+VERSION_V2 = "document_aliases_v2"
 NORMALIZER = "nfkd_casefold_alnum_v1"
 ALIAS_KINDS = {
     "canonical_id",
@@ -26,6 +30,7 @@ ALIAS_KINDS = {
     "type_year",
     "family_law_short_title",
     "type_number_without_year",
+    "short_title",
 }
 WEAK_KINDS = {"year", "type_year", "type_number_without_year"}
 TYPE_FORMS = {
@@ -34,7 +39,42 @@ TYPE_FORMS = {
     "Nghị quyết": ("Nghị quyết", "NQ"),
     "Thông tư": ("Thông tư", "TT"),
     "Thông tư liên tịch": ("Thông tư liên tịch", "TTLT"),
+    # v2 only (Corpus v3). Abbreviations only where they are in common use.
+    "Bộ luật": ("Bộ luật",),
+    "Hiến pháp": ("Hiến pháp",),
+    "Pháp lệnh": ("Pháp lệnh", "PL"),
+    "Sắc lệnh": ("Sắc lệnh",),
+    "Quyết định": ("Quyết định", "QĐ", "QD"),
+    "Nghị quyết liên tịch": ("Nghị quyết liên tịch", "NQLT"),
+    "Văn bản hợp nhất": ("Văn bản hợp nhất", "VBHN"),
+    "Án lệ": ("Án lệ",),
+    "Điều ước quốc tế": ("Điều ước quốc tế",),
+    "Công ước": ("Công ước",),
+    "Nghị định thư": ("Nghị định thư",),
 }
+V1_TYPES = frozenset({"Luật", "Nghị định", "Nghị quyết", "Thông tư", "Thông tư liên tịch"})
+TREATY_TYPES = frozenset({"Điều ước quốc tế", "Công ước", "Nghị định thư"})
+VERSION_TYPES = {VERSION: V1_TYPES, VERSION_V2: frozenset(TYPE_FORMS)}
+FAMILY_LAW_TITLE = "Luật Hôn nhân và gia đình"
+FAMILY_LAW_SHORT_TITLES = ("Luật HNGĐ", "Luật HNGD", "Luật HN&GĐ")
+# v2: abbreviations of the codes, keyed by the normalized name without year.
+SHORT_TITLES_V2 = {
+    "bo luat dan su": ("BLDS",),
+    "bo luat to tung dan su": ("BLTTDS",),
+    "bo luat hinh su": ("BLHS",),
+}
+# v2: registry rows whose effective date precedes the issue date, waiting for a source check
+# by the registry owner. The build fails on any other such row, and on a listed row that no
+# longer has the issue, so this list cannot go stale.
+SOURCE_REVIEW_V2 = {
+    "1122000ttbtc": "effective_before_issue",
+    "163qdbtp": "effective_before_issue",
+}
+SOURCE_REVIEW_CODES = frozenset({"effective_before_issue"})
+# v2: "Không số", "Khongso", "Khongso01" mark documents published without a number.
+NUMBERLESS = re.compile(r"khong ?so[0-9]*")
+NUMBER_PLACEHOLDER = re.compile(r"\s+số\s+Không\s+số\b", re.IGNORECASE)
+YEAR_SUFFIX = re.compile(r"\s+(?:năm\s+)?(?:19|20)[0-9]{2}$", re.IGNORECASE)
 
 
 def normalize_alias(value):
@@ -84,10 +124,30 @@ def document_period(document):
     return tuple(values)
 
 
-def validate_registry(registry):
+def _rules(version):
+    if not isinstance(version, str) or version not in VERSION_TYPES:
+        raise ValueError("Unsupported alias map/normalizer version")
+    return version
+
+
+def file_code(document, version=VERSION):
+    """v1 registries carry `file_code`; the Corpus v3 registry carries `doc_key`."""
+    if version == VERSION:
+        return document.get("file_code")
+    return document.get("file_code", document.get("doc_key"))
+
+
+def is_numberless(document_number):
+    return bool(NUMBERLESS.fullmatch(normalize_alias(document_number)))
+
+
+def validate_registry(registry, version=VERSION):
+    """Raise on an invalid registry; return the v2 source-review flags {document_id: code}."""
+    v2 = _rules(version) == VERSION_V2
     if not isinstance(registry, list) or not registry:
         raise ValueError("Registry must be a nonempty document array")
     seen = {field: set() for field in ("document_id", "document_number", "file_code")}
+    flags = {}
     for document in registry:
         if not isinstance(document, dict):
             raise ValueError("Document must be an object")
@@ -99,30 +159,90 @@ def validate_registry(registry):
             "document_type",
             "issue_date",
         ):
-            if not isinstance(document.get(field), str) or not document[field].strip():
+            value = file_code(document, version) if field == "file_code" else document.get(field)
+            if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"Missing/non-string document {field}")
         if not re.fullmatch(r"[a-z0-9_]+", document["document_id"]):
             raise ValueError("Invalid canonical document_id")
-        if document["document_type"] not in TYPE_FORMS:
+        if document["document_type"] not in VERSION_TYPES[version]:
             raise ValueError("Unsupported document_type; review alias generation rules")
+        numberless = v2 and is_numberless(document["document_number"])
         for field, values in seen.items():
-            key = normalize_alias(document[field])
+            if field == "document_number" and numberless:
+                continue
+            value = file_code(document, version) if field == "file_code" else document[field]
+            key = normalize_alias(value)
             if not key or key in values:
                 raise ValueError(f"Duplicate/empty document {field}")
             values.add(key)
         issue = iso_date(document["issue_date"], "issue_date")
         year = re.search(r"/(19[0-9]{2}|20[0-9]{2})/", document["document_number"])
-        if year and year[1] != issue[:4]:
+        # A treaty's LPQT number carries the year it was published, not the signing year.
+        treaty = v2 and document["document_type"] == "Điều ước quốc tế"
+        if year and year[1] != issue[:4] and not treaty:
             raise ValueError("Document number year differs from issue_date year")
         start, _ = document_period(document)
-        if start and start < issue:
+        # A consolidated text is issued after the provisions it consolidates took effect.
+        consolidated = v2 and document["document_type"] == "Văn bản hợp nhất"
+        before_issue = bool(start and start < issue) and not consolidated
+        flag = SOURCE_REVIEW_V2.get(document["document_id"]) if v2 else None
+        if flag and not before_issue:
+            raise ValueError(
+                f"{document['document_id']}: source-review flag no longer applies; remove it"
+            )
+        if before_issue and not flag:
             raise ValueError(
                 "Effective start precedes issue date; requires explicit source review"
             )
+        if flag:
+            flags[document["document_id"]] = flag
+    return flags
 
 
-def build_alias_map(registry):
-    validate_registry(registry)
+def _names_v2(doc, numberless, type_keys):
+    """Title forms: as registered, without the "số Không số" placeholder, without the number.
+
+    A form that does not start with a type name gets the full type name in front: a bare
+    "Đăng ký hộ tịch" or "Căn cước" would match ordinary questions. Treaty titles name the
+    instrument ("Hiệp định…", "Công ước…") and stay as they are."""
+    title, number = doc["title"], doc["document_number"]
+    cleaned = " ".join(NUMBER_PLACEHOLDER.sub("", title).split())
+    names = [title, cleaned]
+    if not numberless:
+        stripped = re.sub(
+            rf"(?:\s+số)?\s+{re.escape(number)}(?![\w/-])", "", cleaned, flags=re.IGNORECASE
+        )
+        names.append(" ".join(stripped.split()))
+    typed = []
+    for name in names:
+        tokens = normalize_alias(name).split()
+        if not tokens:
+            continue
+        if doc["document_type"] not in TREATY_TYPES and not any(
+            tokens[: len(key.split())] == key.split() for key in type_keys
+        ):
+            name = f"{TYPE_FORMS[doc['document_type']][0]} {name}"
+        typed.append(name)
+    return list(dict.fromkeys(typed))
+
+
+def build_alias_map(registry, version=VERSION):
+    """Build the alias map. v2 differs from v1 as follows:
+
+    - `doc_key` stands in for `file_code`; the 11 Corpus v3 document types are accepted;
+    - a document without a number gets no number aliases and may share its number placeholder;
+    - a strong alias must contain a letter: bare numbers ("25", "3/2016") occur in dates and ages;
+    - titles also count without the "số Không số" placeholder and without the document number,
+      and with "<title> <year>"; a title form gets its type name in front when it lacks one
+      ("Căn cước" becomes "Luật Căn cước"), except for treaties; a form that is only a type
+      name ("Án lệ") is dropped;
+    - the codes get their abbreviations (BLDS, BLTTDS, BLHS);
+    - a consolidated text (VBHN) may take effect before its issue date and a treaty's LPQT number
+      may carry a later year; other date issues need an entry in SOURCE_REVIEW_V2.
+    """
+    flags = validate_registry(registry, version)
+    v2 = version == VERSION_V2
+    type_keys = {normalize_alias(form) for forms in TYPE_FORMS.values() for form in forms}
     entries = defaultdict(
         lambda: {"document_ids": set(), "forms": set(), "kinds": set()}
     )
@@ -130,6 +250,8 @@ def build_alias_map(registry):
 
     def add(form, document_id, kind):
         key = normalize_alias(form)
+        if v2 and kind not in WEAK_KINDS and key.replace(" ", "").isdigit():
+            return
         if key:
             entry = entries[key]
             entry["document_ids"].add(document_id)
@@ -157,20 +279,42 @@ def build_alias_map(registry):
                 else "expiry_date",
             },
         )
+        if v2:
+            documents[did]["source_review"] = flags.get(did)
+        numberless = v2 and is_numberless(number)
         for form, kind in [
             (did, "canonical_id"),
-            (doc["file_code"], "file_code"),
-            (number, "document_number"),
-            (title, "title"),
+            (file_code(doc, version), "file_code"),
+            *([] if numberless else [(number, "document_number")]),
             (year, "year"),
             (f"năm {year}", "year"),
         ]:
             add(form, did, kind)
-        bare_title = re.sub(
-            r"\s+(?:năm\s+)?(?:19|20)[0-9]{2}$", "", title, flags=re.IGNORECASE
-        )
-        add(bare_title, did, "title_without_year")
-        add(f"{bare_title} năm {year}", did, "title_with_issue_year")
+        for name in _names_v2(doc, numberless, type_keys) if v2 else [title]:
+            if v2 and normalize_alias(name) in type_keys:
+                continue
+            add(name, did, "title")
+            bare_title = YEAR_SUFFIX.sub("", name)
+            add(f"{bare_title} năm {year}", did, "title_with_issue_year")
+            if v2:
+                add(f"{bare_title} {year}", did, "title_with_issue_year")
+                # "Hiến pháp năm 2013": the name without its year is only a type name.
+                if normalize_alias(bare_title) in type_keys:
+                    continue
+            add(bare_title, did, "title_without_year")
+            family_law = (
+                normalize_alias(bare_title) == normalize_alias(FAMILY_LAW_TITLE)
+                if v2
+                else bare_title == FAMILY_LAW_TITLE
+            )
+            short_names = [(n, "family_law_short_title") for n in FAMILY_LAW_SHORT_TITLES] if family_law else []
+            if v2:
+                short_names += [(n, "short_title") for n in SHORT_TITLES_V2.get(normalize_alias(bare_title), ())]
+            for short, kind in short_names:
+                for spelling in (short, f"{short} {year}", f"{short} năm {year}"):
+                    add(spelling, did, kind)
+        if numberless:
+            continue
         # Shorten only a known number, retaining its year. Never drop authority
         # from an unknown full number during lookup.
         numbers = {number}
@@ -196,10 +340,6 @@ def build_alias_map(registry):
                     add(spelling, did, "type_number")
         for kind in TYPE_FORMS[doc["document_type"]]:
             add(f"{kind} {year}", did, "type_year")
-        if bare_title == "Luật Hôn nhân và gia đình":
-            for name in ("Luật HNGĐ", "Luật HNGD", "Luật HN&GĐ"):
-                for spelling in (name, f"{name} {year}", f"{name} năm {year}"):
-                    add(spelling, did, "family_law_short_title")
     aliases = {
         key: {
             "document_ids": sorted(value["document_ids"]),
@@ -211,7 +351,7 @@ def build_alias_map(registry):
         for key, value in sorted(entries.items())
     }
     return dict(
-        version=VERSION,
+        version=version,
         normalization=NORMALIZER,
         review_status="pending_peer_review",
         registry_canonical_sha256=canonical_hash(registry),
@@ -222,12 +362,9 @@ def build_alias_map(registry):
 
 
 def validate_alias_map(artifact):
-    if (
-        not isinstance(artifact, dict)
-        or artifact.get("version") != VERSION
-        or artifact.get("normalization") != NORMALIZER
-    ):
+    if not isinstance(artifact, dict) or artifact.get("normalization") != NORMALIZER:
         raise ValueError("Unsupported alias map/normalizer version")
+    version = _rules(artifact.get("version"))
     docs, entries = artifact.get("documents"), artifact.get("aliases")
     if (
         not isinstance(docs, dict)
@@ -249,9 +386,14 @@ def validate_alias_map(artifact):
             or not isinstance(doc.get("issue_year"), str)
             or not re.fullmatch(r"[0-9]{4}", doc["issue_year"])
             or not isinstance(doc.get("document_type"), str)
-            or doc["document_type"] not in TYPE_FORMS
+            or doc["document_type"] not in VERSION_TYPES[version]
         ):
             raise ValueError("Invalid alias document metadata")
+        if version == VERSION_V2 and (
+            "source_review" not in doc
+            or (doc["source_review"] is not None and doc["source_review"] not in SOURCE_REVIEW_CODES)
+        ):
+            raise ValueError("Invalid source_review flag")
         document_period(doc)
     for key, entry in entries.items():
         if (
@@ -292,7 +434,7 @@ def load_alias_map(path=None, registry_path=None):
     )
     artifact = validate_alias_map(json.loads(path.read_text(encoding="utf-8-sig")))
     registry = json.loads(registry_path.read_text(encoding="utf-8-sig"))
-    if artifact != build_alias_map(registry):
+    if artifact != build_alias_map(registry, artifact["version"]):
         raise ValueError(
             "Alias map stale/tampered or registry changed; rebuild and review"
         )
@@ -319,7 +461,8 @@ def resolve_document_alias(text, artifact, *, year=None, document_type=None):
             (
                 name
                 for name, forms in TYPE_FORMS.items()
-                if normalize_alias(document_type) in {normalize_alias(f) for f in forms}
+                if name in VERSION_TYPES[artifact["version"]]
+                and normalize_alias(document_type) in {normalize_alias(f) for f in forms}
             ),
             None,
         )

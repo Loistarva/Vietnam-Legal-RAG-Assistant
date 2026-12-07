@@ -12,6 +12,7 @@ _SUMMARY_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="summar
 LABELS = {"facts": "Tình tiết", "legal_issues": "Vấn đề pháp lý", "arguments": "Lập luận các bên",
           "court_reasoning": "Nhận định của Tòa", "decision": "Quyết định"}
 ERROR_MESSAGES = {
+    "RATE_LIMITED": "Bạn gửi quá nhiều yêu cầu tóm tắt.",
     "AUTH_REQUIRED": "Kiểm tra API key.", "INVALID_REQUEST": "Kiểm tra các trường yêu cầu.",
     "UPLOAD_TIMEOUT": "Hết thời gian tải tệp; kiểm tra kết nối rồi gửi lại thủ công.",
     "FILE_TOO_LARGE": "Tệp vượt dung lượng cho phép.",
@@ -33,11 +34,15 @@ ISSUE_MESSAGES = {
 }
 
 
-def render_api_error(payload, status_code):
+def render_api_error(payload, status_code, retry_after=None):
     # Never display an arbitrary provider/HTML error body or server exception text.
     code = payload.get("error_code") if isinstance(payload, dict) else None
     if code in ERROR_MESSAGES:
-        st.error(f"{code}: {ERROR_MESSAGES[code]} (HTTP {status_code})")
+        message = ERROR_MESSAGES[code]
+        if code == "RATE_LIMITED":
+            wait = f"{retry_after} giây" if isinstance(retry_after, str) and retry_after.isdigit() else "ít phút"
+            message += f" Vui lòng thử lại sau {wait}."
+        st.error(f"{code}: {message} (HTTP {status_code})")
     else:
         st.error(f"API không xử lý được yêu cầu (HTTP {status_code}).")
 
@@ -159,7 +164,7 @@ def _collect_summary_response(state) -> None:
             except ValueError:
                 error = {}
             code = error.get("error_code") if isinstance(error, dict) else None
-            state["failure"] = ({"error_code": code}, response.status_code)
+            state["failure"] = ({"error_code": code}, response.status_code, response.headers.get("Retry-After"))
         else:
             payload = response.json()
             if not isinstance(payload, dict):

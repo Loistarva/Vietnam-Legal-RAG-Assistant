@@ -1,19 +1,24 @@
 # Confidence Threshold Filter (Owner: Dev 5). Đọc bởi reranking/confidence.py::load_confidence_config.
 # Chạy sau reranker, trước Parent-Context Resolver: điểm reranker top-1 < min_top1_score -> từ chối
 # (không gọi LLM); kết quả < min_evidence_score bị bỏ khỏi ngữ cảnh.
-# Chọn trên 45 câu Dev source_checked ngoài 30 ID official + 26 câu âm v2 của Dev 1; không dùng Test.
-# Bảng quét và lý do: reports/retrieval/confidence_threshold_dev_calibration.md.
+# Chọn trên Dev v2 (300 Positive + 60 Negative, Corpus v3, SRS 2.4.0 D-22); không dùng Test.
+# Bảng quét và lý do: reports/retrieval/confidence_threshold_dev_v2_calibration.md
+# (bản trên Corpus v1: reports/retrieval/confidence_threshold_dev_calibration.md).
 # File riêng để không đổi hash reranking/config.yaml đã khoá trong freeze manifest của Test.
 confidence:
   enabled: true
   score_field: reranker_score
-  min_top1_score: 0.5
+  min_top1_score: 0.3
   min_evidence_score: 0.1
-  threshold_config_version: conf_v2_20261201
+  threshold_config_version: conf_v3_20261204
 
+# MMR (FR3.2): λ 0.8 chọn theo lưới retrieval trên Dev v2 (D-22) và đạt điều kiện Run B trên Gold đã duyệt
+# (Citation Recall của câu trả lời 0,790 → 0,781 trên 103 câu, ngưỡng -0,02). Bật cùng conf_v3 khi activate
+# Corpus v3 corpus_20261204_4ae872b21b54 (06/12/2026); bản đề xuất gốc: reranking/proposed/confidence_conf_v3_20261204.yaml.
+# Báo cáo: reports/retrieval/mmr_dev_v2/README.md, reports/retrieval/mmr_dev_v2/run_b/README.md.
 mmr:
-  enabled: false
-  lambda: 0.7
+  enabled: true
+  lambda: 0.8
   same_parent_weight: 1.0
   same_article_weight: 0.6
   similarity: struct_jaccard_v1

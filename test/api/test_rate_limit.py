@@ -19,8 +19,12 @@ from api.rate_limit import (
 )
 from api.settings import ApiSettings
 from frontend.api_client import APIRequestError, ask
+from orchestration.summarization_service import SummarizationService
+from test.summarization.fakes import FakeJsonGateway
+from test.summarization.test_pipeline import FIXTURE
 
 ASK = "/api/v1/ask"
+SUMMARIZE = "/api/v1/summarize"
 BODY = {"query": "Xin chào"}
 
 
@@ -31,12 +35,49 @@ def limited(api):
         "ask_per_ip": RateLimitRule(limit=3, window_seconds=60),
         "ask_per_session": RateLimitRule(limit=2, window_seconds=60),
         "sessions_per_ip": RateLimitRule(limit=1, window_seconds=60),
+        "summarize_per_ip": RateLimitRule(limit=1, window_seconds=60),
     })
     app = api.client.app
     limiter = RateLimiter(config, clock=clock)
-    app = create_app(settings=app.state.api_settings, service=app.state.ask_service, rate_limiter=limiter)
+    app = create_app(settings=app.state.api_settings, service=app.state.ask_service, rate_limiter=limiter,
+                     summary_service=SummarizationService(FakeJsonGateway()))
     client = TestClient(app, headers=api.auth, client=("192.0.2.1", 1234))
     return client, clock, limiter
+
+
+@pytest.mark.req("NFR3.2-AC8")
+@pytest.mark.req("FR10.8")
+def test_summary_ip_quota_and_error_contract(limited, monkeypatch):
+    client, _, _ = limited
+    files = {"file": ("a.txt", FIXTURE.read_bytes(), "text/plain")}
+    assert client.post(SUMMARIZE, files=files).status_code == 200
+    with monkeypatch.context() as patch:
+        patch.setattr("starlette.requests.Request.stream", Mock(side_effect=AssertionError("Upload was read")))
+        response = client.post(SUMMARIZE, files=files)
+        assert response.status_code == 429
+        assert response.headers["Retry-After"] == "60"
+        error = ApiError.model_validate(response.json())
+        assert error.error_code == "RATE_LIMITED"
+        assert error.details[0].loc == ["rate_limit", "ip"]
+        assert response.headers["X-Query-ID"] == error.query_id
+        assert error.query_id.startswith("sum_")
+        with TestClient(client.app, client=("192.0.2.1", 1234)) as anonymous:
+            assert anonymous.post(SUMMARIZE, files=files).status_code == 401
+
+    for _ in range(3):
+        assert client.post(ASK, json=BODY).status_code == 200
+    assert client.post(ASK, json=BODY).status_code == 429
+
+
+@pytest.mark.req("NFR3.2-AC3")
+@pytest.mark.req("FR10.8")
+def test_unauthenticated_uploads_preserve_summary_quota(limited):
+    client, _, _ = limited
+    files = {"file": ("a.txt", FIXTURE.read_bytes(), "text/plain")}
+    with TestClient(client.app, client=("192.0.2.1", 1234)) as anonymous:
+        for _ in range(3):
+            assert anonymous.post(SUMMARIZE, files=files).status_code == 401
+    assert client.post(SUMMARIZE, files=files).status_code == 200
 
 
 @pytest.mark.req("NFR3.2-AC1")
@@ -253,10 +294,16 @@ def test_concurrent_hits_share_one_counter_and_cleanup():
     {"ask_per_ip": {"limit": 0, "window_seconds": 60}},
     {"ask_per_ip": {"limit": 2, "window_seconds": True}},
     {"ask_per_ip": {"limit": 2, "window_seconds": 60, "extra": 1}},
+    {"summarize_per_ip": {"limit": 0, "window_seconds": 60}},
+    pytest.param(None, id="missing-summarize-per-ip"),
 ])
 def test_invalid_configuration(monkeypatch, override):
     section = load_rate_limit_config().model_dump(mode="json")
-    contents = yaml.safe_dump({"rate_limit": {**section, **override}})
+    if override is None:
+        del section["summarize_per_ip"]
+    else:
+        section.update(override)
+    contents = yaml.safe_dump({"rate_limit": section})
     monkeypatch.setattr("pathlib.Path.read_text", lambda *args, **kwargs: contents)
     with pytest.raises(ValueError):
         load_rate_limit_config()

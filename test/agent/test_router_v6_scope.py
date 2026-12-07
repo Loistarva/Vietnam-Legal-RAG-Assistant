@@ -131,9 +131,46 @@ def test_administrative_sanction_wording_is_not_a_criminal_law_signal():
     assert criminal.action == Action.POLICY_ABSTENTION
 
 
+@pytest.mark.parametrize("query", [
+    "Chủ tịch nước Việt Nam hiện nay là ai?",
+    "Tổng thống nước Việt Nam dân chủ cộng hòa là ai?",
+    "Thủ tướng Nhật Bản là ai",
+    "Ai là người phát minh ra bóng đèn?",
+    "Dân số Việt Nam bao nhiêu người?",
+    "Năm 1945 có sự kiện gì?",
+    "chu tich nuoc viet nam hien nay la ai",
+])
+def test_v6_1_general_fact_questions_are_general_chat(query):
+    decision = ROUTER.route(query)
+    assert (decision.route, decision.action) == (Route.NON_LEGAL, Action.GENERAL_CHAT)
+    assert decision.route_reason == RouteReason.NON_LEGAL_NO_LEGAL_INTENT
+
+
+@pytest.mark.parametrize("query", [
+    "Tôi và vợ ly hôn, người nhận quyền tài sản là ai?",
+    "Người giám hộ của con tôi là ai khi bố mẹ đều mất?",
+    "Người thừa kế hàng thứ nhất là ai?",
+    "Sau ly hôn ai là người được nuôi con dưới 36 tháng tuổi?",
+    "Người đại diện theo pháp luật của con chưa thành niên là ai?",
+    "Ai là người có thẩm quyền đăng ký kết hôn có yếu tố nước ngoài?",
+    "Người có thẩm quyền quyết định cho nhập quốc tịch Việt Nam là ai, có phải Chủ tịch nước không?",
+    "Bố tôi mất, người được hưởng di sản là ai?",
+])
+def test_v6_1_legal_who_questions_still_go_to_retrieval(query):
+    decision = ROUTER.route(query)
+    assert decision.action == Action.LEGAL_RETRIEVAL
+
+
+def test_v6_1_sends_no_dev_v2_positive_question_to_general_chat():
+    """The fact-question rule fires only without any legal signal; it must not block a labelled legal question."""
+    general_chat = [row_id for row_id, row in DEV_POSITIVE.items()
+                    if ROUTER.route(row["question"], query_id=row_id).action == Action.GENERAL_CHAT]
+    assert general_chat == []
+
+
 def test_policy_version_records_router_and_scope_versions():
     canonical = ROUTER.route("Điều kiện kết hôn là gì?", query_id="HN_001").to_canonical()
-    assert canonical.policy_version == f"rule_router_v6+{default_scope_version()}"
+    assert canonical.policy_version == f"rule_router_v6_1+{default_scope_version()}"
 
 
 def test_router_fails_loudly_without_a_valid_scope_file(tmp_path):

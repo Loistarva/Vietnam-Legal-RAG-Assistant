@@ -8,9 +8,9 @@
   ],
   "top_k": 10,
   "sha256": {
-    "corpus": "7105c484061399010b0f087c6c0d457cd688030b8184b0071f1291a036b6b023",
-    "retrieval_config": "08df4180c8c47fe86592bb2a41d8b0e5f88cc0194160a7990990b3c139de8179",
-    "reranking_config": "593fe903e4a46e86217ba114e1fafd276dcdb48f75d48ccbd01c6bbf61896bf3"
+    "corpus": "0490d2d4744aea4ca996690df02f4bd7b1ea07a30b147f665e2b7d934fb0652a",
+    "retrieval_config": "3668164f5aea2feaa9a91631130cc2ce0ddb55e93f72af065720134b5f12c7db",
+    "reranking_config": "883fb4632b7e00ec1b3023d20c6f13805d853983daf9f3078ce9269d6aa9bc1e"
   },
-  "note": "SHA-256 được tính sau khi chuẩn hóa CRLF thành LF để manifest nhất quán giữa Windows và Linux. Không đổi nội dung cấu hình Test sau khi khóa; nếu cần thay đổi, cập nhật manifest và commit riêng trước khi chạy Test. Corpus cập nhật để sửa F1: tách Khoản trích dẫn có thời hạn khác nhau trong NĐ 07/2025. Manifest này chuẩn bị cho lần chạy mới; chưa chạy lại Dev/Test và kết quả cũ không thuộc corpus mới."
+  "note": "SHA-256 tính sau khi chuẩn hóa CRLF thành LF. Cập nhật ngày 07/12/2026 khi activate corpus_20261207_0490d2d4744a: Corpus v3 corpus_20261204_4ae872b21b54 với Nghị quyết 02/2000/NQ-HĐTP hết hiệu lực từ 01/01/2015 (43 chunk, data/reference/corpus_v3_validity_overrides.json). Bản trước (kho 4ae872b21b54, dùng cho Test v2 và Run B Dev v2) lưu ở docs/freezes/corpus_v3_4ae872b21b54/; bản Corpus v1 Top-10 lưu ở docs/freezes/corpus_v1_top10/; bản khóa Test 30 official lưu ở docs/freezes/v1_28docs/. Test v2 khóa riêng bằng docs/freezes/test_v2/test_v2_freeze.json."
 }

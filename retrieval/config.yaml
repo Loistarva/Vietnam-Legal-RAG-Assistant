@@ -4,11 +4,11 @@ retrieval:
   # Số kết quả cuối cùng sau fusion/reranking.
   result_top_k: 10
   # Đường dẫn tương đối trong config luôn tính từ thư mục gốc repository.
-  corpus_path: data/chunking_output/chunks.jsonl
+  corpus_path: data/chunking_output_v3/release_20261207/chunks_v3.jsonl
 
 bm25:
   backend: elasticsearch
-  index: bm25-e6-verified-20261101
+  index: bm25-0490d2d4744a
   text_field: content_segmented
   tokenizer: underthesea
   tokenizer_version: 9.5.0
@@ -17,7 +17,7 @@ dense:
   backend: qdrant
   # Chọn trên 75 câu Dev đã duyệt (retrieval/evaluation/dense_model_comparison_dev_75.md): bkai, AITeamVN không hơn có ý nghĩa.
   model: BAAI/bge-m3
-  collection: vietnam_legal_chunks
+  collection: vietnam_legal_chunks_0490d2d4744a
   index_dir: data/indexes
   supported_models:
     BAAI/bge-m3:
