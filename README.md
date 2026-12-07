@@ -100,7 +100,8 @@ Mock URL nhận JSON gồm `query` và các trường tùy chọn `as_of_date`, 
 
 Cập nhật 07/12/2026 (PR #98). Bảng đầy đủ và nguồn từng số: [ma trận truy vết, mục KPI](docs/requirements_traceability.md#kpi).
 
-Cấu hình đang chạy: Corpus v3 `corpus_20261204_4ae872b21b54` (592 văn bản, 46.915 đoạn; nhóm lĩnh vực G1–G3, D-21),
+Cấu hình đang chạy: Corpus v3 `corpus_20261207_0490d2d4744a` (592 văn bản, 46.915 đoạn; nhóm lĩnh vực G1–G3, D-21;
+bản vá hiệu lực Nghị quyết 02/2000/NQ-HĐTP, xem [ghi chú release](reports/corpus_releases/corpus_20261207_0490d2d4744a_known_issues.md)),
 Router v6, Hybrid BM25 + BGE-M3 → RRF → bge-reranker-v2-m3, Confidence Filter `conf_v3_20261204` (ngưỡng top-1 0,3,
 MMR λ = 0,8), Prompt B `v1.4_controlled_rag`, `qwen2.5:7b` chạy local qua Ollama, Grounding Gate.
 
@@ -121,7 +122,8 @@ Chạy một lần ngày 06/12/2026 trên 150 câu có căn cứ và 60 câu âm
 | Thời gian trả lời p50 / p95 (Kaggle Tesla T4) | 16,8 s / 22,1 s | chưa đặt | — |
 
 Cần đọc kèm: Gold Test v2 do Claude rà và Dev 5 xác nhận, không có rà chéo độc lập và không tính Cohen's κ; lượt
-official tắt trích metadata từ câu hỏi (FR2.2); độ trễ đo trên Kaggle, không phải máy demo; kho có
+official tắt trích metadata từ câu hỏi (FR2.2); độ trễ đo trên Kaggle, không phải máy demo; lượt này chạy trên
+kho trước bản vá, `corpus_20261204_4ae872b21b54`, có
 [các lỗi đã biết](reports/corpus_releases/corpus_20261204_4ae872b21b54_known_issues.md).
 
 ### Dev v2 (tập chỉnh tham số, chỉ để theo dõi)

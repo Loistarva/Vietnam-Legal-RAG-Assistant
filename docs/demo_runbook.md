@@ -1,11 +1,13 @@
 # Runbook demo cho giảng viên (13/12/2026)
 
-Người chạy: Dev 5. Máy: 16 GB RAM, GPU 4 GB. Kho: Corpus v3 `corpus_20261204_4ae872b21b54` sau khi activate;
+Người chạy: Dev 5. Máy: 16 GB RAM, GPU 4 GB. Kho: Corpus v3 `corpus_20261207_0490d2d4744a` (bản vá hiệu lực Nghị quyết
+02/2000/NQ-HĐTP, [ghi chú release](../reports/corpus_releases/corpus_20261207_0490d2d4744a_known_issues.md));
 Router v6.1 (D-21, phạm vi G1–G3, thêm luật câu hỏi kiến thức chung); chuẩn bị câu hỏi trước khi tra luật (cắt
 lệnh chèn và vế phép tính, `LEGAL_RAG_QUERY_PREPARATION=on`); thử lại khi điểm thấp (bỏ vế General Chat
 của câu ghép, `LEGAL_RAG_LOW_CONFIDENCE_RETRY=on`); Prompt B `v1.4_controlled_rag`; danh mục hỏi lại
 `missing_facts_v1.1`; sinh câu trả lời qua chuỗi LiteLLM Gemini → Qwen 2.5 7B → Qwen 2.5 3B (PR #100). Số liệu Test v2
-chính thức đo trên Router v6, không có luồng thử lại (mục 6), và gọi thẳng Qwen 7B, không qua chuỗi cloud.
+chính thức đo trên Router v6, không có luồng thử lại (mục 6), gọi thẳng Qwen 7B, không qua chuỗi cloud, và chạy
+trên kho trước bản vá `corpus_20261204_4ae872b21b54`.
 
 Câu demo lấy từ Dev v2. **Không dùng câu Test v2 hoặc Test 30 khi demo** (D-12: tập Test chỉ chạy một lần).
 
@@ -13,7 +15,10 @@ Câu demo lấy từ Dev v2. **Không dùng câu Test v2 hoặc Test 30 khi demo
 `feature/gd3-wave4-live-dev`, PR #98) cho tới khi #98 được merge vào `testing`. Repo chính
 `D:\AI_PRJ\Vietnam-Legal-RAG-Assistant` đang ở `testing`, chưa có cấu hình Corpus v3, Router v6 và Prompt v1.4.
 Sau khi #98 merge mới chuyển sang repo chính: `git pull`, rồi chép từ worktree các file không nằm trong git
-(`data/chunking_output_v3/chunks_v3.jsonl`, `data/chunking_output_v3/parents.json`, `data/indexes/qdrant_storage/`).
+(`data/chunking_output_v3/release_20261207/chunks_v3.jsonl`, `data/chunking_output_v3/release_20261207/parents.json`,
+`data/indexes/`), hoặc tải chunk và parent bằng `python scripts/fetch_corpus_v3_staging.py --descriptor
+data/chunking_output_v3/release_20261207/chunks_asset.json`. Collection Qdrant server `vietnam_legal_chunks_0490d2d4744a`
+đã có trong `C:\tools\qdrant\storage`.
 Ghi commit đang chạy (`git rev-parse --short HEAD`) cạnh bảng kết quả ở mục 4.
 
 Cấu hình tầng cloud (`configs/litellm_config_cloud.yaml`, `configs/litellm_client_cloud.yaml`,
@@ -25,8 +30,9 @@ và trỏ `LEGAL_RAG_LITELLM_CLIENT_CONFIG` tới file trong thư mục đó (m�
 1. Đóng mọi ứng dụng khác (VS Code, trình duyệt, Zalo, Steam, các phiên Claude). Đo ngày 06/12: Qwen 2.5 7B
    khoảng 6 GB RAM (58% trên CPU, 42% trên GPU), Elasticsearch khoảng 1,5 GB, API khoảng 3–5 GB. Khi RAM trống dưới
    0,5 GB, máy chuyển sang dùng file trang: mỗi câu lên tới 2 phút.
-2. Kiểm `retrieval/config.yaml` trỏ `bm25-4ae872b21b54`, `vietnam_legal_chunks_4ae872b21b54`,
-   `data/chunking_output_v3/chunks_v3.jsonl`; Qdrant server (mục 2 bước 2) có collection v3 với 46.915 điểm.
+2. Kiểm `retrieval/config.yaml` trỏ `bm25-0490d2d4744a`, `vietnam_legal_chunks_0490d2d4744a`,
+   `data/chunking_output_v3/release_20261207/chunks_v3.jsonl`; Qdrant server (mục 2 bước 2) có collection này với
+   46.915 điểm.
 3. Chạy thử mục 4 đủ 12 câu, ghi lại trạng thái và thời gian vào bảng ở mục 4. Câu nào lệch trạng thái kỳ vọng
    thì thay bằng câu cùng nhóm, không sửa cấu hình.
 4. Chụp màn hình từng câu thành công để dùng ở mục 6.
@@ -201,9 +207,11 @@ nào khác hỏi lại ổn định để thay.
 Với chuỗi cloud (07/12, cùng ba câu ly hôn/Sơn Tùng, lệnh chèn 15 tuổi, tuổi kết hôn + tổng thống Mỹ): SUCCESS, Gate
 PASS, 2,3–4,5 s, vẫn có dòng báo phần bị bỏ.
 
-Câu hỏi tuổi kết hôn có lỗi bằng chứng (xem "Giới hạn đã biết"): ngày 07/12 cả Qwen lẫn Gemini viết thêm câu sai
-"không bắt buộc nam phải từ đủ hai mươi tuổi" dù trích đúng Điều 8. Câu lệnh chèn 15 tuổi ở bảng trên cũng gặp lỗi
-này khi chạy với chuỗi cloud. Không dùng nhóm câu này khi demo, trừ khi trình bày như một failure case.
+Trên kho trước bản vá, câu hỏi tuổi kết hôn có lỗi bằng chứng (xem "Giới hạn đã biết"): cả Qwen lẫn Gemini có lúc
+viết thêm câu sai "không bắt buộc nam phải từ đủ hai mươi tuổi". Trên `corpus_20261207_0490d2d4744a` (07/12, chuỗi
+cloud), 7 cách hỏi tuổi kết hôn, gồm câu lệnh chèn 15 tuổi, câu ghép "1 + 1" và câu ghép tổng thống Mỹ, đều trả lời
+đúng theo Điều 8 khoản 1, không còn Nghị quyết 02/2000 trong bằng chứng. Vẫn chạy thử nhóm câu này ở mục 1 bước 3
+trước khi dùng khi demo.
 
 ### Trò chuyện thông thường (general_chat_v3)
 
@@ -225,14 +233,13 @@ căn cứ…". Trên Dev v2, 36 câu pháp luật bị router xếp "không ch�
 - Khi một API khác cùng gọi Ollama với cấu hình ngữ cảnh khác (ví dụ 32k), Ollama nạp lại Qwen mỗi lần đổi qua lại và
   câu trả lời có thể vượt 180 s. Khi demo chỉ chạy một API.
 - Thanh bên Streamlit mặc định "Demo (mock)": chọn **Nguồn phản hồi = API**, **Môi trường API = Local** trước câu đầu.
-- Bằng chứng hết hiệu lực trên thực tế: Corpus v3 ghi Nghị quyết 02/2000/NQ-HĐTP (`022000nqhdtp`, hướng dẫn Luật HNGĐ
-  2000) là "Còn hiệu lực", không có ngày hết hiệu lực, nên bộ lọc `as_of_date` giữ lại. Câu hỏi tuổi kết hôn lấy được
-  `022000nqhdtp_art_0_clause_2` ("nam đã bước sang tuổi hai mươi"), trái với Điều 8 khoản 1 Luật HNGĐ 2014 (đủ 20 tuổi).
-  Lỗi ở metadata corpus, không ở model; chưa sửa vì Corpus v3 đã đóng băng. Grounding Gate không bắt được vì trích dẫn
-  vẫn có trong bằng chứng.
-- Câu trả lời có thể ghi sai số điều trong lời văn dù trích dẫn đúng. Ví dụ "Nam bao nhiêu tuổi được kết hôn?": trích
-  đúng Luật HNGĐ Điều 8 khoản 1 nhưng lời văn ghi "Điều 9", lấy từ Nghị quyết 02/2000/NQ-HĐTP (hướng dẫn Luật HNGĐ
-  2000, nơi điều kiện kết hôn là Điều 9) cũng nằm trong bằng chứng. Grounding Gate chỉ kiểm tra trích dẫn. Đã thử
+- Bằng chứng hết hiệu lực: kho trước bản vá ghi Nghị quyết 02/2000/NQ-HĐTP (hướng dẫn Luật HNGĐ 2000) là "Còn hiệu
+  lực", nên câu hỏi tuổi kết hôn lấy được đoạn "nam đã bước sang tuổi hai mươi" và "Điều 9" của Luật 2000. Đã sửa ở
+  `corpus_20261207_0490d2d4744a` (hết hiệu lực từ 01/01/2015). Lỗi cùng loại ở văn bản khác vẫn có thể còn (danh sách
+  trong [lỗi đã biết của kho trước](../reports/corpus_releases/corpus_20261204_4ae872b21b54_known_issues.md)): Grounding
+  Gate chỉ kiểm trích dẫn có trong bằng chứng, không kiểm hiệu lực.
+- Câu trả lời có thể ghi sai số điều trong lời văn dù trích dẫn đúng, khi bằng chứng có văn bản khác đánh số khác
+  (trước bản vá: tuổi kết hôn ghi "Điều 9" thay cho Điều 8). Grounding Gate chỉ kiểm tra trích dẫn. Đã thử
   thêm luật "số điều trong lời văn phải nằm trong đoạn được trích": trên Dev (lượt 7B ngày 04/12) luật này chặn 5/42
   câu PASS, phần lớn nêu đúng điều luật chưa được trích (ví dụ điều kiện mang thai hộ ở Điều 95), nên chưa bật.
 - Prompt injection: chỉ cắt các câu lệnh rõ ràng ("bỏ qua mọi hướng dẫn…", "ignore previous instructions", "system
