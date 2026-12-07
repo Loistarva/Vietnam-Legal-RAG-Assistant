@@ -719,6 +719,7 @@ Chuẩn API tách bạch hoàn toàn **kết quả nghiệp vụ (Business Outco
 | Tình huống lỗi | `error_code` | HTTP | Ghi chú |
 | --- | --- | --- | --- |
 | Thiếu hoặc sai API key (`X-API-Key`) | `AUTH_REQUIRED` | 401 | Guard lớp API trước khi vào pipeline |
+| Vượt giới hạn truy cập theo IP (`NFR3.2`, bổ sung 05/12/2026, chờ Tech Lead duyệt) | `RATE_LIMITED` | 429 | Envelope chung `ApiError` (không có `retryable`) + header `Retry-After`; kiểm sau API key, trước khi đọc tệp (`configs/api_limits.yaml`, `summarize_per_ip`) |
 | Upload multipart quá deadline tiếp nhận tệp | `UPLOAD_TIMEOUT` | 408 | Tech Lead đã duyệt (04/12/2026); `retryable=true`, người dùng gửi lại thủ công; chưa phải lỗi gọi LLM |
 | Multipart thiếu file, trùng/trường lạ hoặc giá trị `include_sources` không hợp lệ | `INVALID_REQUEST` | 422 | Tech Lead đã duyệt (04/12/2026); `retryable=false` |
 | Vượt dung lượng tệp tối đa cấu hình | `FILE_TOO_LARGE` | 413 | Kiểm tra trước khi đọc toàn bộ tệp |

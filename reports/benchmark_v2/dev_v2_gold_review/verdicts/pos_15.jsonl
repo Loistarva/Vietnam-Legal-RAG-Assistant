@@ -1,0 +1,15 @@
+{"id": "V2_DEV_POS_211", "verdict": "agree", "issues": [], "note": "", "clause_refine": [{"doc_key": "462024qh15", "article": "60", "clause": "2", "point": "a"}]}
+{"id": "V2_DEV_POS_212", "verdict": "agree", "issues": [], "note": "", "suggestion": "Câu trả lời ghi căn cứ là 'Luật Công chứng số 46/2024/QH15' trong khi Gold dẫn VBHN 109 (bản hợp nhất có hiệu lực từ 19/5/2026); nên ghi theo văn bản hợp nhất cho khớp as_of. Ý về bảo quản chặt chẽ thuộc Khoản 1, không thuộc trích dẫn."}
+{"id": "V2_DEV_POS_213", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_214", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_215", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_216", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_217", "verdict": "agree", "issues": [], "note": "", "corpus_note": "1912025ndcp Điều 6: kho mất câu dẫn của Điều (cơ chế một cửa, một cửa liên thông, khoản 7 Điều 39 Luật Quốc tịch); câu trả lời dựa vào câu dẫn này nên hệ thống không thể tìm thấy căn cứ. Cần sửa bộ tách hoặc viết lại câu trả lời theo Khoản 1–3."}
+{"id": "V2_DEV_POS_218", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_219", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_220", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_221", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_222", "verdict": "agree", "issues": [], "note": "", "corpus_note": "Thông tư 02/2020/TT-TANDTC còn ghi 'Tòa án nhân dân cấp huyện', cấp tòa đã thay bằng Tòa án nhân dân khu vực từ 01/7/2025; câu hỏi với as_of 2026-12-01 giả định cấp tòa không còn. Dev kiểm tra Thông tư đã được sửa đổi hay chưa."}
+{"id": "V2_DEV_POS_223", "verdict": "agree", "issues": [], "note": "", "corpus_note": "Như câu 222 ('Tòa án nhân dân hai cấp thuộc tỉnh')."}
+{"id": "V2_DEV_POS_224", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_POS_225", "verdict": "agree", "issues": [], "note": ""}

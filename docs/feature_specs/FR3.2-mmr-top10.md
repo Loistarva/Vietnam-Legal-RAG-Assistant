@@ -113,7 +113,7 @@ lặp khi |S| < max_evidence và còn ứng viên:
 | `mmr.similarity` | `struct_jaccard_v1` | `reranking/confidence.yaml` | D-18; tên phiên bản để đổi độ đo sau mà không nhầm |
 | `confidence.threshold_config_version` | `conf_v2_<YYYYMMDD>` | `reranking/confidence.yaml` | NFR4.3, FR3.7-AC1: đổi cấu hình thì đổi phiên bản |
 
-Ngưỡng `min_top1_score = 0.5`, `min_evidence_score = 0.1` giữ nguyên. Khi `rerank_output_k` lên 10, `min_evidence_score` áp trên 10 hàng thay vì 5; báo cáo đo ghi số hàng bị loại trước MMR.
+Ngưỡng `min_top1_score = 0.5`, `min_evidence_score = 0.1` giữ nguyên (trên Corpus v1). Từ SRS 2.4.0 D-22, ngưỡng và λ chọn lại trên Dev v2: `conf_v3_20261204` (`min_top1_score = 0.3`, `reports/retrieval/confidence_threshold_dev_v2_calibration.md`) và λ = 0.8 đạt cả ba điều kiện của mục 6, gồm Run B (`reports/retrieval/mmr_dev_v2/README.md`, `reports/retrieval/mmr_dev_v2/run_b/README.md`). Cả hai là đề xuất trong `reranking/proposed/confidence_conf_v3_20261204.yaml`; `reranking/confidence.yaml` giữ `conf_v2_20261201` tới khi Gold Dev v2 ký duyệt và Corpus v3 được activate (review của TL trên PR #89). Khi `rerank_output_k` lên 10, `min_evidence_score` áp trên 10 hàng thay vì 5; báo cáo đo ghi số hàng bị loại trước MMR.
 
 ## 5. Tiêu chí chấp nhận
 

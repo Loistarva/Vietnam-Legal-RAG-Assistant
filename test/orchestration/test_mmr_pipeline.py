@@ -12,7 +12,7 @@ from orchestration.rag_pipeline import (
     RunVersions,
     build_pipeline,
 )
-from reranking.confidence import ConfidenceConfig, load_confidence_config
+from reranking.confidence import ConfidenceConfig, load_confidence_config, load_mmr_config
 from reranking.mmr import MMRConfig
 from reranking.parent_context import ParentContextResolver
 from reranking.pipeline import FixtureRetriever, RetrievalPipeline
@@ -347,8 +347,8 @@ def test_run_rag_batch_manifest_and_retrieval_trace_record_top10_and_mmr_fields(
     assert trace["max_evidence"] == 5
     assert trace["rerank_top_k"] == 5
     assert trace["threshold_config_version"] == load_confidence_config().threshold_config_version
-    assert trace["mmr"]["enabled"] is False
-    assert trace["mmr"]["lambda"] == 0.7
+    assert trace["mmr"]["enabled"] is load_mmr_config().enabled
+    assert trace["mmr"]["lambda"] == load_mmr_config().lambda_
     assert trace["mmr"]["similarity"] == "struct_jaccard_v1"
     assert trace["mmr"]["config_version"] == trace["threshold_config_version"]
 
@@ -361,8 +361,8 @@ def test_run_rag_batch_manifest_and_retrieval_trace_record_top10_and_mmr_fields(
     assert manifest["rerank_output_k"] == 10
     assert manifest["max_evidence"] == 5
     assert manifest["threshold_config_version"] == load_confidence_config().threshold_config_version
-    assert manifest["mmr"]["enabled"] is False
-    assert manifest["mmr"]["lambda"] == 0.7
+    assert manifest["mmr"]["enabled"] is load_mmr_config().enabled
+    assert manifest["mmr"]["lambda"] == load_mmr_config().lambda_
     assert manifest["mmr"]["similarity"] == "struct_jaccard_v1"
     assert manifest["mmr"]["same_parent_weight"] == 1.0
     assert manifest["mmr"]["same_article_weight"] == 0.6

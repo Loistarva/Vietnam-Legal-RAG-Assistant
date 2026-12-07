@@ -27,6 +27,7 @@ from api.errors import install_error_handlers
 from api.rate_limit import RateLimiter, load_rate_limit_config
 from api.routes import ask, ask_stream, sessions, summarize
 from api.security.api_key_guard import API_KEY_HEADER, ApiKeyGuard
+from api.slots import FairSlots
 from api.settings import ApiSettings
 from orchestration.ask_service import AskService
 from orchestration.wiring import ServiceSettings, build_ask_service, parse_api_keys
@@ -101,8 +102,8 @@ def create_app(*, settings: ApiSettings | None = None, service: AskService | Non
     app.state.rate_limiter = rate_limiter
     app.state.summary_service = summary_service
     app.state.summary_init_lock = threading.Lock()
-    app.state.pipeline_slots = threading.BoundedSemaphore(settings.max_concurrency)
-    app.state.summary_slots = threading.BoundedSemaphore(settings.summary_max_concurrency)
+    app.state.pipeline_slots = FairSlots(settings.max_concurrency)
+    app.state.summary_slots = FairSlots(settings.summary_max_concurrency)
     if settings.cors_origins:
         app.add_middleware(CORSMiddleware, allow_origins=list(settings.cors_origins), allow_credentials=False,
                            allow_methods=["GET", "POST"], allow_headers=["Content-Type", API_KEY_HEADER])

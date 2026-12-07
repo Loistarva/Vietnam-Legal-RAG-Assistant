@@ -317,6 +317,11 @@ def verify_test_run(
     ``require_unconsumed=False`` is only for read-only scoring of saved results: it keeps
     the hash and commit checks but does not apply the D-12 rerun block.
     """
+    if require_unconsumed and Path(queries_path).is_file():
+        # D-12 first: a consumed set is refused whatever the corpus and config are now.
+        queries = _read_json(queries_path)
+        if isinstance(queries, list):
+            require_queries_not_consumed(queries)
     question_hash = check_test_freeze_hashes(
         queries_path, ground_truth_path, chunks_path, retrieval_config_path,
         reranking_config_path, top_k, methods,

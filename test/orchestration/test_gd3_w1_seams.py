@@ -1,6 +1,8 @@
 """Seams found in the GĐ3 Wave 1 review pass (FR2.2 extraction, FR5.6 regeneration, FR6.3 cost)."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from agent.router.metadata_extraction import MetadataFilterExtractor, load_metadata_extraction_config
@@ -13,11 +15,13 @@ from scripts.run_rag_batch import main as batch_main
 
 FILTERED = "Thông tư của Bộ Tư pháp quy định gì về hộ tịch?"
 LEGAL = "Nam phải đủ bao nhiêu tuổi để kết hôn?"
+# FILTERED resolves to a narrow filter only on the 28-document Corpus v1; on Corpus v3 it is "filter_too_broad".
+V1_METADATA_CONFIG = Path(__file__).resolve().parents[1] / "fixtures" / "metadata_extraction_v1.yaml"
 
 
 @pytest.fixture(scope="module")
 def mock_service():
-    return build_ask_service(ServiceSettings(mode="mock"))
+    return build_ask_service(ServiceSettings(mode="mock", metadata_extraction_config=str(V1_METADATA_CONFIG)))
 
 
 @pytest.mark.req("FR2.2")

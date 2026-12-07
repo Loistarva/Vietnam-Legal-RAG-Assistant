@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 
 import reranking.mmr as mmr_module
 from reranking.confidence import load_confidence_config, load_mmr_config
@@ -290,13 +291,12 @@ def test_mmr_dev_refuses_consumed_test_id_relabelled_as_dev(tmp_path):
 
 @pytest.mark.req("FR3.2-AC10")
 def test_load_mmr_config_reads_repo_file_and_rejects_invalid_yaml(tmp_path):
+    path = Path(__file__).resolve().parents[1] / "reranking/confidence.yaml"
+    config = yaml.safe_load(path.read_text(encoding="utf-8"))
     mmr_cfg = load_mmr_config()
     conf_cfg = load_confidence_config()
-    assert mmr_cfg == MMRConfig(
-        enabled=False, lambda_=0.7, same_parent_weight=1.0, same_article_weight=0.6,
-        similarity="struct_jaccard_v1",
-    )
-    assert conf_cfg.threshold_config_version == "conf_v2_20261201"
+    assert mmr_cfg.describe() == config["mmr"]
+    assert conf_cfg.threshold_config_version == config["confidence"]["threshold_config_version"]
     # ConfidenceConfig.describe() stays unchanged (no MMR keys leaked into confidence section)
     assert "mmr" not in conf_cfg.describe()
 

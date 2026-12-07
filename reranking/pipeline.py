@@ -496,8 +496,11 @@ def build_hybrid_retriever(settings: Mapping[str, Any], *, elasticsearch_url: st
     if store.count() == 0:
         location = actual_qdrant_url or str(storage)
         raise ValueError(f"Qdrant collection {actual_collection} tại {location} rỗng; dựng/migrate collection trước")
+    # Deployment setting, like QDRANT_URL: on a 4 GB GPU shared with Qwen and the reranker,
+    # EMBEDDING_DEVICE=cpu keeps the query encoder off the GPU. Unset keeps the library default.
+    device = (os.getenv("EMBEDDING_DEVICE") or "").strip() or None
     dense = DenseRetriever(vector_store=store, model_name=model, settings=dense_settings,
-                           corpus_path=settings["corpus_path"])
+                           corpus_path=settings["corpus_path"], device=device)
 
     top_k = settings["retrieval_top_k"]
     config = HybridSearchConfig(top_k=top_k, candidate_k=top_k, rrf_k=settings["rrf_k"])

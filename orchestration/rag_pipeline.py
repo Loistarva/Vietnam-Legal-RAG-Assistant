@@ -37,7 +37,7 @@ from typing import Any, Protocol
 
 from caching.layers import CacheLayer, CachedCandidateSource, CachingGenerator, model_identity
 from generation.prompt_builder import (
-    PROMPT_B_VERSION,
+    OFFICIAL_PROMPT_B_VERSION,
     STANDARD_DISCLAIMER,
     build_controlled_rag_prompt,
     get_prompt_hash,
@@ -102,7 +102,8 @@ def count_cjk_chars(text: str) -> int:
 
 # Transport errors the client may retry (SRS 5.3.4, FR6.4-AC1)
 RETRYABLE_ERROR_CODES: frozenset[str] = frozenset({"LLM_TIMEOUT", "LLM_UNAVAILABLE"})
-_EXTRACTION_TRACE_KEYS = ("version", "rules", "skipped", "document_mentions", "corpus_sha256")
+_EXTRACTION_TRACE_KEYS = ("version", "rules", "skipped", "document_mentions", "text_versions_added",
+                          "corpus_sha256")
 
 
 def _accepts_keyword(function: Any, name: str) -> bool:
@@ -535,7 +536,7 @@ class RAGPipeline:
             self.generator = CachingGenerator(self.generator, prompt_cache, corpus_version=self.versions.corpus_version)
 
     def answer_versions(self):
-        return {**vars(self.versions), **model_identity(self.generator), "prompt_version": PROMPT_B_VERSION,
+        return {**vars(self.versions), **model_identity(self.generator), "prompt_version": OFFICIAL_PROMPT_B_VERSION,
                 "rerank_config_sha256": self.rerank_config_sha256, "gate_version": GATE_VERSION}
 
     def _model_meta(self) -> dict[str, Any]:
@@ -567,14 +568,19 @@ class RAGPipeline:
             events: StageEmitter | None = None,
             metadata_filters: MetadataFilters | Mapping[str, Any] | None = None,
             extraction_trace: Mapping[str, Any] | None = None,
-            fallback_on_empty: bool = True) -> RAGRunResult:
+            fallback_on_empty: bool = True, retrieval_query: str | None = None) -> RAGRunResult:
         """``events`` receives one LogEvent per stage (retrieval, rerank, confidence, context,
-        llm, citation, gate) with the same ``query_id``; it never gets query, prompt or answer text."""
+        llm, citation, gate) with the same ``query_id``; it never gets query, prompt or answer text.
+
+        ``retrieval_query`` (low-confidence retry) replaces ``query`` for BM25, Dense and the reranker
+        only; the prompt and the Gate keep ``query``."""
         if not isinstance(query_id, str) or not query_id.strip():
             raise ValueError("query_id không được rỗng")
         if not isinstance(query, str) or not query.strip():
             raise ValueError("query không được rỗng")
         query_id, query = query_id.strip(), query.strip()
+        search_query = (retrieval_query.strip()
+                        if isinstance(retrieval_query, str) and retrieval_query.strip() else query)
         as_of_date = normalize_as_of_date(as_of_date)
         applied_filters = _to_metadata_filters(metadata_filters)
         track_metadata_trace = applied_filters is not None or extraction_trace is not None
@@ -586,7 +592,7 @@ class RAGPipeline:
 
         events.emit("retrieval", "retrieval_started", "started", candidate_source=self.source.name,
                     as_of_date=as_of_date, as_of_date_source=as_of_date_source)
-        envelope = self._fetch(query_id=query_id, query=query, as_of_date=as_of_date,
+        envelope = self._fetch(query_id=query_id, query=search_query, as_of_date=as_of_date,
                                metadata_filters=applied_filters, events=events, cache_trace=cache_trace)
         rows = self._rows(envelope, query_id)
         metadata_filter_fallback: str | None = None
@@ -595,7 +601,7 @@ class RAGPipeline:
             metadata_filter_fallback = "no_match"
             effective_filters = None
             events.emit("retrieval", "metadata_filter_dropped", "fallback", reason="no_match")
-            envelope = self._fetch(query_id=query_id, query=query, as_of_date=as_of_date,
+            envelope = self._fetch(query_id=query_id, query=search_query, as_of_date=as_of_date,
                                    metadata_filters=None, events=events, cache_trace=cache_trace)
             rows = self._rows(envelope, query_id)
         retrieval_ms = (round((time.perf_counter() - started) * 1000.0, 2)
@@ -614,6 +620,7 @@ class RAGPipeline:
                     threshold_config_version=self.versions.threshold_config_version)
         trace: dict[str, Any] = {
             "cache": cache_trace,
+            "retrieval_query_rewritten": search_query != query,
             "candidate_source": self.source.name,
             "retriever": envelope.get("retriever"),
             "corpus_version": self.versions.corpus_version,
@@ -740,9 +747,9 @@ class RAGPipeline:
         if isinstance(self.generator, CachingGenerator):
             options.update(events=events, cache_trace=trace["cache"], query=query)
         events.emit("llm", "generation_started", "started", run_mode=self.run_mode,
-                    prompt_version=PROMPT_B_VERSION, attempt=attempt, **metadata)
+                    prompt_version=OFFICIAL_PROMPT_B_VERSION, attempt=attempt, **metadata)
         try:
-            llm = self.generator.generate(prompt, query_id, self.run_mode, PROMPT_B_VERSION, structured_output=True,
+            llm = self.generator.generate(prompt, query_id, self.run_mode, OFFICIAL_PROMPT_B_VERSION, structured_output=True,
                                           **options)
         except Exception as exc:
             code = getattr(exc, "error_code", None)
@@ -827,7 +834,7 @@ class RAGPipeline:
             **abs_fields,
             retrieval_trace=trace,
             model=llm.model if llm is not None else meta["model"],
-            prompt_version=PROMPT_B_VERSION,
+            prompt_version=OFFICIAL_PROMPT_B_VERSION,
             num_ctx=llm.num_ctx if llm is not None else meta["num_ctx"],
             num_predict=llm.num_predict if llm is not None else meta["num_predict"],
             done_reason=llm.done_reason if llm is not None else NOT_GENERATED,

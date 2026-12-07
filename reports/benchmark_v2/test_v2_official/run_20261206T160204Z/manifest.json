@@ -1,0 +1,38 @@
+{
+  "official": true,
+  "freeze_path": "/tmp/vlra/repo/docs/freezes/test_v2/test_v2_freeze.json",
+  "freeze_sha256": "42958d3b94ed63ade8aa0540775ba64bbbc7010102d7b80cbf468614d9569f9e",
+  "git_commit": "ae994502500a07601fc8e1a89b6de2acb2c733e7",
+  "git_dirty_paths": [],
+  "script_sha256": "47cf26de19ae944f77cb10a45cb165489e02944b7404adf7679a5b9baa01b7a4",
+  "config_sha256": {
+    "retrieval/config.yaml": "5876b514794f969825e125d8877ad789584bcd9c60c5ade3f466d8249d6610fd",
+    "reranking/config.yaml": "e9c43987bca0cb4088aa4a850066d214b302124a4c22f7c11f86e188fe8b3d6a",
+    "reranking/confidence.yaml": "8b604f04364f29717075d1fb71a0ca745bf107223725be5fd3ac10e05ba4a278",
+    "configs/legal_scope.yaml": "13ee0ae26040bd797a5e7087d46d10bff35862d8d30cd10cf3604b5a22b80b20",
+    "configs/metadata_extraction.yaml": "96461bdd66287f6cd73889a64d3d98f71463e1c55c42475172b8c6b98293abdf",
+    "configs/missing_facts_taxonomy_v1_1.yaml": "b2baddb50984041f0a35574ba5f0724032c766dd8128d4db781cd4e9442ab938",
+    "generation/prompts/legal_rag_prompt_v1_4.md": "451c8e4b5be34e7c66f1af06f7babf3670bddfee73817277b90ae1d4b691fbd7",
+    "model_gateway/config/local_qwen.yaml": "239459990de62e3d3387c29b38a4eebf2d1ea573c8c3b8e21b529b58f25ebbfb"
+  },
+  "metadata_extraction": "off",
+  "services": {
+    "elasticsearch_url": "http://127.0.0.1:9200",
+    "qdrant_url": "http://127.0.0.1:6333",
+    "qdrant_path": "data/indexes/qdrant_storage"
+  },
+  "host": {
+    "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+    "python": "3.14.10",
+    "cpu_count": 4
+  },
+  "model": "qwen2.5:7b",
+  "model_digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
+  "ollama_version": "0.40.21",
+  "corpus_version": "sha256:4ae872b21b54761678e0331a15a3e6625ef9be7c8a60a7420162a1029da46827",
+  "router_version": "rule_router_v6",
+  "prompt_version": "v1.4_controlled_rag",
+  "clarification_catalog_sha256": "b2baddb50984041f0a35574ba5f0724032c766dd8128d4db781cd4e9442ab938",
+  "started_at": "2026-12-06T16:02:20.327192+00:00",
+  "finished_at": "2026-12-06T16:56:33.897158+00:00"
+}

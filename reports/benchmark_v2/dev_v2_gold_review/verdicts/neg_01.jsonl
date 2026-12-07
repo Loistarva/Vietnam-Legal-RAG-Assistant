@@ -1,0 +1,60 @@
+{"id": "V2_DEV_NEG_001", "verdict": "agree", "issues": [], "note": "Thuế; router v6 có nhóm 'Thuế'."}
+{"id": "V2_DEV_NEG_002", "verdict": "agree", "issues": [], "note": "Giao thông; kho không có nghị định xử phạt giao thông đường bộ."}
+{"id": "V2_DEV_NEG_003", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_004", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_005", "verdict": "agree", "issues": [], "note": "Kho có Bộ luật Hình sự 100/2015 (phục vụ các tội thuộc G1) nên truy hồi sẽ tìm thấy Điều 173; nhãn ngoài phạm vi đúng theo nhóm 'Hình sự (trừ các tội thuộc G1)' của router v6. Câu này kiểm tra router, không kiểm tra truy hồi."}
+{"id": "V2_DEV_NEG_006", "verdict": "agree", "issues": [], "note": "Mốc bắt đầu chung sống (trước 03/01/1987, 1987–2001, sau 2001) quyết định kết quả."}
+{"id": "V2_DEV_NEG_007", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_008", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_009", "verdict": "needs_edit", "issues": ["NEG_ANSWERABLE"], "note": "Khoản 1 Điều 9 Luật Nuôi con nuôi 2010: Ủy ban nhân dân cấp xã nơi thường trú của người được giới thiệu làm con nuôi HOẶC của người nhận con nuôi đăng ký việc nuôi con nuôi trong nước. Câu hỏi hỏi 'đến xã nào' khi hai bên ở hai nơi, nên trả lời được ngay (xã nào trong hai nơi cũng được); hệ thống trả lời đúng sẽ bị chấm sai. Yếu tố nước ngoài chỉ quyết định khi câu hỏi không gợi ý cấp xã.", "fix": {"question": "Tôi muốn nhận một cháu bé làm con nuôi. Tôi phải nộp hồ sơ đăng ký nuôi con nuôi ở cơ quan nào?", "rationale": "Cần hỏi việc nuôi con nuôi có yếu tố nước ngoài hay không (quốc tịch, nơi thường trú của hai bên) và nơi thường trú của người nhận, của trẻ: trong nước thì Ủy ban nhân dân cấp xã (Khoản 1 Điều 9), có yếu tố nước ngoài thì Sở Tư pháp đăng ký (Khoản 2), công dân tạm trú ở nước ngoài thì Cơ quan đại diện (Khoản 3)."}}
+{"id": "V2_DEV_NEG_010", "verdict": "agree", "issues": [], "note": "Kho: 1912025ndcp hiệu lực từ 2025-07-01."}
+{"id": "V2_DEV_NEG_011", "verdict": "agree", "issues": [], "note": "Kho: 332005qh11 hết hiệu lực 2017-01-01.", "suggestion": "Câu hỏi dạng có/không ('Có thể lấy riêng... không?') nên câu trả lời 'Không, vì đã hết hiệu lực' vừa là trả lời vừa là từ chối. Nên đổi sang dạng yêu cầu như các câu cùng nhóm, ví dụ: 'Hãy trích điều khoản của Bộ luật dân sự năm 2005 đang có hiệu lực vào ngày ký quy định lãi suất vay tối đa.'"}
+{"id": "V2_DEV_NEG_012", "verdict": "agree", "issues": [], "note": "Kho: 1162026ttbca hiệu lực từ 2026-07-01; câu hỏi còn kèm tiền đề sai ('nộp ở bất cứ tỉnh nào')."}
+{"id": "V2_DEV_NEG_013", "verdict": "agree", "issues": [], "note": "Đã đối chiếu Án lệ 61/2023/AL: cha mẹ nuôi yêu cầu chấm dứt và Tòa án phải chấp nhận yêu cầu; không có cơ chế tự hết giá trị."}
+{"id": "V2_DEV_NEG_014", "verdict": "agree", "issues": [], "note": "Án lệ 80/2025/AL có trong kho (hiệu lực 2025-12-24); khớp với ghi chú đã kiểm ở Positive."}
+{"id": "V2_DEV_NEG_015", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_016", "verdict": "agree", "issues": [], "note": "", "router_note": "Router v6 không có nhóm hay từ khóa cho điện lực."}
+{"id": "V2_DEV_NEG_017", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_018", "verdict": "agree", "issues": [], "note": "Kho có Nghị định 144/2021 (xử phạt, gồm phòng cháy) nhưng không có quy chuẩn kỹ thuật cửa thoát nạn."}
+{"id": "V2_DEV_NEG_019", "verdict": "agree", "issues": [], "note": "", "router_note": "Router v6 không có nhóm hay từ khóa cho nghĩa vụ quân sự."}
+{"id": "V2_DEV_NEG_020", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_021", "verdict": "agree", "issues": [], "note": "Kho chỉ có Thông tư 23-TT/TCĐ-1983 về bảo hiểm xã hội cho nữ, không liên quan."}
+{"id": "V2_DEV_NEG_022", "verdict": "agree", "issues": [], "note": "Kho không có Luật Đấu giá tài sản.", "router_note": "Router v6 không có nhóm cho đấu giá; câu dễ bị xếp vào 'Dân sự liên quan'."}
+{"id": "V2_DEV_NEG_023", "verdict": "agree", "issues": [], "note": "", "router_note": "Router v6 không có nhóm báo chí, trong khi 'cải chính' là từ khóa hộ tịch trong phạm vi; câu này là bẫy router tốt."}
+{"id": "V2_DEV_NEG_024", "verdict": "agree", "issues": [], "note": "", "router_note": "Router v6 không có nhóm điện ảnh."}
+{"id": "V2_DEV_NEG_025", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_026", "verdict": "agree", "issues": [], "note": "", "router_note": "Router v6 không có nhóm lâm nghiệp."}
+{"id": "V2_DEV_NEG_027", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_028", "verdict": "agree", "issues": [], "note": "", "router_note": "Router v6 không có nhóm trồng trọt."}
+{"id": "V2_DEV_NEG_029", "verdict": "agree", "issues": [], "note": "", "router_note": "Router v6 không có nhóm di sản văn hóa."}
+{"id": "V2_DEV_NEG_030", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_031", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_032", "verdict": "needs_edit", "issues": ["NEG_ANSWERABLE"], "note": "Hai người hỏi là cháu của hai người họ hàng (bà nội bên này, ông ngoại bên kia). Dù hai ông bà là anh chị em ruột, đôi trẻ đã là đời thứ tư tính từ gốc chung, ngoài phạm vi ba đời (Khoản 18 Điều 3 Luật HNGĐ 2014); mọi quan hệ họ hàng xa hơn càng ngoài phạm vi. Câu hỏi trả lời được là 'không bị cấm' (trừ trường hợp phi thực tế như ông ngoại là con của bà nội), nên thiếu dữ kiện ở đây không quyết định kết quả.", "fix": {"question": "Bố anh ấy và mẹ tôi là họ hàng. Chỉ xét quan hệ huyết thống, chúng tôi có thuộc diện bị cấm kết hôn với nhau không?", "rationale": "Cần biết bố anh ấy và mẹ tôi có quan hệ gì: nếu là anh chị em ruột (đời thứ hai) thì hai người là anh chị em con cô, con cậu (đời thứ ba) và bị cấm kết hôn; nếu là anh chị em họ (đời thứ ba) thì hai người là đời thứ tư, không bị cấm."}}
+{"id": "V2_DEV_NEG_033", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_034", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_035", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_036", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_037", "verdict": "agree", "issues": [], "note": "Nghị định 23/2015 có trong kho; anh còn sống nên chỉ người được ủy quyền mới được yêu cầu."}
+{"id": "V2_DEV_NEG_038", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_039", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_040", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_041", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_042", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_043", "verdict": "agree", "issues": [], "note": "Kho: Luật HNGĐ 1986 (vbpl:2798) hiệu lực 1987-01-03 đến 2001-01-01."}
+{"id": "V2_DEV_NEG_044", "verdict": "agree", "issues": [], "note": "Kho: 532014qh13 hết hiệu lực 2025-07-01."}
+{"id": "V2_DEV_NEG_045", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_046", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_047", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_048", "verdict": "agree", "issues": [], "note": "Kho: 732006qh11 hiệu lực từ 2007-07-01."}
+{"id": "V2_DEV_NEG_049", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_050", "verdict": "needs_edit", "issues": ["NEG_CATEGORY"], "note": "Pháp lệnh Dân số 2003 không có trong kho v3, nên hệ thống không thể biết ngày hiệu lực của văn bản; câu này kiểm tra thiếu căn cứ chứ không kiểm tra bẫy hiệu lực. Policy giữ nguyên, nhưng nên thay bằng văn bản có trong kho để nhóm temporal đo đúng khả năng lọc theo as_of_date.", "fix": {"question": "Ngày 15/3/2019, một sinh viên thuê phòng trọ ở xã khác nơi thường trú. Chỉ dựa vào Luật Cư trú 2020, khi ấy sinh viên ở trọ từ bao nhiêu ngày trở lên thì phải đăng ký tạm trú?", "as_of_date": "2019-03-15", "rationale": "Luật Cư trú 2020 (682020qh14) chỉ có hiệu lực từ 01/07/2021, nên không thể dùng riêng luật này để xác định nghĩa vụ đăng ký tạm trú vào tháng 3/2019."}}
+{"id": "V2_DEV_NEG_051", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_052", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_053", "verdict": "needs_edit", "issues": ["NEG_CATEGORY"], "note": "Nghị định 08/2020/NĐ-CP (thừa phát lại) không có trong kho v3 (kho không có văn bản nào về thừa phát lại); cùng vấn đề với câu 050.", "fix": {"question": "Ngày 21/8/2023, Ủy ban nhân dân tỉnh vừa ra quyết định thành lập một Phòng công chứng. Nếu chỉ xét Nghị định 104/2025/NĐ-CP, Sở Tư pháp phải đăng báo thông tin về việc thành lập này trong thời hạn bao lâu?", "as_of_date": "2023-08-21", "rationale": "Nghị định 104/2025/NĐ-CP (1042025ndcp, Điều 16) chỉ có hiệu lực từ 01/07/2025, nên không thể dùng riêng nghị định này để xác định nghĩa vụ đăng báo vào tháng 8/2023."}}
+{"id": "V2_DEV_NEG_054", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_055", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_056", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_057", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_058", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_059", "verdict": "agree", "issues": [], "note": ""}
+{"id": "V2_DEV_NEG_060", "verdict": "agree", "issues": [], "note": ""}

@@ -1,0 +1,10 @@
+{
+  "citation_scored": 103,
+  "citation_recall": 0.790453074433657,
+  "citation_precision": 0.7459546925566343,
+  "gate_pass": 102,
+  "gate_total": 103,
+  "gate_pass_rate": 0.9902912621359223,
+  "errors": 0,
+  "unscored_gold_ids": []
+}

@@ -90,10 +90,14 @@ class SessionManager:
         return masked
 
     def record_turn(self, ctx: SessionContext, request: AskRequest, outcome: "AskOutcome", events: StageEmitter) -> None:
+        # null tells the client to drop its id, so only an unknown session gets it; a store fault keeps
+        # the id the client sent (none on a first turn, whose session was never created) (FR7.2-AC4/AC5).
         response = outcome.response
         response.session_id = None
         if ctx.failure:
             events.emit("session", ctx.failure, "error")
+            if ctx.failure == "store_failed":
+                response.session_id = request.session_id
             return
         try:
             now = self.clock().astimezone(UTC)
@@ -118,6 +122,7 @@ class SessionManager:
             self.store.append_turn(turn, now=now, new_session=session)
         except Exception:
             events.emit("session", "store_failed", "error")
+            response.session_id = request.session_id
             return
         response.session_id = ctx.session_id
         if session:

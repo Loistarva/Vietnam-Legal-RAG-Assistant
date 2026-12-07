@@ -13,6 +13,7 @@ import requests
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
+from generation.prompt_builder import missing_facts_taxonomy_for
 from model_gateway.llm_gateway import (
     GatewayExecutionError,
     _optional_non_negative_int,
@@ -197,6 +198,8 @@ class OpenAICompatibleGateway:
         else:
             fallback = "fallback"
         if structured_output:
+            if allowed_missing_facts is None:
+                allowed_missing_facts = missing_facts_taxonomy_for(prompt_version)
             parsed = parse_structured_rag_output(raw, reason, max_evidence_index=max_evidence_index,
                                                  allowed_missing_facts=allowed_missing_facts)
         else:
