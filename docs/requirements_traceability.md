@@ -27,6 +27,7 @@ Các dòng Test v2 (cập nhật 07/12/2026) là kết quả lượt official du
 
 | KPI (BRD) | Tập | Số đo | Nguồn | So với mục tiêu |
 | --- | --- | --- | --- | --- |
+| BO-01 Recall@5 / MRR@5 sau rerank, cấp Điều | Test v2 official (150 Positive, Corpus v3), chấm 07/12/2026 từ log lượt 06/12 | 0,778 / 0,755 (CI95 0,723–0,831 / 0,696–0,809); 144 câu có retrieval: 0,810 / 0,786 | [Test v2 official, mục Truy hồi](../reports/benchmark_v2/test_v2_official/README.md), `reports/benchmark_v2/test_v2_official/retrieval_from_log.json` | Chưa đạt ≥ 0,85 / ≥ 0,80; Gold không có nhãn chunk nên đo cấp Điều, không phải cấp chunk như BRD |
 | BO-01 Recall@5 sau rerank | Test (30) | 0,8978 | [baseline_report.md](baseline_report.md) (08/11) | Đạt ≥ 0,85 |
 | BO-01 Recall@5 sau rerank (theo dõi) | Dev (75) | 0,7335 | như trên | — |
 | BO-01 MRR@5 sau rerank | Test | 0,8694 | như trên | Đạt ≥ 0,80 |
@@ -187,7 +188,7 @@ Hành vi của PR #55 cần khớp SRS 5.3.4 trước khi merge: sai API key tr�
 
 | Mã | Trạng thái | Bằng chứng | Ghi chú |
 | --- | --- | --- | --- |
-| FR9.1 | Có | `evaluation/results/*_metrics.json`, `docs/baseline_report.md` | |
+| FR9.1 | Có | `evaluation/results/*_metrics.json`, `docs/baseline_report.md`, `scripts/score_test_v2_retrieval_from_log.py`, `test/scripts/test_score_test_v2_retrieval_from_log.py`, `scripts/analyze_test_v2_retrieval_errors.py`, `test/scripts/test_analyze_test_v2_retrieval_errors.py` | Test v2 official (07/12/2026): Recall@5 và MRR@5 ghi rõ stage (sau rerank; sau Confidence Filter + MMR) và đơn vị (Điều); phân tích lỗi truy hồi ở báo cáo Test v2, mục "Phân tích lỗi truy hồi". |
 | FR9.2 | Có | `evaluation/results/metrics_A_B_results/` | |
 | FR9.3 | Một phần | như trên | Faithfulness theo rubric chưa chấm. |
 | FR9.4 | Một phần | như trên | Chưa có thời gian tới byte đầu tiên. |

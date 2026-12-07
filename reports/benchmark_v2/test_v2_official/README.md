@@ -14,6 +14,11 @@ theo kết quả dưới đây. Số đo cho một cấu hình khác cần một
 - Kho Corpus v3 có các lỗi đã biết, đã được chấp nhận khi duyệt phát hành:
   [danh sách lỗi Corpus v3](../../corpus_releases/corpus_20261204_4ae872b21b54_known_issues.md).
 - Khoảng tin cậy 95%: Wilson cho tỷ lệ, bootstrap 10.000 lần trên câu hỏi (seed `20261207`) cho Citation.
+- **Số đo là của cấu hình trong freeze.** Sau lượt này (07/12) cấu hình demo đổi: Router v6.1, thêm chuẩn bị câu hỏi
+  và thử lại khi điểm thấp, kho vá hiệu lực `corpus_20261207_0490d2d4744a`, sinh câu trả lời qua chuỗi LiteLLM Gemini →
+  Qwen 7B → Qwen 3B ([runbook demo](../../../docs/demo_runbook.md)). Vì vậy `configs/legal_scope.yaml`,
+  `configs/metadata_extraction.yaml`, `retrieval/config.yaml` và `reranking/config.yaml` không còn khớp sha256 trong
+  freeze. Các số dưới đây không mô tả cấu hình demo.
 
 ## Lượt chạy
 
@@ -36,6 +41,8 @@ quả nằm trong [checksums.sha256](run_20261206T160204Z/checksums.sha256).
 
 | KPI (BRD 2.4.0) | Số đo Test v2 | CI95 | Mục tiêu | Kết luận |
 | --- | --- | --- | --- | --- |
+| BO-01 Recall@5 sau rerank, cấp Điều (150 Positive; chấm sau từ log, xem mục "Truy hồi") | 0,778 | 0,723 – 0,831 | ≥ 0,85 (BRD đo cấp chunk) | Chưa đạt |
+| BO-01 MRR@5 sau rerank, cấp Điều (150 Positive) | 0,755 | 0,696 – 0,809 | ≥ 0,80 | Chưa đạt |
 | BO-03 Citation Recall (150 Positive) | 0,631 | 0,566 – 0,694 | ≥ 0,80 | Chưa đạt |
 | BO-03 Citation Precision (150 Positive) | 0,641 | 0,575 – 0,704 | ≥ 0,80 | Chưa đạt |
 | BO-03 Câu trả lời không phải tiếng Việt (ký tự CJK) | 0/209 phản hồi có nội dung | — | 0 | Đạt |
@@ -48,7 +55,8 @@ quả nằm trong [checksums.sha256](run_20261206T160204Z/checksums.sha256).
 | BO-06 Phản hồi có câu khuyến cáo | 210/210 | — | 100% | Đạt |
 | FR1.3-AC2 Câu Positive bị router chặn (tham khảo; AC đo trên Dev v2) | 5/150 (3,3%) | — | ≤ 5% | Tham khảo |
 
-BO-01 (Recall@5 cấp chunk) không đo trong lượt này: Gold Test v2 ở cấp Điều/Khoản và runner không chấm retrieval.
+BO-01 không do runner chấm. Số ở trên được chấm sau, từ Top-10 sau rerank đã ghi trong `results.jsonl`, ở cấp Điều
+vì Gold Test v2 không có nhãn chunk (mục "Truy hồi" bên dưới).
 BO-02 cần chấm mù hai người, không thuộc lượt này.
 
 ## Positive (150 câu)
@@ -84,6 +92,91 @@ nguội (HNSW tắt, tìm vét cạn) vượt thời gian chờ mặc định c�
 `embedding/vector_store.py` không đặt `timeout`); log Qdrant không ghi request này. Bước làm nóng trong notebook chỉ
 làm nóng Qwen, chưa làm nóng Qdrant. Các câu sau mất khoảng 4–5 s cho mỗi lần truy vấn Qdrant. Câu này giữ nguyên là không
 SUCCESS và không chạy lại (D-12). Nếu bỏ câu này khỏi mẫu số, SUCCESS là 136/149 (91,3%).
+
+## Truy hồi (BO-01, chấm sau từ log)
+
+Runner official không chấm retrieval. Mỗi dòng của `results.jsonl` đã ghi Top-10 sau rerank
+(`retrieval_trace.candidates`, trước Confidence Filter) và 5 bằng chứng do Confidence Filter + MMR chọn
+(`mmr.selected_chunk_ids`). Ngày 07/12/2026,
+[scripts/score_test_v2_retrieval_from_log.py](../../../scripts/score_test_v2_retrieval_from_log.py) chấm các danh
+sách này mà không chạy lại tập Test (D-12) và không đổi cấu hình. Kết quả ở
+[retrieval_from_log.json](retrieval_from_log.json), kèm sha256 của bốn file đầu vào (kết quả lượt chạy, Gold,
+`chunks_v3.jsonl` của Corpus v3, manifest kho).
+
+Cách chấm giống báo cáo Cit-Recall@5 trên Dev v2 (`_citation_matches_hit` trong
+[run_corpus_v3_dev_regression.py](../../../scripts/run_corpus_v3_dev_regression.py)): một trích dẫn Gold được tính là
+tìm thấy khi có một đoạn trong Top-5 cùng văn bản và cùng Điều. Gold Test v2 không có nhãn chunk, nên đây là BO-01 đo
+ở cấp Điều, không phải cấp chunk như BRD; câu có Gold cấp Khoản cũng chỉ được so ở cấp Điều. CI95 là bootstrap
+10.000 lần trên câu hỏi, seed `20261207`.
+
+| Giai đoạn | Mẫu | Recall@5 | MRR@5 | Hit@5 | Doc-Recall@5 |
+| --- | --- | --- | --- | --- | --- |
+| Sau rerank (BO-01) | 150 câu, 6 câu không tới retrieval tính 0 | 0,778 (0,723 – 0,831) | 0,755 (0,696 – 0,809) | 0,907 | 0,837 |
+| Sau rerank | 144 câu có retrieval | 0,810 (0,762 – 0,859) | 0,786 (0,732 – 0,838) | 0,944 | 0,872 |
+| Sau Confidence Filter + MMR (bằng chứng đưa vào prompt) | 150 câu | 0,783 (0,730 – 0,834) | 0,758 (0,699 – 0,812) | 0,913 | 0,843 |
+| Sau Confidence Filter + MMR | 144 câu có retrieval | 0,816 (0,767 – 0,863) | 0,789 (0,737 – 0,841) | 0,951 | 0,879 |
+
+- 6 câu không tới retrieval: router chặn `048`, `054`, `099`, `114`, `133` và lỗi Qdrant ở `001`.
+- Recall@5 là tỷ lệ trích dẫn Gold tìm thấy trong Top-5; Hit@5 là tỷ lệ câu có ít nhất một trích dẫn Gold trong
+  Top-5. BO-01 dùng Recall@5, không dùng Hit@5.
+- So với Dev v2 cùng cách chấm (300 câu, không qua router): sau rerank 0,844 trên Dev v2, 0,810 trên 144 câu Test v2
+  có retrieval; sau Confidence Filter + MMR 0,851 trên Dev v2, 0,816 trên Test v2.
+- Theo nhóm lĩnh vực (sau rerank, 150 câu): G1 0,720 (66 câu), G2 0,830 (44 câu), G3 0,817 (40 câu). MRR@5 thấp
+  nhất ở G2 (0,698).
+- Không so được với Test 30 trên Corpus v1 (Recall@5 0,8978): kho 28 văn bản, chấm cấp chunk, Gold khác.
+
+### Phân tích lỗi truy hồi
+
+Chỉ phân tích, không chỉnh tham số nào theo kết quả này (D-12). Script
+[scripts/analyze_test_v2_retrieval_errors.py](../../../scripts/analyze_test_v2_retrieval_errors.py) đọc cùng Top-10 sau
+rerank và cùng cách khớp như trên; kết quả từng trích dẫn và sha256 đầu vào ở
+[retrieval_error_analysis.json](retrieval_error_analysis.json).
+
+**Trích dẫn trượt Top-5:** 61/238 trích dẫn Gold, ở 46/144 câu có retrieval (G1 36, G2 12, G3 13).
+
+| Nguyên nhân | Trích dẫn |
+| --- | ---: |
+| Văn bản Gold không có trong Top-10 | 27 |
+| Văn bản Gold chỉ ở hạng 6–10, không có Điều Gold | 5 |
+| Văn bản Gold có trong Top-5 nhưng Điều Gold không có trong Top-10 | 15 |
+| Điều Gold có nhưng ở hạng 6–10 | 14 |
+
+**Recall theo loại văn bản Gold** (sau rerank, 144 câu có retrieval):
+
+| Loại văn bản | Trích dẫn Gold | Recall@5 | Recall@10 |
+| --- | ---: | ---: | ---: |
+| Văn bản hợp nhất | 68 | 0,794 | 0,824 |
+| Nghị định | 42 | 0,667 | 0,762 |
+| Nghị quyết | 28 | 0,786 | 0,821 |
+| Luật | 20 | 0,950 | 0,950 |
+| Án lệ | 18 | 0,778 | 0,778 |
+| Điều ước quốc tế (gồm Công ước) | 17 | 0,647 | 0,765 |
+| Thông tư | 16 | 0,625 | 0,813 |
+| Quyết định | 14 | 0,571 | 0,643 |
+| Thông tư liên tịch | 12 | 0,750 | 0,833 |
+| Pháp lệnh, Bộ luật | 3 | 0,667 | 0,667 |
+
+Nhận xét:
+
+- Luật được tìm tốt nhất. Văn bản hướng dẫn (Nghị định, Thông tư, Quyết định) và điều ước thấp hơn rõ: câu hỏi kể
+  tình huống thì đoạn của luật chính chiếm Top-5, văn bản hướng dẫn nêu thủ tục cụ thể bị đẩy xuống hoặc ra ngoài
+  Top-10.
+- Top-5 trung bình chỉ có 3,74 cặp (văn bản, Điều) khác nhau; 22/144 câu có không quá 2 Điều. Nhiều đoạn của cùng
+  một Điều chiếm chỗ trong Top-5.
+- Không câu Test v2 nào nêu số hiệu văn bản Gold, nên trích metadata từ câu hỏi (FR2.2, tắt ở lượt official) cũng
+  không giúp được các câu này.
+- Router chặn 5 câu có căn cứ (3 câu `LEGAL_OUT_OF_SCOPE_MATCH`, 2 câu `MIXED_LEGAL_SCOPE`) vì có từ của lĩnh vực
+  loại trừ: "phạm tội" (`048`, `099`), "hình sự" (`054`), "vi phạm hành chính" (`114`), "Viện kiểm sát" (`099`,
+  `133`). Trên Dev v2 router không chặn nhầm câu nào (0/300). Câu còn lại không tới retrieval là lỗi Qdrant ở `001`
+  (mục "Lỗi `V2_TEST_POS_001`").
+
+Hướng sửa sau buổi demo, đo trên Dev v2, cần một tập Test mới để kết luận:
+
+- Gộp các đoạn cùng (văn bản, Điều) trong Top-10 trước khi lấy Top-5. Mô phỏng trên Dev v2 (300 câu, dump rerank
+  `reports/retrieval/mmr_dev_v2/dev_v2_rerank_top10.jsonl`, không nằm trong git): Recall@5 0,840 → 0,868, 15 câu tăng,
+  0 câu giảm. Nếu sắp lại hoàn hảo trong Top-10 thì trần là Recall@10 0,888. Chưa áp dụng.
+- Nâng thứ hạng văn bản hướng dẫn và điều ước khi câu hỏi hỏi về thủ tục; chưa thử.
+- Router xét ngữ cảnh của từ lĩnh vực loại trừ (ví dụ "phạm tội" trong câu về cấp dưỡng) thay vì chặn theo từ.
 
 ## Negative (60 câu)
 
@@ -122,6 +215,8 @@ Máy demo (laptop 16 GB RAM, GPU 4 GB, BGE-M3 trên CPU) chậm hơn: 40–60 s 
 | `run_20261206T160204Z/manifest.json` | Commit, freeze, sha256 cấu hình, dịch vụ, máy, model |
 | `run_20261206T160204Z/env/` | Log console, thông tin máy, `pip freeze` |
 | `run_20261206T160204Z/checksums.sha256` | sha256 của các file trên đúng như khi tải từ Kaggle |
+| `retrieval_from_log.json` | BO-01 chấm sau từ log (07/12/2026): tổng hợp, theo nhóm, từng câu, sha256 đầu vào; nằm ngoài thư mục lượt chạy |
+| `retrieval_error_analysis.json` | Phân tích lỗi truy hồi (07/12/2026): nguyên nhân từng trích dẫn trượt, Recall theo loại văn bản, câu không tới retrieval, mô phỏng gộp theo Điều trên Dev v2 |
 
 Log Ollama, Elasticsearch và Qdrant (1,7 MB) không đưa vào git; chúng nằm trong gói `test_v2_official.zip` mà Dev 5
 giữ.

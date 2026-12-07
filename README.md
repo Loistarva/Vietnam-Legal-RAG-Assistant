@@ -102,8 +102,11 @@ Cập nhật 07/12/2026 (PR #98). Bảng đầy đủ và nguồn từng số: [
 
 Cấu hình đang chạy: Corpus v3 `corpus_20261207_0490d2d4744a` (592 văn bản, 46.915 đoạn; nhóm lĩnh vực G1–G3, D-21;
 bản vá hiệu lực Nghị quyết 02/2000/NQ-HĐTP, xem [ghi chú release](reports/corpus_releases/corpus_20261207_0490d2d4744a_known_issues.md)),
-Router v6, Hybrid BM25 + BGE-M3 → RRF → bge-reranker-v2-m3, Confidence Filter `conf_v3_20261204` (ngưỡng top-1 0,3,
-MMR λ = 0,8), Prompt B `v1.4_controlled_rag`, `qwen2.5:7b` chạy local qua Ollama, Grounding Gate.
+Router v6.1, Hybrid BM25 + BGE-M3 → RRF → bge-reranker-v2-m3, Confidence Filter `conf_v3_20261204` (ngưỡng top-1 0,3,
+MMR λ = 0,8), Prompt B `v1.4_controlled_rag`, `qwen2.5:7b` chạy local qua Ollama, Grounding Gate. API có thêm hai bước
+từ ngày 07/12: chuẩn bị câu hỏi (cắt lệnh chèn và vế phép tính) và thử lại khi điểm thấp. Demo sinh câu trả lời qua
+chuỗi LiteLLM Gemini → Qwen 7B → Qwen 3B (PR #100) ([runbook demo](docs/demo_runbook.md)). Test v2 official chạy trước
+các thay đổi này: Router v6, không có hai bước trên, gọi thẳng Qwen 7B, kho trước bản vá.
 
 ### Test v2 official (số dùng để kết luận)
 
@@ -113,6 +116,8 @@ Chạy một lần ngày 06/12/2026 trên 150 câu có căn cứ và 60 câu âm
 | KPI (BRD 2.4.0) | Kết quả | Mục tiêu | Đạt |
 | --- | --- | --- | --- |
 | Câu có căn cứ được trả lời (SUCCESS, Gate PASS) | 136/150 (90,7%) | — | — |
+| BO-01 Recall@5 sau rerank (cấp Điều, chấm sau từ log) | 0,778 | ≥ 0,85 | Chưa |
+| BO-01 MRR@5 sau rerank (cấp Điều, chấm sau từ log) | 0,755 | ≥ 0,80 | Chưa |
 | BO-03 Citation Recall / Precision | 0,631 / 0,641 | ≥ 0,80 / ≥ 0,80 | Chưa |
 | BO-04 Câu ngoài phạm vi bị từ chối | 19/20 | ≥ 90% | Đạt |
 | BO-04 Câu kho không có căn cứ bị từ chối | 12/25 | ≥ 80% | Chưa |
@@ -125,6 +130,12 @@ Cần đọc kèm: Gold Test v2 do Claude rà và Dev 5 xác nhận, không có 
 official tắt trích metadata từ câu hỏi (FR2.2); độ trễ đo trên Kaggle, không phải máy demo; lượt này chạy trên
 kho trước bản vá, `corpus_20261204_4ae872b21b54`, có
 [các lỗi đã biết](reports/corpus_releases/corpus_20261204_4ae872b21b54_known_issues.md).
+
+BO-01 được chấm ngày 07/12 từ Top-10 sau rerank đã ghi trong log lượt official, không chạy lại tập Test. Gold Test v2
+không có nhãn chunk nên chỉ so được ở cấp Điều, không phải cấp chunk như BRD. 6 câu không tới retrieval (router chặn
+5, lỗi 1) tính 0; bỏ 6 câu này thì Recall@5 0,810, MRR@5 0,786
+([mục Truy hồi của báo cáo](reports/benchmark_v2/test_v2_official/README.md), kèm phân tích lỗi: văn bản hướng
+dẫn và điều ước bị luật chính lấn át, nhiều đoạn cùng một Điều chiếm Top-5, router chặn nhầm 5 câu).
 
 ### Dev v2 (tập chỉnh tham số, chỉ để theo dõi)
 
@@ -142,6 +153,8 @@ Trên máy demo (16 GB RAM, GPU 4 GB) mỗi câu mất 24–43 s sau khi làm n�
 ### Còn mở
 
 - Hỏi lại khi thiếu dữ kiện (BO-04) chưa đạt: `qwen2.5:7b` thường trả lời kèm các trường hợp thay vì hỏi lại.
+- Truy hồi (BO-01) chưa đạt trên Test v2: Recall@5 0,778 và MRR@5 0,755 ở cấp Điều; thấp nhất ở nhóm G1
+  (Recall@5 0,720).
 - Citation Precision / Recall (BO-03) chưa đạt 0,80 trên Test v2.
 - BO-02 (độ đúng luật so với model chạy một mình) cần hai người chấm mù độc lập trên Test 30; chưa có số.
 - Chưa chốt máy tham chiếu cho mục tiêu thời gian trả lời (BO-05).
